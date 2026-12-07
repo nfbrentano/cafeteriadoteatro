@@ -24,7 +24,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@vitest/coverage-v8": "^5.1.0",
     "acorn": "^8.19.0",
     "acorn-walk": "^8.3.5",
