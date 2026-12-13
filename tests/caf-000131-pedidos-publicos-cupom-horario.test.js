@@ -13,13 +13,13 @@ describe('CAF-000131: Pedidos públicos: cupom aplicado no servidor, horário de
       SET ROLE postgres;
       UPDATE public.business_hours
       SET
-        seg_qui_abre = '06:00',
-        seg_qui_fecha = '23:00',
-        sex_abre = '06:00',
-        sex_fecha = '23:00',
+        seg_qui_abre = '00:00',
+        seg_qui_fecha = '23:59',
+        sex_abre = '00:00',
+        sex_fecha = '23:59',
         sab_dom_ativo = true,
-        sab_dom_abre = '06:00',
-        sab_dom_fecha = '23:00'
+        sab_dom_abre = '00:00',
+        sab_dom_fecha = '23:59'
       WHERE id = 1;
 
       UPDATE public.configuracoes_sistema
@@ -262,8 +262,10 @@ describe('CAF-000131: Pedidos públicos: cupom aplicado no servidor, horário de
         WHERE id = 1;
       `);
 
+      const amanhaIsoDate = new Date(Date.now() + 2 * 86400 * 1000).toISOString().slice(0, 10);
+
       // 1. Data e horário fora do expediente: 21:00 SP (-03:00)
-      const foraHorarioIso = '2026-11-25T21:00:00-03:00';
+      const foraHorarioIso = `${amanhaIsoDate}T21:00:00-03:00`;
       await expect(
         db.query(`
           SELECT public.criar_pedido_online($1::jsonb)
@@ -277,7 +279,7 @@ describe('CAF-000131: Pedidos públicos: cupom aplicado no servidor, horário de
       ).rejects.toThrow(/fora do horário de funcionamento/i);
 
       // 2. Data e horário dentro do expediente: 15:30 SP (-03:00)
-      const dentroHorarioIso = '2026-11-25T15:30:00-03:00';
+      const dentroHorarioIso = `${amanhaIsoDate}T15:30:00-03:00`;
       const resOk = await db.query(`
         SELECT public.criar_pedido_online($1::jsonb) AS res
       `, [JSON.stringify({
@@ -458,7 +460,8 @@ describe('CAF-000131: Pedidos públicos: cupom aplicado no servidor, horário de
     });
 
     it('CA12: Janela com limite 5 e 4 pedidos serializa pedidos concorrentes via advisory lock', async () => {
-      const slotIso = '2026-11-26T14:15:00-03:00';
+      const dataFuturaIso = new Date(Date.now() + 3 * 86400 * 1000).toISOString().slice(0, 10);
+      const slotIso = `${dataFuturaIso}T14:15:00-03:00`;
 
       // Define limite de janela como 5
       await db.exec(`
