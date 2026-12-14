@@ -1,6 +1,6 @@
 {
   "origem": "producao_real",
-  "gerado_em": "2026-12-14T01:19:42.650Z",
+  "gerado_em": "2026-12-14T13:39:54.112Z",
   "rpcs": {
     "adicionar_itens_pedido": {
       "parameters": [
@@ -754,6 +754,24 @@
       "parameters": [
         "p_itens"
       ]
+    },
+    "registrar_push_pedido": {
+      "parameters": [
+        "p_pedido_token",
+        "p_assinatura"
+      ]
+    },
+    "revogar_push_pedido": {
+      "parameters": [
+        "p_pedido_token",
+        "p_endpoint"
+      ]
+    },
+    "limpar_push_assinaturas_expiradas": {
+      "parameters": []
+    },
+    "fn_notificar_push_pedido_status": {
+      "parameters": []
     }
   },
   "tables": {
@@ -1770,6 +1788,32 @@
         "canal",
         "ativo",
         "created_at"
+      ]
+    },
+    "push_assinaturas": {
+      "columns": [
+        "id",
+        "pedido_id",
+        "pedido_token",
+        "endpoint",
+        "p256dh",
+        "auth",
+        "criada_em",
+        "expira_em",
+        "revogada_em"
+      ]
+    },
+    "push_envios": {
+      "columns": [
+        "id",
+        "pedido_id",
+        "tipo_evento",
+        "status",
+        "total_enviados",
+        "total_removidos_410",
+        "erro_detalhe",
+        "criado_em",
+        "enviado_em"
       ]
     },
     "site_settings": {

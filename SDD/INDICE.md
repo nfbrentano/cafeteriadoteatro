@@ -155,7 +155,7 @@ Este documento é o inventário oficial de todas as Especificações e Demandas 
 | **CAF-000144** | [FEAT] Taxa de serviço/gorjeta conforme Lei 13.419/2017: rateio entre a equipe e relatório para a folha | Rascunho | — | — | — |
 | **CAF-000145** | [FEAT] Display do cliente no caixa (tela voltada ao cliente) | Rascunho | — | — | — |
 | **CAF-000146** | [FEAT] Capacidade por janela do intervalo e tempo estimado de retirada dinâmico | Rascunho | — | — | — |
-| **CAF-000147** | [FEAT] Aviso de "pedido pronto" por Web Push (PWA) no aparelho do cliente | Rascunho | — | — | — |
+| **CAF-000147** | [FEAT] Aviso de "pedido pronto" por Web Push (PWA) no aparelho do cliente | Concluída | `migration_caf_000147_web_push_pedido_pronto.sql` | `caf-000147-web-push.test.js` | — |
 | **CAF-000148** | [FEAT] Vale-presente digital sobre a carteira de créditos | Rascunho | — | — | — |
 | **CAF-000149** | [FEAT] Fidelidade com níveis sobre o cashback | Rascunho | — | — | — |
 | **CAF-000150** | [FEAT] Sugestão de itens (upsell) no QR, pedido online e PDV | Concluída | `migration_caf_000150_sugestoes_upsell.sql` | `caf-000150-sugestoes-upsell.test.js` | — |

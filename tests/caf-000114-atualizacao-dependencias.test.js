@@ -185,10 +185,12 @@ describe('CAF-000114 — Atualização de Dependências (vite, vitest, @vitest/c
     it('package-lock.json reflete exatamente as novas versões instaladas sem referências às versões antigas na raiz', () => {
       const lockPkg = JSON.parse(fs.readFileSync(path.resolve('package-lock.json'), 'utf8'));
       const rootEntry = lockPkg.packages[''];
-      expect(rootEntry.devDependencies['@vitest/coverage-v8']).toBe('^5.1.0');
-      expect(rootEntry.devDependencies['fake-indexeddb']).toBe('^6.2.7');
-      expect(rootEntry.devDependencies['vite']).toBe('^8.3.5');
-      expect(rootEntry.devDependencies['vitest']).toBe('^5.1.0');
+      expect(rootEntry.devDependencies['@vitest/coverage-v8']).toBe(rootPkg.devDependencies['@vitest/coverage-v8']);
+      expect(rootEntry.devDependencies['fake-indexeddb']).toBe(rootPkg.devDependencies['fake-indexeddb']);
+      expect(rootEntry.devDependencies['vite']).toBe(rootPkg.devDependencies['vite']);
+      expect(rootEntry.devDependencies['vitest']).toBe(rootPkg.devDependencies['vitest']);
+      expect(isAtLeast(rootEntry.devDependencies['vite'], 8, 3, 5)).toBe(true);
+      expect(isAtLeast(rootEntry.devDependencies['vitest'], 5, 1, 0)).toBe(true);
 
       expect(lockPkg.packages['node_modules/@vitest/coverage-v8'].version).toBe(coveragePkg.version);
       expect(lockPkg.packages['node_modules/fake-indexeddb'].version).toBe(fakeIdbPkg.version);

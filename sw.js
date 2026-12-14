@@ -3,7 +3,7 @@
    Performance · Estratégia Híbrida de Cache · Suporte Offline
    ========================================================= */
 
-const CACHE_VERSION = 'v15';
+const CACHE_VERSION = 'v16';
 const STATIC_CACHE = `cafeteria-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `cafeteria-runtime-${CACHE_VERSION}`;
 const MAX_RUNTIME_ITEMS = 60;
@@ -198,3 +198,77 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+// =========================================================
+// CAF-000147 — Web Push: Aviso de Pedido Pronto / Recusado
+// =========================================================
+
+function handlePushEvent(event) {
+  let data = {};
+  if (event && event.data) {
+    try {
+      data = typeof event.data.json === 'function' ? event.data.json() : {};
+    } catch (_) {
+      try {
+        const txt = typeof event.data.text === 'function' ? event.data.text() : '';
+        data = txt ? { body: txt } : {};
+      } catch (__) {
+        data = {};
+      }
+    }
+  }
+
+  const title = data.title || 'Seu pedido está pronto';
+  const body = data.body || 'Retire seu pedido no balcão da Cafeteria do Teatro.';
+  const url = data.url || '/cardapio.html';
+  const options = {
+    body,
+    icon: data.icon || '/assets/icons/icon-192.png',
+    badge: data.badge || '/assets/icons/favicon.png',
+    tag: data.tag || 'cafeteria-pedido-push',
+    renotify: true,
+    data: {
+      url,
+      pedido_id: data.pedido_id || null,
+      pedido_token: data.pedido_token || null,
+      tipo_evento: data.tipo_evento || 'pedido_pronto'
+    }
+  };
+
+  if (event && typeof event.waitUntil === 'function' && self.registration && typeof self.registration.showNotification === 'function') {
+    event.waitUntil(self.registration.showNotification(title, options));
+  }
+}
+
+function handleNotificationClickEvent(event) {
+  if (event && event.notification && typeof event.notification.close === 'function') {
+    event.notification.close();
+  }
+
+  const rawUrl = (event && event.notification && event.notification.data && event.notification.data.url)
+    ? String(event.notification.data.url)
+    : '/cardapio.html';
+
+  // Permite apenas caminhos relativos seguros ou mesma origem
+  const targetUrl = rawUrl.startsWith('/') ? rawUrl : '/cardapio.html';
+
+  if (event && typeof event.waitUntil === 'function' && self.clients) {
+    event.waitUntil(
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+        for (const client of (clientList || [])) {
+          if (client.url && client.url.includes(targetUrl) && typeof client.focus === 'function') {
+            return client.focus();
+          }
+        }
+        if (typeof self.clients.openWindow === 'function') {
+          return self.clients.openWindow(targetUrl);
+        }
+        return null;
+      })
+    );
+  }
+}
+
+self.addEventListener('push', handlePushEvent);
+self.addEventListener('notificationclick', handleNotificationClickEvent);
+self.__swPushHandlers = { handlePushEvent, handleNotificationClickEvent };

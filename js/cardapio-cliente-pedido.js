@@ -854,6 +854,26 @@
             </div>
           </div>
 
+          <!-- CAF-000147: Aviso de Pedido Pronto por Web Push (Opt-in LGPD) -->
+          <div id="tracking-push-box" style="display:none; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px; margin-bottom:14px;">
+            <div id="tracking-push-ios-aviso" style="display:none; font-size:13px; color:#334155;">
+              📲 <strong>Adicione à Tela de Início para receber o aviso</strong> quando seu pedido ficar pronto.
+            </div>
+            <div id="tracking-push-controls" style="display:none;">
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <button type="button" id="btn-ativar-push-pedido" class="btn btn--primary" style="width:100%; font-size:13px; padding:9px 14px;">
+                  🔔 Avisar quando ficar pronto
+                </button>
+                <button type="button" id="btn-cancelar-push-pedido" class="btn btn--outline-dark" style="display:none; width:100%; font-size:12px; padding:6px 12px;">
+                  Cancelar aviso
+                </button>
+                <p id="tracking-push-consent" style="font-size:11px; color:#64748b; margin:0; line-height:1.35;">
+                  Uso exclusivo para avisar sobre o preparo deste pedido (sem marketing). Você pode cancelar a qualquer momento.
+                </p>
+              </div>
+            </div>
+          </div>
+
           <!-- CAF-000042: Botão de Avaliação quando concluído/entregue -->
           <div id="tracking-avaliacao-cta" style="display:none; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px; text-align:center; margin-bottom:12px;">
             <div style="font-weight:700; color:#92400e; margin-bottom:6px;">⭐ O que achou do seu pedido?</div>
@@ -893,6 +913,54 @@
         onlinePixMonitor = null;
       }
       modalTracking.classList.add('hidden');
+    });
+
+    document.getElementById('btn-ativar-push-pedido')?.addEventListener('click', async () => {
+      if (!activePedidoToken || !window.WebPushCliente) return;
+      const btn = document.getElementById('btn-ativar-push-pedido');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Ativando aviso...';
+      }
+      try {
+        const res = await window.WebPushCliente.ativarAvisoPushPedido({
+          pedidoToken: activePedidoToken,
+          supabaseClient: window.cafeteriaSupabase || window.supabaseClient,
+          dbClientePedido: window.cafeteriaDB?.clientePedido
+        });
+        if (res && res.ok) {
+          atualizarUiPushTracking(null, activePedidoToken);
+          cardapioShowToast('Aviso ativado para este pedido!', 'success');
+        } else if (res?.motivo === 'ios_sem_pwa') {
+          atualizarUiPushTracking(null, activePedidoToken);
+        } else if (res?.motivo === 'permissao_negada') {
+          atualizarUiPushTracking(null, activePedidoToken);
+          cardapioShowToast('Permissão de notificação não concedida. O acompanhamento segue ativo na tela.', 'info');
+        } else {
+          atualizarUiPushTracking(null, activePedidoToken);
+          cardapioShowToast('Não foi possível ativar o aviso agora. O acompanhamento segue ativo na tela.', 'warning');
+        }
+      } catch (err) {
+        console.warn('Erro ao ativar Web Push:', err);
+        atualizarUiPushTracking(null, activePedidoToken);
+        cardapioShowToast('Erro ao ativar aviso: ' + (err.message || 'Tente novamente'), 'error');
+      }
+    });
+
+    document.getElementById('btn-cancelar-push-pedido')?.addEventListener('click', async () => {
+      if (!activePedidoToken || !window.WebPushCliente) return;
+      try {
+        await window.WebPushCliente.desativarAvisoPushPedido({
+          pedidoToken: activePedidoToken,
+          supabaseClient: window.cafeteriaSupabase || window.supabaseClient,
+          dbClientePedido: window.cafeteriaDB?.clientePedido
+        });
+        atualizarUiPushTracking(null, activePedidoToken);
+        cardapioShowToast('Aviso de notificação cancelado.', 'info');
+      } catch (err) {
+        console.warn('Erro ao cancelar Web Push:', err);
+        cardapioShowToast('Erro ao cancelar aviso: ' + (err.message || 'Tente novamente'), 'error');
+      }
     });
 
     atualizarBarraCarrinho();
@@ -2078,6 +2146,9 @@
       if (pixBox) setTimeout(() => { pixBox.style.display = 'none'; }, 2500);
     }
 
+    // CAF-000147: Atualiza CTA de Web Push conforme status, plataforma e consentimento
+    atualizarUiPushTracking(info.status, token);
+
     // CAF-000042: Exibir botão de avaliação quando pronto ou entregue
     if (avaliacaoCta && linkAvaliar) {
       if (['concluido', 'pronto', 'entregue'].includes(info.status) && token) {
@@ -2089,10 +2160,74 @@
     }
   }
 
+  function atualizarUiPushTracking(statusPedido, token) {
+    const pushBox = document.getElementById('tracking-push-box');
+    const iosAviso = document.getElementById('tracking-push-ios-aviso');
+    const controls = document.getElementById('tracking-push-controls');
+    const btnAtivar = document.getElementById('btn-ativar-push-pedido');
+    const btnCancelar = document.getElementById('btn-cancelar-push-pedido');
+    if (!pushBox) return;
+
+    const pushLib = window.WebPushCliente;
+    const encerrado = ['entregue', 'cancelado', 'finalizado'].includes(statusPedido);
+
+    if (!token || encerrado || !pushLib) {
+      pushBox.style.display = 'none';
+      return;
+    }
+
+    if (pushLib.isIosSemPwa()) {
+      pushBox.style.display = 'block';
+      if (iosAviso) {
+        iosAviso.style.display = 'block';
+        iosAviso.hidden = false;
+      }
+      if (controls) {
+        controls.style.display = 'none';
+        controls.hidden = true;
+      }
+      if (btnAtivar) {
+        btnAtivar.style.display = 'none';
+        btnAtivar.hidden = true;
+      }
+      return;
+    }
+
+    if (!pushLib.suportaWebPush()) {
+      pushBox.style.display = 'none';
+      return;
+    }
+
+    pushBox.style.display = 'block';
+    if (iosAviso) {
+      iosAviso.style.display = 'none';
+      iosAviso.hidden = true;
+    }
+    if (controls) {
+      controls.style.display = 'block';
+      controls.hidden = false;
+    }
+
+    const ativo = pushLib.isAvisoPushAtivoLocal(token);
+    if (btnAtivar) {
+      btnAtivar.style.display = 'block';
+      btnAtivar.hidden = false;
+      btnAtivar.disabled = ativo;
+      btnAtivar.textContent = ativo ? '✅ Aviso ativado' : '🔔 Avisar quando ficar pronto';
+    }
+    if (btnCancelar) {
+      btnCancelar.style.display = ativo ? 'inline-block' : 'none';
+      btnCancelar.hidden = !ativo;
+    }
+  }
+
   function abrirModalTracking(triggerEl) {
     const modal = document.getElementById('modal-tracking-pedido');
     if (modal) gerenciarAberturaModal(modal, triggerEl, () => fecharModalTracking());
-    if (activePedidoToken) consultarStatusAtual(activePedidoToken);
+    if (activePedidoToken) {
+      atualizarUiPushTracking(null, activePedidoToken);
+      consultarStatusAtual(activePedidoToken);
+    }
   }
 
   function fecharModalTracking() {

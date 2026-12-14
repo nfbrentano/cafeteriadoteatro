@@ -32,7 +32,9 @@ const PUBLIC_ALLOWLIST = [
   'tem_permissao',
   'consolidar_contador_dia_anterior',
   'criar_cobranca_pix',
-  'solicitar_direito_titular'
+  'solicitar_direito_titular',
+  'registrar_push_pedido',
+  'revogar_push_pedido'
 ];
 
 describe('CAF-000126: Autorização NULL-safe e revogação de anon nas RPCs SECURITY DEFINER', () => {

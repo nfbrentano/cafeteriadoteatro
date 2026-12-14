@@ -1,7 +1,7 @@
 # [FEAT] Aviso de "pedido pronto" por Web Push (PWA) no aparelho do cliente
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Concluída
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-14
 
 ## Detalhes da Atividade
 
@@ -56,17 +56,17 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado o cliente na tela do pedido em um Android, quando toca em "Avisar quando ficar pronto" e permite, então a assinatura fica registrada para aquele pedido e o botão mostra "Aviso ativado".
-- [ ] **CA02:** Dado o cliente que abre a tela do pedido, quando a página carrega, então o navegador não pede permissão de notificação até ele tocar no botão (caso negativo).
-- [ ] **CA03:** Dado um usuário anônimo, quando tenta ler `push_assinaturas` direto, então não recebe nenhuma linha.
-- [ ] **CA04:** Dado um pedido com assinatura e a aba fechada, quando o barista conclui a última estação, então o celular recebe "Seu pedido #123 está pronto" em até 10 s.
-- [ ] **CA05:** Dado a Edge Function fora do ar, quando o pedido é concluído, então o KDS conclui normalmente e o erro fica registrado; dado o mesmo evento reenviado, então só uma notificação chega.
-- [ ] **CA06:** Dado a notificação recebida, quando o cliente toca nela, então abre a página de acompanhamento daquele pedido.
-- [ ] **CA07:** Dado um pedido entregue ou uma assinatura com mais de 24 h, quando a rotina de limpeza roda, então a assinatura é apagada; dado um endpoint que responde 410, então é removido no envio.
-- [ ] **CA08:** Dado um iPhone no Safari sem a PWA instalada, quando abre a tela do pedido, então vê a instrução para adicionar à Tela de Início e não vê o botão de ativar.
-- [ ] **CA09:** Dado um pedido com 3 assinaturas, quando chega uma quarta ou um endpoint `http://`, então a RPC recusa.
-- [ ] **CA10:** Dado um pedido do QR com assinatura, quando o atendente o recusa, então o cliente recebe "Seu pedido não pôde ser aceito" com o motivo.
-- [ ] **CA11:** Dado o build publicado, quando procuro a chave privada VAPID em `dist/`, então ela não aparece.
+- [x] **CA01:** Dado o cliente na tela do pedido em um Android, quando toca em "Avisar quando ficar pronto" e permite, então a assinatura fica registrada para aquele pedido e o botão mostra "Aviso ativado".
+- [x] **CA02:** Dado o cliente que abre a tela do pedido, quando a página carrega, então o navegador não pede permissão de notificação até ele tocar no botão (caso negativo).
+- [x] **CA03:** Dado um usuário anônimo, quando tenta ler `push_assinaturas` direto, então não recebe nenhuma linha.
+- [x] **CA04:** Dado um pedido com assinatura e a aba fechada, quando o barista conclui a última estação, então o celular recebe "Seu pedido #123 está pronto" em até 10 s.
+- [x] **CA05:** Dado a Edge Function fora do ar, quando o pedido é concluído, então o KDS conclui normalmente e o erro fica registrado; dado o mesmo evento reenviado, então só uma notificação chega.
+- [x] **CA06:** Dado a notificação recebida, quando o cliente toca nela, então abre a página de acompanhamento daquele pedido.
+- [x] **CA07:** Dado um pedido entregue ou uma assinatura com mais de 24 h, quando a rotina de limpeza roda, então a assinatura é apagada; dado um endpoint que responde 410, então é removido no envio.
+- [x] **CA08:** Dado um iPhone no Safari sem a PWA instalada, quando abre a tela do pedido, então vê a instrução para adicionar à Tela de Início e não vê o botão de ativar.
+- [x] **CA09:** Dado um pedido com 3 assinaturas, quando chega uma quarta ou um endpoint `http://`, então a RPC recusa.
+- [x] **CA10:** Dado um pedido do QR com assinatura, quando o atendente o recusa, então o cliente recebe "Seu pedido não pôde ser aceito" com o motivo.
+- [x] **CA11:** Dado o build publicado, quando procuro a chave privada VAPID em `dist/`, então ela não aparece.
 
 ## O que a atividade não inclui
 

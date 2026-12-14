@@ -2016,6 +2016,38 @@
           db.logger.error('clientePedido.marcarNaoRetirado', err);
           throw err;
         }
+      },
+
+      async registrarPush(pedidoToken, assinatura) {
+        if (!window.cafeteriaSupabase) throw new Error('Supabase indisponível');
+        try {
+          const { data, error } = await window.cafeteriaSupabase
+            .rpc('registrar_push_pedido', {
+              p_pedido_token: pedidoToken,
+              p_assinatura: assinatura
+            });
+          if (error) throw error;
+          return data;
+        } catch (err) {
+          db.logger.error('clientePedido.registrarPush', err);
+          throw err;
+        }
+      },
+
+      async revogarPush(pedidoToken, endpoint = null) {
+        if (!window.cafeteriaSupabase) throw new Error('Supabase indisponível');
+        try {
+          const { data, error } = await window.cafeteriaSupabase
+            .rpc('revogar_push_pedido', {
+              p_pedido_token: pedidoToken,
+              p_endpoint: endpoint
+            });
+          if (error) throw error;
+          return data;
+        } catch (err) {
+          db.logger.error('clientePedido.revogarPush', err);
+          throw err;
+        }
       }
     },
 
