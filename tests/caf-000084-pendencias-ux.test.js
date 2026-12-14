@@ -130,7 +130,6 @@ describe('CAF-000084: Pendências de UX, KDS e cardápio', () => {
     it('js/pedidos.js salva pedidoOrigemIdAdicao ao clicar em Adicionar Itens e o envia no payload', () => {
       expect(pedidosJs).toMatch(/pedidoOrigemIdAdicao\s*=\s*ultimoPedido/i);
       expect(pedidosJs).toMatch(/pedido_origem_id:\s*pedidoOrigemIdAdicao/i);
-      expect(pedidosJs).toMatch(/is_adicional:\s*Boolean\(pedidoOrigemIdAdicao\)/i);
     });
 
     it('cozinha.js exibe ➕ ADICIONAL — Mesa X (ref. #Y) quando pedido_origem_id ou is_adicional existe', () => {

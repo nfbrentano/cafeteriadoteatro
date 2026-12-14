@@ -1569,6 +1569,27 @@ body {
   animation: pulsePendente 2s infinite ease-in-out;
 }
 
+.btn-card--reimprimir-alerta {
+  background: rgba(239, 68, 68, 0.18) !important;
+  color: #FCA5A5 !important;
+  border: 1px solid rgba(239, 68, 68, 0.55) !important;
+  font-weight: 700 !important;
+}
+
+.badge-retirada-kds {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgba(59, 130, 246, 0.18);
+  color: #93C5FD;
+  border: 1px solid rgba(59, 130, 246, 0.38);
+  margin-left: 6px;
+}
+
 @keyframes pulsePendente {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.6; }

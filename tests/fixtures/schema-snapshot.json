@@ -1,6 +1,6 @@
 {
   "origem": "producao_real",
-  "gerado_em": "2026-11-25T12:25:22.253Z",
+  "gerado_em": "2026-12-14T01:19:42.650Z",
   "rpcs": {
     "adicionar_itens_pedido": {
       "parameters": [
@@ -738,6 +738,22 @@
         "p_data_inicio",
         "p_data_fim"
       ]
+    },
+    "confirmar_impressao_pedido": {
+      "parameters": [
+        "p_pedido_id",
+        "p_estacao",
+        "p_tipo",
+        "p_dispositivo"
+      ]
+    },
+    "fn_pedidos_touch_updated_at": {
+      "parameters": []
+    },
+    "simular_promocoes": {
+      "parameters": [
+        "p_itens"
+      ]
     }
   },
   "tables": {
@@ -1344,7 +1360,8 @@
         "tipo",
         "impresso_em",
         "dispositivo",
-        "created_at"
+        "created_at",
+        "confirmado_em"
       ]
     },
     "cargos": {

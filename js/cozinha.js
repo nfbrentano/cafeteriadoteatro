@@ -113,10 +113,27 @@
   let mapaImpressoes = new Map(); // pedido_id -> array de logs de impressão
   let somHabilitado = true;
   let audioDesbloqueado = false;
+  let ultimoUpdatedAtConhecido = null;
+  let realtimeJaConectouUmaVez = false;
+  let realtimeSofreuQueda = false;
+  let ultimaVerificacaoConsistenciaMs = 0;
+  let verificandoConsistencia = false;
+
+  function registrarUpdatedAtPedido(pedido) {
+    if (!pedido) return;
+    const ts = pedido.updated_at || pedido.created_at;
+    if (!ts) return;
+    const ms = new Date(ts).getTime();
+    if (Number.isNaN(ms)) return;
+    if (!ultimoUpdatedAtConhecido || ms > new Date(ultimoUpdatedAtConhecido).getTime()) {
+      ultimoUpdatedAtConhecido = new Date(ms).toISOString();
+    }
+  }
 
   // Consulta de pedido completo compartilhada entre busca inicial e realtime
   const PEDIDO_SELECT_COMPLETO = `
     *,
+    pedido_origem:pedido_origem_id (id, numero_pedido),
     pedido_itens (
       *,
       pedido_item_adicionais (*),
@@ -413,7 +430,7 @@
         { quantidade: 1, nome_produto: 'Croissant Recheado (Cozinha)', preco_unitario: 10.00, observacoes: 'Estação Cozinha' }
       ];
       if (window.cafeteriaPrint) {
-        window.cafeteriaPrint.printPedido(fakePedido, fakeItens, { estacao: est });
+        Promise.resolve(window.cafeteriaPrint.printPedido(fakePedido, fakeItens, { estacao: est })).catch(() => {});
       }
     });
   }
@@ -433,7 +450,7 @@
         { id: 2, quantidade: 1, nome_produto: 'Cappuccino', pedido_item_adicionais: [{ nome_adicional: 'Leite vegetal' }], observacoes: 'Sem açúcar' }
       ];
       if (window.cafeteriaPrint && window.cafeteriaPrint.printEtiquetas) {
-        window.cafeteriaPrint.printEtiquetas(fakePedido, fakeItens, { tamanho: tam });
+        Promise.resolve(window.cafeteriaPrint.printEtiquetas(fakePedido, fakeItens, { tamanho: tam })).catch(() => {});
       }
     });
   }
@@ -441,23 +458,90 @@
   updateTopbarPrinterStatusUI();
 
   // -----------------------------------------------------
-  // CAF-000028 & CAF-000043: TRAVA ATÔMICA & IMPRESSÃO POR ESTAÇÃO
+  // CAF-000028, CAF-000043 & CAF-000134: TRAVA ATÔMICA, CONFIRMAÇÃO & IMPRESSÃO POR ESTAÇÃO
   // -----------------------------------------------------
+  function mesclarLogImpressaoLocal(pedidoId, novoLog) {
+    if (!pedidoId || !novoLog) return;
+    const list = mapaImpressoes.get(pedidoId) || [];
+    const ehAuto = novoLog.tipo !== 'reimpressao' && novoLog.tipo !== 'reimpressao_etiqueta';
+    const idx = list.findIndex(x =>
+      (novoLog.id && x.id && x.id === novoLog.id) ||
+      (ehAuto && x.estacao === novoLog.estacao && x.tipo === novoLog.tipo)
+    );
+    if (idx >= 0) {
+      list[idx] = { ...list[idx], ...novoLog };
+    } else {
+      list.push(novoLog);
+    }
+    mapaImpressoes.set(pedidoId, list);
+  }
+
+  function isComandaEstacaoConfirmadaLocal(logs, estacao) {
+    if (window.ImpressaoTravaUtils && typeof window.ImpressaoTravaUtils.isEstacaoComandaConfirmada === 'function') {
+      return window.ImpressaoTravaUtils.isEstacaoComandaConfirmada(logs, estacao);
+    }
+    return (logs || []).some(l =>
+      l &&
+      Boolean(l.confirmado_em) &&
+      (l.tipo === 'comanda' || l.tipo === 'reimpressao') &&
+      (l.estacao === estacao || l.estacao === 'todas')
+    );
+  }
+
+  function getEstacoesPendentesLocal(pedido, logs, estacaoTela) {
+    if (window.ImpressaoTravaUtils && typeof window.ImpressaoTravaUtils.getEstacoesPendentesImpressao === 'function') {
+      return window.ImpressaoTravaUtils.getEstacoesPendentesImpressao(pedido, logs, estacaoTela, getItemEstacao);
+    }
+    if (!pedido) return [];
+    const itensAtivos = (pedido.pedido_itens || []).filter(it => it && !it.cancelado);
+    const estacoesPresentes = new Set(itensAtivos.map(getItemEstacao));
+    const estacoesAlvo = estacaoTela === 'todas'
+      ? ['cozinha', 'bar'].filter(est => estacoesPresentes.has(est))
+      : (estacoesPresentes.has(estacaoTela) ? [estacaoTela] : []);
+    return estacoesAlvo.filter(est => !isComandaEstacaoConfirmadaLocal(logs, est));
+  }
+
+  function resumirStatusImpressaoLocal(pedido, logs, estacaoTela) {
+    if (window.ImpressaoTravaUtils && typeof window.ImpressaoTravaUtils.resumirStatusImpressaoPedido === 'function') {
+      return window.ImpressaoTravaUtils.resumirStatusImpressaoPedido(pedido, logs, estacaoTela, getItemEstacao);
+    }
+    const safeLogs = Array.isArray(logs) ? logs : [];
+    const estacoesPendentes = getEstacoesPendentesLocal(pedido, safeLogs, estacaoTela);
+    const logsDaTela = safeLogs.filter(l => {
+      if (!l || (l.tipo !== 'comanda' && l.tipo !== 'reimpressao')) return false;
+      if (estacaoTela === 'todas') return true;
+      return l.estacao === estacaoTela || l.estacao === 'todas';
+    });
+    const logsConfirmados = logsDaTela
+      .filter(l => Boolean(l.confirmado_em))
+      .sort((a, b) => new Date(b.confirmado_em || b.impresso_em) - new Date(a.confirmado_em || a.impresso_em));
+    const ultimoLogConfirmado = logsConfirmados[0] || null;
+    const temTentativaNaoConfirmada = logsDaTela.some(l => !l.confirmado_em);
+
+    let confirmada = false;
+    if (estacaoTela === 'todas') {
+      const itensAtivos = (pedido?.pedido_itens || []).filter(it => it && !it.cancelado);
+      confirmada = itensAtivos.length > 0
+        ? estacoesPendentes.length === 0 && logsConfirmados.length > 0
+        : logsConfirmados.length > 0;
+    } else {
+      confirmada = isComandaEstacaoConfirmadaLocal(safeLogs, estacaoTela);
+    }
+
+    return { confirmada, estacoesPendentes, ultimoLogConfirmado, temTentativaNaoConfirmada };
+  }
+
   async function carregarLogsImpressoes(pedidoIds) {
     if (!pedidoIds || pedidoIds.length === 0) return;
     try {
       const { data, error } = await window.cafeteriaSupabase
         .from('pedido_impressoes')
-        .select('pedido_id, estacao, tipo, impresso_em, dispositivo')
+        .select('id, pedido_id, estacao, tipo, impresso_em, confirmado_em, dispositivo')
         .in('pedido_id', pedidoIds);
 
       if (!error && data) {
         data.forEach(log => {
-          const list = mapaImpressoes.get(log.pedido_id) || [];
-          if (!list.some(x => x.estacao === log.estacao && x.tipo === log.tipo)) {
-            list.push(log);
-          }
-          mapaImpressoes.set(log.pedido_id, list);
+          mesclarLogImpressaoLocal(log.pedido_id, log);
         });
       }
     } catch (e) {
@@ -485,27 +569,98 @@
     }
   }
 
-  function registrarImpressaoLocal(pedidoId, estacao, tipo, dispositivo) {
+  async function confirmarImpressao(pedidoId, estacao, tipo, dispositivo) {
+    try {
+      const { error } = await window.cafeteriaSupabase.rpc('confirmar_impressao_pedido', {
+        p_pedido_id: pedidoId,
+        p_estacao: estacao,
+        p_tipo: tipo,
+        p_dispositivo: dispositivo
+      });
+      if (error) {
+        console.warn('[KDS Impressão] RPC confirmar_impressao_pedido retornou erro:', error);
+        return false;
+      }
+    } catch (e) {
+      console.error('[KDS Impressão] Exceção ao confirmar impressão:', e);
+      return false;
+    }
+
+    const confirmadoEm = new Date().toISOString();
     const list = mapaImpressoes.get(pedidoId) || [];
-    list.push({
+    let atualizou = false;
+    list.forEach(item => {
+      if (item.estacao === estacao && item.tipo === tipo && !item.confirmado_em) {
+        item.confirmado_em = confirmadoEm;
+        atualizou = true;
+      }
+      if (tipo === 'reimpressao' && item.tipo === 'comanda' && !item.confirmado_em && (estacao === 'todas' || item.estacao === estacao)) {
+        item.confirmado_em = confirmadoEm;
+        atualizou = true;
+      }
+    });
+    if (!atualizou) {
+      list.push({
+        estacao,
+        tipo,
+        impresso_em: confirmadoEm,
+        confirmado_em: confirmadoEm,
+        dispositivo
+      });
+    }
+    mapaImpressoes.set(pedidoId, list);
+    renderPedidos();
+    return true;
+  }
+
+  function registrarImpressaoLocal(pedidoId, estacao, tipo, dispositivo, confirmadoEm = null) {
+    mesclarLogImpressaoLocal(pedidoId, {
       estacao: estacao,
       tipo: tipo,
       impresso_em: new Date().toISOString(),
+      confirmado_em: confirmadoEm,
       dispositivo: dispositivo
     });
-    mapaImpressoes.set(pedidoId, list);
     renderPedidos();
   }
 
   let antecedenciaKdsMin = 20;
 
   function isPedidoLiberadoParaKds(p) {
+    if (window.KdsRegras && typeof window.KdsRegras.isPedidoLiberadoParaKds === 'function') {
+      return window.KdsRegras.isPedidoLiberadoParaKds(p, {
+        agora: getNowAdjusted().getTime(),
+        antecedenciaMin: antecedenciaKdsMin
+      });
+    }
     if (!p || p.status === 'aguardando_aprovacao' || p.status === 'aguardando_pagamento') return false;
     if (!p.retirada_em) return true;
     const retMs = new Date(p.retirada_em).getTime();
     if (isNaN(retMs)) return true;
     const agoraMs = getNowAdjusted().getTime();
     return (retMs - agoraMs) <= (antecedenciaKdsMin * 60 * 1000);
+  }
+
+  function obterNumeroOrigemLocal(pedido) {
+    if (window.KdsRegras && typeof window.KdsRegras.obterNumeroOrigemPedido === 'function') {
+      return window.KdsRegras.obterNumeroOrigemPedido(pedido, pedidos);
+    }
+    if (!pedido) return 'origem';
+    if (pedido.pedido_origem_numero) return pedido.pedido_origem_numero;
+    if (pedido.pedido_origem && pedido.pedido_origem.numero_pedido) return pedido.pedido_origem.numero_pedido;
+    if (pedido.pedido_origem_id) {
+      const orig = pedidos.find(o => o && String(o.id) === String(pedido.pedido_origem_id));
+      if (orig && orig.numero_pedido) return orig.numero_pedido;
+    }
+    return pedido.pedido_origem_id || 'origem';
+  }
+
+  function enriquecerPedidoOrigem(pedido) {
+    if (!pedido || !pedido.pedido_origem_id) return pedido;
+    return {
+      ...pedido,
+      pedido_origem_numero: obterNumeroOrigemLocal(pedido)
+    };
   }
 
   function filtrarItensParaEtiqueta(itens, cfg) {
@@ -534,24 +689,40 @@
     const podeCozinha = (cfg.estacao === 'todas' || cfg.estacao === 'cozinha') && (!estacaoEspecifica || estacaoEspecifica === 'cozinha') && itensCozinha.length > 0;
     const podeBar = (cfg.estacao === 'todas' || cfg.estacao === 'bar') && (!estacaoEspecifica || estacaoEspecifica === 'bar') && itensBar.length > 0;
 
+    const trabalhos = [];
+
     if (podeCozinha) {
       const ok = await requisitarTravaImpressao(pedido.id, 'cozinha', 'etiqueta', cfg.deviceName);
       if (ok) {
-        window.cafeteriaPrint.printEtiquetas(pedido, itensCozinha, { tamanho: cfg.etiquetaTamanho });
-        registrarImpressaoLocal(pedido.id, 'cozinha', 'etiqueta', cfg.deviceName);
+        registrarImpressaoLocal(pedido.id, 'cozinha', 'etiqueta', cfg.deviceName, null);
+        const p = Promise.resolve(window.cafeteriaPrint.printEtiquetas(pedido, itensCozinha, { tamanho: cfg.etiquetaTamanho }))
+          .then(() => confirmarImpressao(pedido.id, 'cozinha', 'etiqueta', cfg.deviceName))
+          .catch(err => {
+            console.error('[KDS Impressão] Falha ao imprimir etiquetas cozinha:', err);
+          });
+        trabalhos.push(p);
       }
     }
 
     if (podeBar) {
       const ok = await requisitarTravaImpressao(pedido.id, 'bar', 'etiqueta', cfg.deviceName);
       if (ok) {
-        window.cafeteriaPrint.printEtiquetas(pedido, itensBar, { tamanho: cfg.etiquetaTamanho });
-        registrarImpressaoLocal(pedido.id, 'bar', 'etiqueta', cfg.deviceName);
+        registrarImpressaoLocal(pedido.id, 'bar', 'etiqueta', cfg.deviceName, null);
+        const p = Promise.resolve(window.cafeteriaPrint.printEtiquetas(pedido, itensBar, { tamanho: cfg.etiquetaTamanho }))
+          .then(() => confirmarImpressao(pedido.id, 'bar', 'etiqueta', cfg.deviceName))
+          .catch(err => {
+            console.error('[KDS Impressão] Falha ao imprimir etiquetas bar:', err);
+          });
+        trabalhos.push(p);
       }
+    }
+
+    if (trabalhos.length > 0) {
+      await Promise.allSettled(trabalhos);
     }
   }
 
-  async function tentarTravarEImprimir(pedido, tipo = 'comanda', itensCustom = null) {
+  async function tentarTravarEImprimir(pedido, tipo = 'comanda', itensCustom = null, estacoesFiltro = null) {
     if (!isPedidoLiberadoParaKds(pedido)) return;
     const cfg = getTelaPrintConfig();
 
@@ -568,29 +739,48 @@
     const itensCozinha = itensParaAvaliar.filter(it => !it.cancelado && getItemEstacao(it) === 'cozinha');
     const itensBar = itensParaAvaliar.filter(it => !it.cancelado && getItemEstacao(it) === 'bar');
 
-    const deveImprimirCozinha = (cfg.estacao === 'todas' || cfg.estacao === 'cozinha') && itensCozinha.length > 0;
-    const deveImprimirBar = (cfg.estacao === 'todas' || cfg.estacao === 'bar') && itensBar.length > 0;
+    const filtroSet = Array.isArray(estacoesFiltro) ? new Set(estacoesFiltro) : null;
+    const deveImprimirCozinha = (cfg.estacao === 'todas' || cfg.estacao === 'cozinha') && (!filtroSet || filtroSet.has('cozinha')) && itensCozinha.length > 0;
+    const deveImprimirBar = (cfg.estacao === 'todas' || cfg.estacao === 'bar') && (!filtroSet || filtroSet.has('bar')) && itensBar.length > 0;
+
+    const trabalhos = [];
 
     if (deveImprimirCozinha) {
       const obteveTrava = await requisitarTravaImpressao(pedido.id, 'cozinha', tipo, cfg.deviceName);
       if (obteveTrava && window.cafeteriaPrint) {
-        window.cafeteriaPrint.printPedido(pedido, itensCozinha, {
+        registrarImpressaoLocal(pedido.id, 'cozinha', tipo, cfg.deviceName, null);
+        const p = Promise.resolve(window.cafeteriaPrint.printPedido(enriquecerPedidoOrigem(pedido), itensCozinha, {
           estacao: 'cozinha',
           isComplementar: tipo === 'adicional'
-        });
-        registrarImpressaoLocal(pedido.id, 'cozinha', tipo, cfg.deviceName);
+        }))
+          .then(() => confirmarImpressao(pedido.id, 'cozinha', tipo, cfg.deviceName))
+          .catch(err => {
+            console.error('[KDS Impressão] Falha ao imprimir comanda cozinha:', err);
+            renderPedidos();
+          });
+        trabalhos.push(p);
       }
     }
 
     if (deveImprimirBar) {
       const obteveTrava = await requisitarTravaImpressao(pedido.id, 'bar', tipo, cfg.deviceName);
       if (obteveTrava && window.cafeteriaPrint) {
-        window.cafeteriaPrint.printPedido(pedido, itensBar, {
+        registrarImpressaoLocal(pedido.id, 'bar', tipo, cfg.deviceName, null);
+        const p = Promise.resolve(window.cafeteriaPrint.printPedido(enriquecerPedidoOrigem(pedido), itensBar, {
           estacao: 'bar',
           isComplementar: tipo === 'adicional'
-        });
-        registrarImpressaoLocal(pedido.id, 'bar', tipo, cfg.deviceName);
+        }))
+          .then(() => confirmarImpressao(pedido.id, 'bar', tipo, cfg.deviceName))
+          .catch(err => {
+            console.error('[KDS Impressão] Falha ao imprimir comanda bar:', err);
+            renderPedidos();
+          });
+        trabalhos.push(p);
       }
+    }
+
+    if (trabalhos.length > 0) {
+      await Promise.allSettled(trabalhos);
     }
   }
 
@@ -601,9 +791,9 @@
     const pedidosAtivos = pedidos.filter(p => (p.status === 'pendente' || p.status === 'em_preparo') && isPedidoLiberadoParaKds(p));
     for (const ped of pedidosAtivos) {
       const logs = mapaImpressoes.get(ped.id) || [];
-      const temComanda = logs.some(l => l.tipo === 'comanda');
-      if (!temComanda) {
-        await tentarTravarEImprimir(ped, 'comanda');
+      const estacoesPendentes = getEstacoesPendentesLocal(ped, logs, cfg.estacao);
+      if (estacoesPendentes.length > 0) {
+        await tentarTravarEImprimir(ped, 'comanda', null, estacoesPendentes);
       }
     }
   }
@@ -791,12 +981,88 @@
     } catch (e) { }
   }
 
+  let filaVozKds = null;
+  function getFilaVozKds() {
+    if (filaVozKds) return filaVozKds;
+    if (window.CafeteriaFilaVoz && typeof window.CafeteriaFilaVoz.criarFilaVoz === 'function') {
+      filaVozKds = window.CafeteriaFilaVoz.criarFilaVoz({
+        maxFila: 5,
+        delayInicialMs: 300,
+        isHabilitado: () => somHabilitado
+      });
+      return filaVozKds;
+    }
+    const fila = [];
+    let falando = false;
+    let timerInicio = null;
+    let timerFallback = null;
+    const processar = () => {
+      if (falando || fila.length === 0) return;
+      if (!somHabilitado || !('speechSynthesis' in window)) {
+        fila.length = 0;
+        return;
+      }
+      const msg = fila.shift();
+      const utterance = new SpeechSynthesisUtterance(msg);
+      utterance.lang = 'pt-BR';
+      utterance.rate = 1.0;
+      utterance.pitch = 1.05;
+      const voices = typeof window.speechSynthesis.getVoices === 'function' ? window.speechSynthesis.getVoices() : [];
+      const ptVoice = voices.find(v => v.lang && (v.lang === 'pt-BR' || v.lang.startsWith('pt')));
+      if (ptVoice) utterance.voice = ptVoice;
+      falando = true;
+      let done = false;
+      const concluir = () => {
+        if (done) return;
+        done = true;
+        if (timerFallback) { clearTimeout(timerFallback); timerFallback = null; }
+        falando = false;
+        processar();
+      };
+      utterance.onend = concluir;
+      utterance.onerror = concluir;
+      timerFallback = setTimeout(concluir, 15000);
+      try {
+        window.speechSynthesis.speak(utterance);
+      } catch (_) {
+        concluir();
+      }
+    };
+    filaVozKds = {
+      enfileirar(texto) {
+        const msg = String(texto || '').trim();
+        if (!msg || !somHabilitado || !('speechSynthesis' in window)) return false;
+        fila.push(msg);
+        while (fila.length > 5) {
+          const descartado = fila.shift();
+          console.warn('[FilaVoz] Limite da fila atingido (5). Descartando anúncio mais antigo:', descartado);
+        }
+        if (!falando && !timerInicio) {
+          timerInicio = setTimeout(() => {
+            timerInicio = null;
+            processar();
+          }, 300);
+        }
+        return true;
+      },
+      limpar() {
+        if (timerInicio) { clearTimeout(timerInicio); timerInicio = null; }
+        if (timerFallback) { clearTimeout(timerFallback); timerFallback = null; }
+        fila.length = 0;
+        falando = false;
+      },
+      get tamanhoFila() { return fila.length; },
+      get estaFalando() { return falando; }
+    };
+    return filaVozKds;
+  }
+
   function chamarPedidoVoz(numeroPedido, mesaCodigo, clienteNome, paraViagem) {
     playAlert();
+    if (!somHabilitado) return;
     if (!('speechSynthesis' in window)) return;
 
     try {
-      window.speechSynthesis.cancel();
       let frase = '';
       if (typeof numeroPedido === 'object' && numeroPedido !== null) {
         frase = window.formatarChamadaVozPedido ? window.formatarChamadaVozPedido(numeroPedido) : '';
@@ -812,20 +1078,7 @@
           ? `Atenção! Pedido da ${clienteNome}, está pronto para retirada!`
           : `Atenção! Pedido número ${numeroPedido}, da mesa ${mesaCodigo}, está pronto para retirada!`;
       }
-      const utterance = new SpeechSynthesisUtterance(frase);
-      utterance.lang = 'pt-BR';
-      utterance.rate = 1.0;
-      utterance.pitch = 1.05;
-
-      const voices = window.speechSynthesis.getVoices();
-      const ptVoice = voices.find(v => v.lang && (v.lang === 'pt-BR' || v.lang.startsWith('pt')));
-      if (ptVoice) {
-        utterance.voice = ptVoice;
-      }
-
-      setTimeout(() => {
-        window.speechSynthesis.speak(utterance);
-      }, 300);
+      getFilaVozKds().enfileirar(frase);
     } catch (err) {
       console.warn('Erro ao sintetizar voz na cozinha:', err);
     }
@@ -1016,12 +1269,17 @@
 
     // CAF-000030: Coluna "Prontos" enxuta: pedidos entregues saem do board ativo
     pedidos = todos.filter(p => p.status !== 'entregue');
+    todos.forEach(registrarUpdatedAtPedido);
+    if (!ultimoUpdatedAtConhecido) {
+      ultimoUpdatedAtConhecido = getNowAdjusted().toISOString();
+    }
+    ultimaVerificacaoConsistenciaMs = Date.now();
 
     if (pedidos.length > 0) {
       await carregarLogsImpressoes(pedidos.map(p => p.id));
     }
     renderPedidos();
-    verificarImpressaoPendentesAoConectar();
+    await verificarImpressaoPendentesAoConectar();
   }
 
   // -----------------------------------------------------
@@ -1061,17 +1319,40 @@
     return maxAlvo || tempoAlvoPadraoMin;
   }
 
+  function calcularInicioSlaPedidoLocal(pedido) {
+    if (window.KdsRegras && typeof window.KdsRegras.calcularInicioSlaPedido === 'function') {
+      return window.KdsRegras.calcularInicioSlaPedido(pedido, antecedenciaKdsMin);
+    }
+    const createdMs = new Date((pedido && pedido.created_at) || Date.now()).getTime();
+    const safeCreatedMs = Number.isNaN(createdMs) ? Date.now() : createdMs;
+    if (pedido && pedido.retirada_em) {
+      const retMs = new Date(pedido.retirada_em).getTime();
+      if (!Number.isNaN(retMs)) {
+        const liberacaoMs = retMs - (antecedenciaKdsMin * 60000);
+        return new Date(Math.max(safeCreatedMs, liberacaoMs));
+      }
+    }
+    return new Date(safeCreatedMs);
+  }
+
   function calcularEstadoTempoPedido(pedido, agora = getNowAdjusted()) {
     const alvoMin = getPedidoTempoAlvoMin(pedido, estacaoSelecionada);
+    if (window.KdsRegras && typeof window.KdsRegras.calcularEstadoTempoPedido === 'function') {
+      return window.KdsRegras.calcularEstadoTempoPedido(pedido, {
+        agora,
+        alvoMin,
+        antecedenciaMin: antecedenciaKdsMin
+      });
+    }
     const alvoMs = alvoMin * 60 * 1000;
-    const criacao = new Date(pedido.created_at);
+    const inicioSla = calcularInicioSlaPedidoLocal(pedido);
 
     let decorridoMs = 0;
     if (pedido.status === 'concluido' || pedido.status === 'entregue') {
-      const fim = new Date(pedido.concluido_em || pedido.updated_at || criacao);
-      decorridoMs = Math.max(0, fim - criacao);
+      const fim = new Date(pedido.concluido_em || pedido.updated_at || inicioSla);
+      decorridoMs = Math.max(0, fim - inicioSla);
     } else {
-      decorridoMs = Math.max(0, agora - criacao);
+      decorridoMs = Math.max(0, agora - inicioSla);
     }
 
     const restanteMs = alvoMs - decorridoMs;
@@ -1101,6 +1382,8 @@
     }
 
     return {
+      inicioSla,
+      inicioSlaIso: inicioSla.toISOString(),
       alvoMin,
       decorridoMs,
       restanteMs,
@@ -1208,11 +1491,11 @@
       const pB = Number(b.prioridade || 0);
       if (pA !== pB) return pB - pA; // prioritário no topo
 
-      // 2. Semáforo / Tempo restante (CAF-000025)
+      // 2. Semáforo / Tempo restante (CAF-000025 / CAF-000134)
       const tA = calcularEstadoTempoPedido(a, agora).restanteMs;
       const tB = calcularEstadoTempoPedido(b, agora).restanteMs;
       if (tA !== tB) return tA - tB; // quem estoura antes aparece primeiro
-      return new Date(a.created_at) - new Date(b.created_at);
+      return calcularInicioSlaPedidoLocal(a) - calcularInicioSlaPedidoLocal(b);
     };
 
     pendentes.sort(sortFn);
@@ -1467,6 +1750,7 @@
       card.className = `pedido-card ${estadoTempo.semaforo} ${estadoTempo.isPulsing ? 'pulso-alerta' : ''} ${isPrioritario ? 'pedido-card--prioritario' : ''} ${temAlergia ? 'pedido-card--com-alergia' : ''} ${isCardFocado ? 'is-keyboard-focused' : ''}`;
       card.setAttribute('data-pedido-id', pedido.id);
       card.setAttribute('data-created-at', pedido.created_at);
+      card.setAttribute('data-sla-inicio', estadoTempo.inicioSlaIso);
       card.setAttribute('data-alvo-min', estadoTempo.alvoMin);
       card.setAttribute('data-tipo', tipo);
       card.setAttribute('data-status', pedido.status);
@@ -1475,11 +1759,32 @@
       card.setAttribute('role', 'region');
       card.setAttribute('aria-label', `Pedido ${pedido.numero_pedido || pedido.id} da mesa ${pedido.mesa_codigo}`);
 
+      // Badge de status de impressão por estação com confirmação (CAF-000028 / CAF-000134)
+      const logsImpressao = mapaImpressoes.get(pedido.id) || [];
+      const resumoImpressao = resumirStatusImpressaoLocal(pedido, logsImpressao, estacaoSelecionada);
+
+      let badgeImpressaoHtml = '';
+      if (resumoImpressao.confirmada && resumoImpressao.ultimoLogConfirmado) {
+        const ultimoLog = resumoImpressao.ultimoLogConfirmado;
+        const tsRef = ultimoLog.confirmado_em || ultimoLog.impresso_em;
+        const horaStr = new Date(tsRef).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        const disp = ultimoLog.dispositivo ? ` por ${window.escapeHtml(ultimoLog.dispositivo)}` : '';
+        const tipoLabel = ultimoLog.tipo === 'adicional' ? ' (adicional)' : (ultimoLog.tipo === 'reimpressao' ? ' (reimpr.)' : '');
+        badgeImpressaoHtml = `<span class="badge-impressao badge-impressao--ok" data-status-impressao="impresso" title="Comanda emitida às ${horaStr}${disp}${tipoLabel}">🖨 ${horaStr}</span>`;
+      } else if (tipo !== 'concluido') {
+        badgeImpressaoHtml = `<span class="badge-impressao badge-impressao--pendente" data-status-impressao="nao-impresso" title="Comanda desta estação ainda não confirmada">⚠ Não impresso</span>`;
+      }
+
+      const mostrarBotaoReimprimirAlerta = !resumoImpressao.confirmada && tipo !== 'concluido';
+      const btnComandaHtml = mostrarBotaoReimprimirAlerta
+        ? `<button type="button" class="btn-card--print btn--icon btn-card--reimprimir-alerta" data-action="kds-reimprimir" data-pedido-id="${pedido.id}" title="Reimprimir Comanda" aria-label="Reimprimir Comanda">🖨 Reimprimir</button>`
+        : `<button type="button" class="btn-card--print btn--icon" data-action="kds-reimprimir" data-pedido-id="${pedido.id}" title="${tipo === 'concluido' ? 'Reimprimir Comanda' : 'Imprimir Comanda'}" aria-label="${tipo === 'concluido' ? 'Reimprimir Comanda' : 'Imprimir Comanda'}">🖨 Comanda</button>`;
+
       let botoesHtml = '';
       if (tipo === 'pendente') {
         botoesHtml = `
           <div class="card-tools" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-            <button type="button" class="btn-card--print btn--icon" data-action="kds-reimprimir" data-pedido-id="${pedido.id}" title="Imprimir Comanda" aria-label="Imprimir Comanda">🖨 Comanda</button>
+            ${btnComandaHtml}
             <button type="button" class="btn-card--print btn--icon" data-action="kds-imprimir-etiquetas" data-pedido-id="${pedido.id}" title="Imprimir Etiquetas de Copo/Embalagem" aria-label="Imprimir Etiquetas de Copo/Embalagem">🏷 Etiquetas</button>
             ${btnPrioridadeHtml}
           </div>
@@ -1495,7 +1800,7 @@
           : (isBar ? 'Pronto! (Bar)' : 'Pronto! (Cozinha)');
         botoesHtml = `
           <div class="card-tools" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-            <button type="button" class="btn-card--print btn--icon" data-action="kds-reimprimir" data-pedido-id="${pedido.id}" title="Imprimir Comanda" aria-label="Imprimir Comanda">🖨 Comanda</button>
+            ${btnComandaHtml}
             <button type="button" class="btn-card--print btn--icon" data-action="kds-imprimir-etiquetas" data-pedido-id="${pedido.id}" title="Imprimir Etiquetas de Copo/Embalagem" aria-label="Imprimir Etiquetas de Copo/Embalagem">🏷 Etiquetas</button>
             ${btnPrioridadeHtml}
           </div>
@@ -1520,7 +1825,7 @@
 
         botoesHtml = `
           <div class="card-tools" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-            <button type="button" class="btn-card--print btn--icon" data-action="kds-reimprimir" data-pedido-id="${pedido.id}" title="Reimprimir Comanda" aria-label="Reimprimir Comanda">🖨 Comanda</button>
+            ${btnComandaHtml}
             <button type="button" class="btn-card--print btn--icon" data-action="kds-imprimir-etiquetas" data-pedido-id="${pedido.id}" title="Reimprimir Etiquetas" aria-label="Reimprimir Etiquetas">🏷 Etiquetas</button>
             ${btnPrioridadeHtml}
           </div>
@@ -1552,24 +1857,17 @@
         ? `<span class="badge-aguardando-estacao">⏳ Aguardando ${isBar ? 'Cozinha' : 'Bar'}</span>`
         : '';
 
-      // Badge de status de impressão (CAF-000028)
-      const logsImpressao = mapaImpressoes.get(pedido.id) || [];
-      const logsFiltrados = logsImpressao.filter(l => {
-        if (estacaoSelecionada === 'todas') return true;
-        return l.estacao === estacaoSelecionada || l.estacao === 'todas';
-      });
-
-      let badgeImpressaoHtml = '';
-      if (logsFiltrados.length > 0) {
-        const ultimoLog = [...logsFiltrados].sort((a, b) => new Date(b.impresso_em) - new Date(a.impresso_em))[0];
-        const horaStr = new Date(ultimoLog.impresso_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-        const disp = ultimoLog.dispositivo ? ` por ${window.escapeHtml(ultimoLog.dispositivo)}` : '';
-        const tipoLabel = ultimoLog.tipo === 'adicional' ? ' (adicional)' : (ultimoLog.tipo === 'reimpressao' ? ' (reimpr.)' : '');
-        badgeImpressaoHtml = `<span class="badge-impressao badge-impressao--ok" title="Comanda emitida às ${horaStr}${disp}${tipoLabel}">🖨 ${horaStr}</span>`;
-      } else {
-        const minutosCriacao = Math.floor(Math.max(0, agora - new Date(pedido.created_at)) / 60000);
-        if (minutosCriacao >= 1 && tipo !== 'concluido') {
-          badgeImpressaoHtml = `<span class="badge-impressao badge-impressao--pendente" title="Mais de 1 minuto sem comanda impressa">⚠ Não impressa</span>`;
+      let retiradaBadgeHtml = '';
+      if (pedido.retirada_em) {
+        const dtRet = new Date(pedido.retirada_em);
+        if (!Number.isNaN(dtRet.getTime())) {
+          let retHora = '';
+          try {
+            retHora = dtRet.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+          } catch (_) {
+            retHora = dtRet.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+          }
+          retiradaBadgeHtml = `<span class="badge-retirada-kds" title="Horário agendado de retirada">🕒 Retirada ${retHora}</span>`;
         }
       }
 
@@ -1578,13 +1876,15 @@
         : '';
 
       const isAdicional = Boolean(pedido.pedido_origem_id || pedido.is_adicional);
+      const refOrigemNumero = obterNumeroOrigemLocal(pedido);
+      const mesaEscapada = window.escapeHtml(pedido.mesa_codigo);
       const mesaHeaderStr = isAdicional
-        ? `➕ ADICIONAL — Mesa ${pedido.mesa_codigo} (ref. #${pedido.pedido_origem_id || 'origem'})`
-        : `${pedido.mesa_codigo} <span style="font-size:14px; font-weight:normal; color:#888;">(#${pedido.numero_pedido || pedido.id})</span>`;
+        ? `➕ ADICIONAL — Mesa ${mesaEscapada} (ref. #${window.escapeHtml(refOrigemNumero)})`
+        : `${mesaEscapada} <span style="font-size:14px; font-weight:normal; color:#888;">(#${window.escapeHtml(pedido.numero_pedido || pedido.id)})</span>`;
 
       card.innerHTML = `
         <div class="pedido-header">
-          <div class="pedido-mesa">${mesaHeaderStr} ${viagemTag} ${badgeEntregue} ${seloAguardando} ${badgeNovos} ${prioridadeBadgeHtml} ${badgeImpressaoHtml} ${window.theaterMode ? window.theaterMode.formatIntervalBadge(pedido) : ''}</div>
+          <div class="pedido-mesa">${mesaHeaderStr} ${viagemTag} ${badgeEntregue} ${seloAguardando} ${badgeNovos} ${prioridadeBadgeHtml} ${badgeImpressaoHtml} ${retiradaBadgeHtml} ${window.theaterMode ? window.theaterMode.formatIntervalBadge(pedido) : ''}</div>
           ${progressHtml}
           <div class="pedido-tempo ${estadoTempo.semaforo} ${atrasadoClass}">${tempoStr}</div>
         </div>
@@ -1628,12 +1928,12 @@
     if (!cards || cards.length === 0) return;
 
     cards.forEach(card => {
-      const createdAtStr = card.getAttribute('data-created-at');
+      const inicioSlaStr = card.getAttribute('data-sla-inicio') || card.getAttribute('data-created-at');
       const alvoMin = parseFloat(card.getAttribute('data-alvo-min')) || tempoAlvoPadraoMin;
       const pedidoId = card.getAttribute('data-pedido-id');
-      if (!createdAtStr) return;
+      if (!inicioSlaStr) return;
 
-      const criacao = new Date(createdAtStr);
+      const criacao = new Date(inicioSlaStr);
       const decorridoMs = Math.max(0, agora - criacao);
       const alvoMs = alvoMin * 60 * 1000;
       const ratio = alvoMs > 0 ? (decorridoMs / alvoMs) : 0;
@@ -2751,13 +3051,24 @@
     const cfg = getTelaPrintConfig();
     const estacaoAlvo = estacaoSelecionada === 'todas' ? 'todas' : estacaoSelecionada;
 
-    window.cafeteriaPrint.printPedido(pedido, itensFiltrados, {
-      estacao: estacaoAlvo
-    });
+    // Reserva log de reimpressão antes de enfileirar; só confirma após print concluir
+    const obteve = await requisitarTravaImpressao(pedido.id, estacaoAlvo, 'reimpressao', cfg.deviceName);
+    if (!obteve) {
+      showKdsToast('Não foi possível iniciar a reimpressão da comanda.', 'error');
+      return;
+    }
+    registrarImpressaoLocal(pedido.id, estacaoAlvo, 'reimpressao', cfg.deviceName, null);
 
-    // Registrar log de reimpressão sem conflitar com concorrência
-    await requisitarTravaImpressao(pedido.id, estacaoAlvo, 'reimpressao', cfg.deviceName);
-    registrarImpressaoLocal(pedido.id, estacaoAlvo, 'reimpressao', cfg.deviceName);
+    try {
+      await window.cafeteriaPrint.printPedido(enriquecerPedidoOrigem(pedido), itensFiltrados, {
+        estacao: estacaoAlvo
+      });
+      await confirmarImpressao(pedido.id, estacaoAlvo, 'reimpressao', cfg.deviceName);
+    } catch (err) {
+      console.error('[KDS Impressão] Falha ao reimprimir comanda:', err);
+      showKdsToast('Falha ao reimprimir comanda. Tente novamente.', 'error');
+      renderPedidos();
+    }
   };
 
   window.cozinhaImprimirEtiquetas = async function (pedidoId) {
@@ -2774,8 +3085,16 @@
     }
 
     const estacaoAlvo = estacaoSelecionada === 'todas' ? 'todas' : estacaoSelecionada;
-    window.cafeteriaPrint.printEtiquetas(pedido, itensFiltrados, { tamanho: cfg.etiquetaTamanho });
-    await requisitarTravaImpressao(pedido.id, estacaoAlvo, 'reimpressao', cfg.deviceName);
+    const obteve = await requisitarTravaImpressao(pedido.id, estacaoAlvo, 'reimpressao_etiqueta', cfg.deviceName);
+    if (!obteve) return;
+
+    try {
+      await window.cafeteriaPrint.printEtiquetas(pedido, itensFiltrados, { tamanho: cfg.etiquetaTamanho });
+      await confirmarImpressao(pedido.id, estacaoAlvo, 'reimpressao_etiqueta', cfg.deviceName);
+    } catch (err) {
+      console.error('[KDS Impressão] Falha ao imprimir etiquetas:', err);
+      showKdsToast('Falha ao imprimir etiquetas.', 'error');
+    }
   };
 
   window.cozinhaImprimirEtiquetaItem = async function (pedidoId, itemId) {
@@ -2786,7 +3105,9 @@
     if (!item || item.cancelado) return;
 
     const cfg = getTelaPrintConfig();
-    window.cafeteriaPrint.printEtiquetas(pedido, [item], { tamanho: cfg.etiquetaTamanho });
+    Promise.resolve(window.cafeteriaPrint.printEtiquetas(pedido, [item], { tamanho: cfg.etiquetaTamanho })).catch(err => {
+      console.error('[KDS Impressão] Falha ao imprimir etiqueta de item:', err);
+    });
   };
 
   // -----------------------------------------------------
@@ -2851,6 +3172,7 @@
       }
 
       // Atualizar ou inserir no array de pedidos ativos
+      registrarUpdatedAtPedido(pedidoData);
       const idx = pedidos.findIndex(p => p.id === pedidoId);
       if (idx >= 0) {
         pedidos[idx] = pedidoData;
@@ -2867,6 +3189,151 @@
       console.error('[KDS Incremental] Exceção:', err);
     }
   }
+
+  async function ressincronizarPedidosIncremental() {
+    if (!ultimoUpdatedAtConhecido) {
+      return fetchPedidosIniciais();
+    }
+    try {
+      const inicioDoDia = window.getInicioDoDiaSaoPaulo();
+      const { data: pedidosAlterados, error } = await window.cafeteriaSupabase
+        .from('pedidos')
+        .select(PEDIDO_SELECT_COMPLETO)
+        .gte('updated_at', ultimoUpdatedAtConhecido)
+        .order('updated_at', { ascending: true });
+
+      if (error) {
+        console.warn('[KDS Reconnect] Erro na ressincronização incremental:', error);
+        return;
+      }
+
+      const lista = pedidosAlterados || [];
+      if (lista.length === 0) return;
+
+      const idsNovosOuAtualizados = [];
+      lista.forEach(ped => {
+        registrarUpdatedAtPedido(ped);
+        const deveRemover =
+          ped.status === 'cancelado' ||
+          ped.status === 'aguardando_aprovacao' ||
+          ped.status === 'aguardando_pagamento' ||
+          ped.status === 'entregue' ||
+          (ped.status === 'concluido' && ped.created_at < inicioDoDia);
+
+        if ((ped.status === 'concluido' || ped.status === 'entregue') && ped.created_at >= inicioDoDia) {
+          adicionarHistoricoRecente(ped);
+        }
+
+        if (deveRemover) {
+          const idx = pedidos.findIndex(p => p.id === ped.id);
+          if (idx >= 0) pedidos.splice(idx, 1);
+          const cardEl = document.getElementById(`pedido-card-${ped.id}`);
+          if (cardEl) cardEl.remove();
+          return;
+        }
+
+        const idx = pedidos.findIndex(p => p.id === ped.id);
+        if (idx >= 0) {
+          pedidos[idx] = ped;
+        } else {
+          pedidos.push(ped);
+        }
+        idsNovosOuAtualizados.push(ped.id);
+      });
+
+      if (idsNovosOuAtualizados.length > 0) {
+        await carregarLogsImpressoes(idsNovosOuAtualizados);
+      }
+      renderPedidos();
+      await verificarImpressaoPendentesAoConectar();
+    } catch (e) {
+      console.warn('[KDS Reconnect] Exceção na ressincronização incremental:', e);
+    }
+  }
+
+  async function verificarConsistenciaKds(forcar = false) {
+    if (!currentUser && !forcar) return;
+    if (verificandoConsistencia) return;
+    const agoraMs = Date.now();
+    if (!forcar && (agoraMs - ultimaVerificacaoConsistenciaMs) < 44000) {
+      return;
+    }
+    verificandoConsistencia = true;
+    ultimaVerificacaoConsistenciaMs = agoraMs;
+
+    try {
+      const inicioDoDia = window.getInicioDoDiaSaoPaulo();
+      const { data: resumoServidor, error } = await window.cafeteriaSupabase
+        .from('pedidos')
+        .select('id, updated_at, status')
+        .or(`status.in.(pendente,em_preparo),and(status.eq.concluido,created_at.gte.${inicioDoDia})`);
+
+      if (error || !Array.isArray(resumoServidor)) return;
+
+      const mapaLocal = new Map(pedidos.map(p => [p.id, p]));
+      const idsServidor = new Set();
+      const idsParaBuscar = [];
+
+      resumoServidor.forEach(row => {
+        if (!row || !row.id) return;
+        if (row.status === 'cancelado' || row.status === 'entregue' || row.status === 'aguardando_aprovacao' || row.status === 'aguardando_pagamento') {
+          return;
+        }
+        idsServidor.add(row.id);
+        const local = mapaLocal.get(row.id);
+        if (!local || local.updated_at !== row.updated_at || local.status !== row.status) {
+          idsParaBuscar.push(row.id);
+        }
+      });
+
+      let houveMudanca = false;
+      for (let i = pedidos.length - 1; i >= 0; i--) {
+        if (!idsServidor.has(pedidos[i].id)) {
+          const removido = pedidos.splice(i, 1)[0];
+          const cardEl = document.getElementById(`pedido-card-${removido.id}`);
+          if (cardEl) cardEl.remove();
+          houveMudanca = true;
+        }
+      }
+
+      if (idsParaBuscar.length > 0) {
+        const { data: faltantes, error: errFalt } = await window.cafeteriaSupabase
+          .from('pedidos')
+          .select(PEDIDO_SELECT_COMPLETO)
+          .in('id', idsParaBuscar);
+
+        if (!errFalt && Array.isArray(faltantes)) {
+          faltantes.forEach(ped => {
+            registrarUpdatedAtPedido(ped);
+            const idx = pedidos.findIndex(p => p.id === ped.id);
+            if (idx >= 0) {
+              pedidos[idx] = ped;
+            } else {
+              pedidos.push(ped);
+            }
+            houveMudanca = true;
+          });
+          await carregarLogsImpressoes(idsParaBuscar);
+        }
+      }
+
+      if (houveMudanca) {
+        renderPedidos();
+        await verificarImpressaoPendentesAoConectar();
+      }
+    } catch (e) {
+      console.warn('[KDS Consistência] Erro ao verificar consistência:', e);
+    } finally {
+      verificandoConsistencia = false;
+    }
+  }
+
+  // Verificação leve de consistência a cada 45s (RF06 / RNF03 / CA07)
+  setInterval(() => {
+    if (currentUser) {
+      verificarConsistenciaKds(false);
+    }
+  }, 45000);
 
   function removerPedidoLocal(pedidoId) {
     const idx = pedidos.findIndex(p => p.id === pedidoId);
@@ -3009,8 +3476,14 @@
             // Auto-impressão da comanda com trava atômica e filtro por estação da tela
             await tentarTravarEImprimir(newPedido, 'comanda');
           }
+          if (payload.new && payload.new.updated_at) {
+            registrarUpdatedAtPedido(payload.new);
+          }
           scheduleIncrementalFetch(payload.new.id);
         } else if (payload.eventType === 'UPDATE') {
+          if (payload.new && payload.new.updated_at) {
+            registrarUpdatedAtPedido(payload.new);
+          }
           // Se acabou de ser aprovado/pago vindo de aguardando_aprovacao ou aguardando_pagamento
           const recemAprovado = payload.old
             && (payload.old.status === 'aguardando_aprovacao' || payload.old.status === 'aguardando_pagamento')
@@ -3064,20 +3537,25 @@
           scheduleIncrementalFetch(pedidoId);
         }
       })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'pedido_impressoes' }, payload => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedido_impressoes' }, payload => {
         if (payload.new && payload.new.pedido_id) {
-          const list = mapaImpressoes.get(payload.new.pedido_id) || [];
-          if (!list.some(l => l.id === payload.new.id)) {
-            list.push(payload.new);
-            mapaImpressoes.set(payload.new.pedido_id, list);
-            scheduleIncrementalFetch(payload.new.pedido_id);
-          }
+          mesclarLogImpressaoLocal(payload.new.pedido_id, payload.new);
+          renderPedidos();
+          scheduleIncrementalFetch(payload.new.pedido_id);
         }
       })
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           updateConnectionStatus(true);
+          if (realtimeJaConectouUmaVez || realtimeSofreuQueda) {
+            realtimeSofreuQueda = false;
+            realtimeJaConectouUmaVez = true;
+            ressincronizarPedidosIncremental();
+          } else {
+            realtimeJaConectouUmaVez = true;
+          }
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          realtimeSofreuQueda = true;
           updateConnectionStatus(false);
         }
       });
@@ -3127,9 +3605,18 @@
       { quantidade: 1, nome_produto: 'Pão de Queijo', preco_unitario: 3.50, observacoes: 'Aquecido' }
     ];
     if (window.cafeteriaPrint) {
-      window.cafeteriaPrint.printPedido(fakePedido, fakeItens);
+      Promise.resolve(window.cafeteriaPrint.printPedido(fakePedido, fakeItens)).catch(() => {});
     }
   });
+
+  // Hooks de diagnóstico / testes funcionais (CAF-000134)
+  window.cozinhaVerificarPendentesImpressao = verificarImpressaoPendentesAoConectar;
+  window.cozinhaVerificarConsistencia = verificarConsistenciaKds;
+  window.cozinhaRessincronizarIncremental = ressincronizarPedidosIncremental;
+  window.cozinhaCalcularEstadoTempoPedido = calcularEstadoTempoPedido;
+  window.cozinhaTentarTravarEImprimir = tentarTravarEImprimir;
+  window.cozinhaGetPedidos = () => pedidos;
+  window.cozinhaGetFilaVoz = () => getFilaVozKds();
 
   // Init
   updateConnectionStatus(navigator.onLine);

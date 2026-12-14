@@ -18,19 +18,27 @@
     window.escapeHtml = escapeHtml;
   }
 
-  function getOrCreatePrintFrame() {
-    let iframe = document.getElementById('print-frame');
-    if (!iframe) {
-      iframe = document.createElement('iframe');
-      iframe.id = 'print-frame';
-      iframe.style.position = 'fixed';
-      iframe.style.right = '0';
-      iframe.style.bottom = '0';
-      iframe.style.width = '0';
-      iframe.style.height = '0';
-      iframe.style.border = '0';
-      document.body.appendChild(iframe);
-    }
+  const printQueue = [];
+  let isPrinting = false;
+  let printJobSeq = 0;
+  let activeCleanup = null;
+  const DEFAULT_QUEUE_CONFIG = {
+    printDelayMs: 400,
+    afterPrintTimeoutMs: 5000
+  };
+  const queueConfig = { ...DEFAULT_QUEUE_CONFIG };
+
+  function createPrintIframe(jobId) {
+    const iframe = document.createElement('iframe');
+    iframe.id = `print-frame-job-${jobId}`;
+    iframe.setAttribute('data-print-job', String(jobId));
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
     return iframe;
   }
 
@@ -45,17 +53,136 @@
     return map[fp] || (fp ? fp.toUpperCase() : 'Não informado');
   }
 
-  function executePrint(html) {
-    const iframe = getOrCreatePrintFrame();
-    const doc = iframe.contentWindow.document;
-    doc.open();
-    doc.write(html);
-    doc.close();
+  function processNextPrintJob() {
+    if (isPrinting || printQueue.length === 0) return;
+    isPrinting = true;
+    const job = printQueue.shift();
 
-    setTimeout(() => {
-      iframe.contentWindow.focus();
-      iframe.contentWindow.print();
-    }, 400);
+    let iframe = null;
+    let delayTimer = null;
+    let afterPrintTimer = null;
+    let settled = false;
+    let win = null;
+    let afterPrintHandler = null;
+
+    const cleanup = (removeIframe = true) => {
+      if (delayTimer) {
+        clearTimeout(delayTimer);
+        delayTimer = null;
+      }
+      if (afterPrintTimer) {
+        clearTimeout(afterPrintTimer);
+        afterPrintTimer = null;
+      }
+      if (afterPrintHandler) {
+        try {
+          if (win && typeof win.removeEventListener === 'function') {
+            win.removeEventListener('afterprint', afterPrintHandler);
+          }
+        } catch (_) {}
+        try {
+          if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+            window.removeEventListener('afterprint', afterPrintHandler);
+          }
+        } catch (_) {}
+        afterPrintHandler = null;
+      }
+      if (removeIframe && iframe && iframe.parentNode) {
+        try {
+          iframe.parentNode.removeChild(iframe);
+        } catch (_) {}
+      }
+      if (activeCleanup === abortActive) {
+        activeCleanup = null;
+      }
+    };
+
+    const finishSuccess = () => {
+      if (settled) return;
+      settled = true;
+      cleanup(true);
+      isPrinting = false;
+      job.resolve({ ok: true, jobId: job.id });
+      processNextPrintJob();
+    };
+
+    const finishError = (err) => {
+      if (settled) return;
+      settled = true;
+      cleanup(true);
+      isPrinting = false;
+      job.reject(err instanceof Error ? err : new Error(String(err || 'Erro ao imprimir')));
+      processNextPrintJob();
+    };
+
+    const abortActive = () => {
+      if (settled) return;
+      settled = true;
+      cleanup(true);
+      isPrinting = false;
+      job.resolve({ ok: false, cancelled: true, jobId: job.id });
+    };
+
+    activeCleanup = abortActive;
+
+    try {
+      iframe = createPrintIframe(job.id);
+      win = iframe && iframe.contentWindow;
+      const doc = win && win.document;
+      if (!win || !doc) {
+        throw new Error('Iframe de impressão indisponível.');
+      }
+
+      doc.open();
+      doc.write(job.html);
+      doc.close();
+
+      delayTimer = setTimeout(() => {
+        delayTimer = null;
+        if (settled) return;
+
+        afterPrintHandler = () => {
+          finishSuccess();
+        };
+
+        try {
+          if (typeof win.addEventListener === 'function') {
+            win.addEventListener('afterprint', afterPrintHandler, { once: true });
+          }
+        } catch (_) {}
+        try {
+          if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            window.addEventListener('afterprint', afterPrintHandler, { once: true });
+          }
+        } catch (_) {}
+
+        afterPrintTimer = setTimeout(() => {
+          finishSuccess();
+        }, queueConfig.afterPrintTimeoutMs);
+
+        try {
+          if (typeof win.focus === 'function') {
+            win.focus();
+          }
+          if (typeof win.print !== 'function') {
+            throw new Error('Método print() indisponível no frame de impressão.');
+          }
+          win.print();
+        } catch (err) {
+          finishError(err);
+        }
+      }, queueConfig.printDelayMs);
+    } catch (err) {
+      finishError(err);
+    }
+  }
+
+  function executePrint(html) {
+    return new Promise((resolve, reject) => {
+      const jobId = ++printJobSeq;
+      printQueue.push({ id: jobId, html, resolve, reject });
+      processNextPrintJob();
+    });
   }
 
   const baseStyles = `
@@ -129,6 +256,11 @@
         : alergiasLista.join(', ');
       const temAlergia = Boolean(textoAlergias);
 
+      const refOrigemNumero = pedido.pedido_origem_numero
+        || (pedido.pedido_origem && pedido.pedido_origem.numero_pedido)
+        || pedido.pedido_origem_id
+        || 'origem';
+
       let html = `
         <!DOCTYPE html>
         <html>
@@ -141,7 +273,7 @@
           
           <div class="divider"></div>
           
-          <div><span class="bold">MESA / LOCAL:</span> <span style="font-size: 15px; font-weight: bold;">${(pedido.pedido_origem_id || pedido.is_adicional) ? `➕ ADICIONAL — Mesa ${window.escapeHtml(pedido.mesa_codigo)} (ref. #${window.escapeHtml(pedido.pedido_origem_id || 'origem')})` : window.escapeHtml(pedido.mesa_codigo)}</span> ${pedido.para_viagem ? ' <strong>(🥡 VIAGEM)</strong>' : ''}</div>
+          <div><span class="bold">MESA / LOCAL:</span> <span style="font-size: 15px; font-weight: bold;">${(pedido.pedido_origem_id || pedido.is_adicional) ? `➕ ADICIONAL — Mesa ${window.escapeHtml(pedido.mesa_codigo)} (ref. #${window.escapeHtml(refOrigemNumero)})` : window.escapeHtml(pedido.mesa_codigo)}</span> ${pedido.para_viagem ? ' <strong>(🥡 VIAGEM)</strong>' : ''}</div>
           ${pedido.cliente_nome ? `<div><span class="bold">CLIENTE:</span> ${window.escapeHtml(pedido.cliente_nome)}</div>` : ''}
           <div><span class="bold">PEDIDO:</span> #${pedido.numero_pedido || pedido.id}</div>
           <div><span class="bold">${isComplementar ? 'HORA ACRÉSCIMO:' : 'HORA PEDIDO:'}</span> ${isComplementar ? printDate : orderDate}</div>
@@ -258,7 +390,7 @@
         </html>
       `;
 
-      executePrint(html);
+      return executePrint(html);
     },
 
     printComandaAdicional: function (pedido, itensNovos) {
@@ -354,11 +486,11 @@
         </body>
         </html>
       `;
-        executePrint(docHtml);
+        return executePrint(docHtml);
       };
 
       if (window.cafeteriaPix && totalGeral > 0) {
-        window.cafeteriaPix
+        return window.cafeteriaPix
           .obterConfigPix()
           .then((cfg) => {
             if (cfg && cfg.imprimirNaConta !== false && cfg.chave) {
@@ -375,7 +507,7 @@
               if (res.ok) {
                 const qrDataUrl = window.cafeteriaPix.gerarQrDataUrl(res.payload, 4, 1);
                 if (qrDataUrl) {
-                  finalizarImpressaoConferencia(`
+                  return finalizarImpressaoConferencia(`
                     <div class="divider"></div>
                     <div class="center bold" style="font-size: 12px; margin-bottom: 4px;">PAGUE COM PIX (R$ ${totalStr})</div>
                     <div class="center">
@@ -383,15 +515,14 @@
                     </div>
                     <div class="center" style="font-size: 10px;">Aponte a câmera do app do seu banco e avise o atendente</div>
                   `);
-                  return;
                 }
               }
             }
-            finalizarImpressaoConferencia('');
+            return finalizarImpressaoConferencia('');
           })
           .catch(() => finalizarImpressaoConferencia(''));
       } else {
-        finalizarImpressaoConferencia('');
+        return finalizarImpressaoConferencia('');
       }
     },
 
@@ -495,7 +626,7 @@
         </html>
       `;
 
-      executePrint(html);
+      return executePrint(html);
     },
 
     printFechamentoConta: function (mesaCodigo, pedidosMesa, pagamentos, totalConta, troco, subtotal = 0, desconto = 0, taxa = 0) {
@@ -623,7 +754,7 @@
         </html>
       `;
 
-      executePrint(html);
+      return executePrint(html);
     },
 
     // CAF-000112: Impressão de Comprovante de Pagamento Parcial de Mesa
@@ -741,13 +872,13 @@
       </html>
       `;
 
-      executePrint(html);
+      return executePrint(html);
     },
 
     // CAF-000043: Impressão de Etiquetas Adesivas por Unidade (Copo / Embalagem)
     printEtiquetas: function (pedido, itens, options = {}) {
       const listaItens = (itens || []).filter(it => !it.cancelado);
-      if (listaItens.length === 0) return;
+      if (listaItens.length === 0) return Promise.resolve({ ok: true, skipped: true });
 
       const tamanho = options.tamanho || '50x30';
       const dimMap = {
@@ -799,7 +930,7 @@
       });
 
       const totalUnidades = unidades.length;
-      if (totalUnidades === 0) return;
+      if (totalUnidades === 0) return Promise.resolve({ ok: true, skipped: true });
 
       const etiquetasHtml = unidades.map((un, idx) => {
         const indiceStr = `${idx + 1}/${totalUnidades}`;
@@ -902,11 +1033,11 @@
         </html>
       `;
 
-      executePrint(html);
+      return executePrint(html);
     },
 
     printDanfeNfce: function (nota, configEmpresa = {}) {
-      if (!nota) return;
+      if (!nota) return Promise.resolve({ ok: true, skipped: true });
       const empresa = {
         razaoSocial: configEmpresa.razao_social || 'Cafeteria do Teatro Ltda',
         nomeFantasia: configEmpresa.nome_fantasia || 'Cafeteria do Teatro',
@@ -1078,7 +1209,43 @@
         </html>
       `;
 
-      executePrint(danfeHtml);
+      return executePrint(danfeHtml);
+    },
+
+    executePrint: executePrint,
+
+    getPrintQueueLength: function () {
+      return printQueue.length;
+    },
+
+    isPrinting: function () {
+      return isPrinting;
+    },
+
+    configurePrintQueue: function (opts = {}) {
+      if (Number.isFinite(Number(opts.printDelayMs)) && Number(opts.printDelayMs) >= 0) {
+        queueConfig.printDelayMs = Number(opts.printDelayMs);
+      }
+      if (Number.isFinite(Number(opts.afterPrintTimeoutMs)) && Number(opts.afterPrintTimeoutMs) >= 0) {
+        queueConfig.afterPrintTimeoutMs = Number(opts.afterPrintTimeoutMs);
+      }
+    },
+
+    resetPrintQueue: function (opts = {}) {
+      while (printQueue.length > 0) {
+        const queued = printQueue.shift();
+        try {
+          queued.resolve({ ok: false, cancelled: true, jobId: queued.id });
+        } catch (_) {}
+      }
+      if (typeof activeCleanup === 'function') {
+        activeCleanup();
+      }
+      isPrinting = false;
+      if (!opts.keepConfig) {
+        queueConfig.printDelayMs = DEFAULT_QUEUE_CONFIG.printDelayMs;
+        queueConfig.afterPrintTimeoutMs = DEFAULT_QUEUE_CONFIG.afterPrintTimeoutMs;
+      }
     }
   };
 

@@ -262,23 +262,30 @@ describe('CAF-000152: Alergênicos e Restrições Alimentares no Cardápio, Tote
   describe('3. Integração com Interfaces (KDS, Comanda e Cardápio)', () => {
     it('CA08: cafeteriaPrint.printPedido e printEtiquetaCopo incluem destaque ALERGIA no cupom e na etiqueta', async () => {
       let capturedHtml = '';
-      const iframeMock = {
-        contentWindow: {
-          document: {
-            open: vi.fn(),
-            write: vi.fn((html) => { capturedHtml = html; }),
-            close: vi.fn()
-          },
-          focus: vi.fn(),
-          print: vi.fn()
+      const origCreateElement = document.createElement.bind(document);
+      const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag, ...args) => {
+        if (String(tag).toLowerCase() === 'iframe') {
+          const fakeFrame = origCreateElement('div');
+          fakeFrame.contentWindow = {
+            document: {
+              open: vi.fn(),
+              write: vi.fn((html) => { capturedHtml = html; }),
+              close: vi.fn()
+            },
+            focus: vi.fn(),
+            print: vi.fn(),
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn()
+          };
+          return fakeFrame;
         }
-      };
-
-      vi.spyOn(document, 'getElementById').mockReturnValue(iframeMock);
+        return origCreateElement(tag, ...args);
+      });
 
       // Carrega scripts no contexto window do happy-dom
       await import('../js/utils/alergenicos.js');
       await import('../js/pedido-print.js');
+      window.cafeteriaPrint?.resetPrintQueue?.();
 
       const pedidoComAlergia = {
         id: 777,
@@ -294,13 +301,22 @@ describe('CAF-000152: Alergênicos e Restrições Alimentares no Cardápio, Tote
         { id: 1, nome_produto: 'Cookies com Gotas', quantidade: 2, preco_unitario: 8.00 }
       ];
 
-      // Testa impressão de comanda
-      window.cafeteriaPrint.printPedido(pedidoComAlergia, itens);
-      expect(capturedHtml).toContain('ALERGIA: AMENDOIM');
+      try {
+        // Testa impressão de comanda
+        const p1 = window.cafeteriaPrint.printPedido(pedidoComAlergia, itens);
+        expect(capturedHtml).toContain('ALERGIA: AMENDOIM');
+        window.cafeteriaPrint.resetPrintQueue();
+        await p1;
 
-      // Testa impressão de etiqueta
-      window.cafeteriaPrint.printEtiquetas(pedidoComAlergia, itens);
-      expect(capturedHtml).toContain('ALERGIA: AMENDOIM');
+        // Testa impressão de etiqueta
+        capturedHtml = '';
+        const p2 = window.cafeteriaPrint.printEtiquetas(pedidoComAlergia, itens);
+        expect(capturedHtml).toContain('ALERGIA: AMENDOIM');
+        window.cafeteriaPrint.resetPrintQueue();
+        await p2;
+      } finally {
+        createSpy.mockRestore();
+      }
     });
 
     it('CA04 & CA09: Cardápio inicializa barra de filtros e envia restrição salva no pedido mesa/online', async () => {

@@ -246,7 +246,8 @@ export function registrarMesasPDV() {
           *,
           pedido_itens (
             *,
-            pedido_item_adicionais (*)
+            pedido_item_adicionais (*),
+            pedido_item_sabores (*)
           )
         `)
         .or(filtroAtivos)
@@ -267,6 +268,16 @@ export function registrarMesasPDV() {
           });
         }
         estadoPDV.activePedidos = data;
+        let maxUpdatedMs = 0;
+        data.forEach(p => {
+          const ts = p && (p.updated_at || p.created_at);
+          const ms = ts ? new Date(ts).getTime() : NaN;
+          if (!Number.isNaN(ms) && ms > maxUpdatedMs) maxUpdatedMs = ms;
+        });
+        estadoPDV.ultimoUpdatedAtConhecido = maxUpdatedMs > 0
+          ? new Date(maxUpdatedMs).toISOString()
+          : (estadoPDV.ultimoUpdatedAtConhecido || new Date().toISOString());
+        estadoPDV.ultimaVerificacaoConsistenciaMs = Date.now();
         localStorage.setItem('cafeteria_cache_pdv_active_pedidos', JSON.stringify(data));
         try {
           const { data: saldosData } = await window.cafeteriaSupabase
@@ -881,8 +892,8 @@ export function registrarMesasPDV() {
       if (!estadoPDV.currentSelectedMesaParaConta) return;
       const mesa = estadoPDV.currentSelectedMesaParaConta.mesaCodigo;
       const pedidosMesa = estadoPDV.currentSelectedMesaParaConta.pedidosMesa || [];
-      const ultimoPedido = pedidosMesa.find(p => p.status !== 'cancelado') || pedidosMesa[0];
-      estadoPDV.pedidoOrigemIdAdicao = ultimoPedido ? (ultimoPedido.numero_pedido || ultimoPedido.id) : null;
+      const ultimoPedido = pedidosMesa.find(p => p.status !== 'cancelado') || null;
+      estadoPDV.pedidoOrigemIdAdicao = ultimoPedido ? ultimoPedido.id : null;
       fecharModalMesa();
 
       estadoPDV.fn.switchTab?.('novo');
@@ -918,7 +929,7 @@ export function registrarMesasPDV() {
 
       const itensClonados = [];
       ultimoPedido.pedido_itens.forEach(it => {
-        if (it.cancelado) return;
+        if (it.cancelado || it.cortesia_de_item_id) return;
         const prod = estadoPDV.allProducts.find(p => p.id === it.produto_id) || {
           id: it.produto_id,
           nome: it.nome_produto,
@@ -928,17 +939,25 @@ export function registrarMesasPDV() {
         const adicionais = (it.pedido_item_adicionais || []).map(ad => {
           return estadoPDV.allAdicionais.find(a => a.id === ad.adicional_id) || {
             id: ad.adicional_id,
-            nome: ad.nome_adicional,
-            preco: ad.preco_unitario
+            nome: ad.nome || ad.nome_adicional,
+            preco: Number(ad.preco ?? ad.preco_unitario ?? 0)
           };
         });
+
+        const saboresClonados = Array.isArray(it.pedido_item_sabores) && it.pedido_item_sabores.length > 0
+          ? it.pedido_item_sabores.map(s => ({
+              lado: s.lado,
+              produto_id: s.produto_id,
+              nome: s.nome
+            }))
+          : null;
 
         itensClonados.push({
           produto: prod,
           quantidade: it.quantidade,
           observacoes: it.observacoes || '',
           adicionaisSelecionados: adicionais,
-          sabores: null
+          sabores: saboresClonados
         });
       });
 

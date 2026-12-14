@@ -536,64 +536,166 @@ export function registrarCarrinhoPDV() {
     estadoPDV.fn.atualizarModoConexaoCarrinho?.();
   }
 
-  function calcularTotalCarrinho(cart = estadoPDV.cart, allProducts = estadoPDV.allProducts || [], activePromos = estadoPDV.activePromos || []) {
-    if (!cart || cart.length === 0) return 0;
-    let total = 0;
-    const groupedProduct = {};
-    const groupedCategory = {};
+  let promoSimulacaoSeq = 0;
 
-    cart.forEach((item, idx) => {
+  function formatarLabelPromocao(promo) {
+    if (!promo) return '';
+    if (promo.tipo === 'percentual') {
+      return `Promo: ${promo.percentual}% off`;
+    }
+    if (promo.tipo === 'compre_leve') {
+      return `Promo: Leve ${promo.qtd_leva} Pague ${promo.qtd_compra}`;
+    }
+    if (promo.tipo === 'segunda_unidade') {
+      return `Promo: 2ª unid. ${promo.percentual}% off`;
+    }
+    return promo.nome ? `Promo: ${promo.nome}` : 'Promo';
+  }
+
+  function calcularDescontosPorProdutoLocal(cart = [], allProducts = [], activePromos = []) {
+    const groupedProduct = {};
+
+    (cart || []).forEach((item, idx) => {
       const pId = item.produto?.id;
-      const cId = item.produto?.categoria_id;
+      const cId = item.produto?.categoria_id ?? null;
 
       let precoBase = Number(item.produto?.preco || 0);
       if (item.produto?.tipo_montagem === 'meio_a_meio' && item.sabores && item.sabores.length === 2) {
         const pd = Number(allProducts.find(p => p.id === item.sabores[0].produto_id)?.preco || 0);
         const ps = Number(allProducts.find(p => p.id === item.sabores[1].produto_id)?.preco || 0);
         if (pd > 0 || ps > 0) {
-          precoBase = (pd * 0.5) + (ps * 0.5);
+          precoBase = Math.round(pd * 50) / 100 + Math.round(ps * 50) / 100;
         }
       }
 
       if (pId) {
-        if (!groupedProduct[pId]) groupedProduct[pId] = { qtd: 0, precoBase, indices: [] };
-        groupedProduct[pId].qtd += item.quantidade;
+        if (!groupedProduct[pId]) {
+          groupedProduct[pId] = { qtd: 0, precoBase, categoriaId: cId, indices: [] };
+        }
+        groupedProduct[pId].qtd += Number(item.quantidade || 0);
         groupedProduct[pId].indices.push(idx);
-      }
-
-      if (cId) {
-        if (!groupedCategory[cId]) groupedCategory[cId] = { qtd: 0, precoBase, indices: [] };
-        groupedCategory[cId].qtd += item.quantidade;
-        groupedCategory[cId].indices.push(idx);
       }
     });
 
     const promoDiscounts = {};
-    (activePromos || []).forEach(promo => {
-      let g = null;
-      if (promo.produto_id && groupedProduct[promo.produto_id]) {
-        g = groupedProduct[promo.produto_id];
-      } else if (promo.categoria_id && groupedCategory[promo.categoria_id]) {
-        g = groupedCategory[promo.categoria_id];
-      }
-      if (g) {
+    const promoLabels = {};
+
+    Object.entries(groupedProduct).forEach(([pId, g]) => {
+      let melhorDesc = 0;
+      let melhorLabel = '';
+
+      (activePromos || []).forEach(promo => {
+        const aplicaAoProduto = (promo.produto_id && String(promo.produto_id) === String(pId))
+          || (promo.categoria_id && g.categoriaId && String(promo.categoria_id) === String(g.categoriaId));
+        if (!aplicaAoProduto) return;
+
         let desc = 0;
-        if (promo.tipo === 'percentual') {
-          desc = (g.qtd * g.precoBase) * (promo.percentual / 100.0);
-        } else if (promo.tipo === 'compre_leve') {
-          const gratis = Math.floor(g.qtd / promo.qtd_leva) * (promo.qtd_leva - promo.qtd_compra);
-          desc = gratis * g.precoBase;
-        } else if (promo.tipo === 'segunda_unidade') {
-          desc = Math.floor(g.qtd / 2) * g.precoBase * (promo.percentual / 100.0);
+        if (promo.tipo === 'percentual' && Number(promo.percentual) > 0) {
+          desc = Math.round(((g.qtd * g.precoBase) * (Number(promo.percentual) / 100.0)) * 100) / 100;
+        } else if (
+          promo.tipo === 'compre_leve'
+          && Number(promo.qtd_leva) > 0
+          && Number(promo.qtd_leva) > Number(promo.qtd_compra)
+        ) {
+          const gratis = Math.floor(g.qtd / Number(promo.qtd_leva)) * (Number(promo.qtd_leva) - Number(promo.qtd_compra));
+          desc = Math.round((gratis * g.precoBase) * 100) / 100;
+        } else if (promo.tipo === 'segunda_unidade' && Number(promo.percentual) > 0) {
+          desc = Math.round((Math.floor(g.qtd / 2) * g.precoBase * (Number(promo.percentual) / 100.0)) * 100) / 100;
         }
-        if (desc > 0) {
-          const targetIdx = g.indices[0];
-          if (!promoDiscounts[targetIdx] || desc > promoDiscounts[targetIdx]) {
-            promoDiscounts[targetIdx] = desc;
-          }
+
+        if (desc > melhorDesc) {
+          melhorDesc = desc;
+          melhorLabel = formatarLabelPromocao(promo);
         }
+      });
+
+      if (melhorDesc > 0) {
+        const targetIdx = g.indices[0];
+        promoDiscounts[targetIdx] = melhorDesc;
+        promoLabels[targetIdx] = melhorLabel;
       }
     });
+
+    return { promoDiscounts, promoLabels };
+  }
+
+  function gerarAssinaturaCarrinhoPromocoes(cart = []) {
+    return JSON.stringify((cart || []).map((item, idx) => ({
+      i: idx,
+      p: item.produto?.id || null,
+      q: Number(item.quantidade || 0),
+      s: Array.isArray(item.sabores) ? item.sabores.map(s => s.produto_id) : null
+    })));
+  }
+
+  async function simularPromocoesCarrinho(cart = estadoPDV.cart, assinaturaOverride = null) {
+    const assinatura = assinaturaOverride || gerarAssinaturaCarrinhoPromocoes(cart);
+    if (!cart || cart.length === 0) {
+      estadoPDV.promoSimulacao = null;
+      estadoPDV.promoSimulacaoErro = false;
+      estadoPDV.promoSimulacaoAssinatura = null;
+      return null;
+    }
+
+    if (!window.cafeteriaSupabase || typeof window.cafeteriaSupabase.rpc !== 'function') {
+      estadoPDV.promoSimulacao = null;
+      estadoPDV.promoSimulacaoErro = true;
+      estadoPDV.promoSimulacaoAssinatura = assinatura;
+      renderCart({ skipSimulacao: true });
+      return null;
+    }
+
+    const seqAtual = ++promoSimulacaoSeq;
+    const pItens = cart.map((item, index) => ({
+      index,
+      produto_id: item.produto?.id,
+      quantidade: Number(item.quantidade || 0),
+      sabores: item.sabores || undefined
+    }));
+
+    try {
+      const { data, error } = await window.cafeteriaSupabase.rpc('simular_promocoes', {
+        p_itens: pItens
+      });
+
+      if (seqAtual !== promoSimulacaoSeq) return null;
+      if (gerarAssinaturaCarrinhoPromocoes(estadoPDV.cart) !== assinatura) return null;
+
+      if (error) {
+        estadoPDV.promoSimulacao = null;
+        estadoPDV.promoSimulacaoErro = true;
+        estadoPDV.promoSimulacaoAssinatura = assinatura;
+        renderCart({ skipSimulacao: true });
+        return null;
+      }
+
+      if (data && Array.isArray(data.descontos)) {
+        estadoPDV.promoSimulacao = data;
+        estadoPDV.promoSimulacaoErro = false;
+        estadoPDV.promoSimulacaoAssinatura = assinatura;
+        renderCart({ skipSimulacao: true });
+        return data;
+      }
+
+      estadoPDV.promoSimulacao = null;
+      estadoPDV.promoSimulacaoErro = false;
+      estadoPDV.promoSimulacaoAssinatura = assinatura;
+      return data;
+    } catch (_) {
+      if (seqAtual !== promoSimulacaoSeq) return null;
+      if (gerarAssinaturaCarrinhoPromocoes(estadoPDV.cart) !== assinatura) return null;
+      estadoPDV.promoSimulacao = null;
+      estadoPDV.promoSimulacaoErro = true;
+      estadoPDV.promoSimulacaoAssinatura = assinatura;
+      renderCart({ skipSimulacao: true });
+      return null;
+    }
+  }
+
+  function calcularTotalCarrinho(cart = estadoPDV.cart, allProducts = estadoPDV.allProducts || [], activePromos = estadoPDV.activePromos || []) {
+    if (!cart || cart.length === 0) return 0;
+    let total = 0;
+    const { promoDiscounts } = calcularDescontosPorProdutoLocal(cart, allProducts, activePromos);
 
     cart.forEach((item, index) => {
       let adicTotal = 0;
@@ -608,7 +710,7 @@ export function registrarCarrinhoPDV() {
         const precoDoce = Number(allProducts.find(p => p.id === item.sabores[0].produto_id)?.preco || 0);
         const precoSalgado = Number(allProducts.find(p => p.id === item.sabores[1].produto_id)?.preco || 0);
         if (precoDoce > 0 || precoSalgado > 0) {
-          precoBase = (precoDoce * 0.5) + (precoSalgado * 0.5);
+          precoBase = Math.round(precoDoce * 50) / 100 + Math.round(precoSalgado * 50) / 100;
         }
       }
 
@@ -619,14 +721,17 @@ export function registrarCarrinhoPDV() {
       }
     });
 
-    return Math.max(0, total);
+    return Math.max(0, Math.round(total * 100) / 100);
   }
 
-  function renderCart() {
+  function renderCart(options = {}) {
     const { cart, allProducts, activePromos } = estadoPDV;
     if (!cartItemsContainer || !cartTotalValue) return;
 
     if (cart.length === 0) {
+      estadoPDV.promoSimulacao = null;
+      estadoPDV.promoSimulacaoErro = false;
+      estadoPDV.promoSimulacaoAssinatura = null;
       document.body.classList.remove('has-cart-bar');
       cartItemsContainer.innerHTML = '<div class="cart-empty">Nenhum item adicionado.</div>';
       cartTotalValue.textContent = 'R$ 0,00';
@@ -644,64 +749,31 @@ export function registrarCarrinhoPDV() {
     cartItemsContainer.innerHTML = '';
     let total = 0;
 
-    const groupedProduct = {};
-    const groupedCategory = {};
+    const assinaturaAtual = gerarAssinaturaCarrinhoPromocoes(cart);
+    let promoLabels = {};
+    let promoDiscounts = {};
+    let exibirAvisoFallbackPromo = false;
 
-    cart.forEach((item, idx) => {
-      const pId = item.produto.id;
-      const cId = item.produto.categoria_id;
-
-      let precoBase = Number(item.produto.preco);
-      if (item.produto.tipo_montagem === 'meio_a_meio' && item.sabores && item.sabores.length === 2) {
-        const pd = Number(allProducts.find(p => p.id === item.sabores[0].produto_id)?.preco || 0);
-        const ps = Number(allProducts.find(p => p.id === item.sabores[1].produto_id)?.preco || 0);
-        precoBase = (pd * 0.5) + (ps * 0.5);
-      }
-
-      if (!groupedProduct[pId]) groupedProduct[pId] = { qtd: 0, precoBase, indices: [] };
-      groupedProduct[pId].qtd += item.quantidade;
-      groupedProduct[pId].indices.push(idx);
-
-      if (!groupedCategory[cId]) groupedCategory[cId] = { qtd: 0, precoBase, indices: [] };
-      groupedCategory[cId].qtd += item.quantidade;
-      groupedCategory[cId].indices.push(idx);
-    });
-
-    const promoLabels = {};
-    const promoDiscounts = {};
-
-    activePromos.forEach(promo => {
-      let g = null;
-      if (promo.produto_id && groupedProduct[promo.produto_id]) {
-        g = groupedProduct[promo.produto_id];
-      } else if (promo.categoria_id && groupedCategory[promo.categoria_id]) {
-        g = groupedCategory[promo.categoria_id];
-      }
-
-      if (g) {
-        let desc = 0;
-        let label = '';
-        if (promo.tipo === 'percentual') {
-          desc = (g.qtd * g.precoBase) * (promo.percentual / 100.0);
-          label = `Promo: ${promo.percentual}% off`;
-        } else if (promo.tipo === 'compre_leve') {
-          const gratis = Math.floor(g.qtd / promo.qtd_leva) * (promo.qtd_leva - promo.qtd_compra);
-          desc = gratis * g.precoBase;
-          label = `Promo: Leve ${promo.qtd_leva} Pague ${promo.qtd_compra}`;
-        } else if (promo.tipo === 'segunda_unidade') {
-          desc = Math.floor(g.qtd / 2) * g.precoBase * (promo.percentual / 100.0);
-          label = `Promo: 2ª unid. ${promo.percentual}% off`;
+    if (estadoPDV.promoSimulacaoErro && estadoPDV.promoSimulacaoAssinatura === assinaturaAtual) {
+      exibirAvisoFallbackPromo = true;
+    } else if (estadoPDV.promoSimulacao && estadoPDV.promoSimulacaoAssinatura === assinaturaAtual) {
+      (estadoPDV.promoSimulacao.descontos || []).forEach(d => {
+        const idx = Number(d.item_index);
+        const val = Number(d.desconto || 0);
+        if (Number.isInteger(idx) && val > 0) {
+          promoDiscounts[idx] = val;
+          promoLabels[idx] = formatarLabelPromocao(d);
         }
+      });
+    } else {
+      const localRes = calcularDescontosPorProdutoLocal(cart, allProducts, activePromos);
+      promoDiscounts = localRes.promoDiscounts;
+      promoLabels = localRes.promoLabels;
+    }
 
-        if (desc > 0) {
-          const targetIdx = g.indices[0];
-          if (!promoDiscounts[targetIdx] || desc > promoDiscounts[targetIdx]) {
-            promoDiscounts[targetIdx] = desc;
-            promoLabels[targetIdx] = label;
-          }
-        }
-      }
-    });
+    if (!options.skipSimulacao && estadoPDV.promoSimulacaoAssinatura !== assinaturaAtual) {
+      estadoPDV.promessaSimulacaoPromocoes = simularPromocoesCarrinho(cart, assinaturaAtual);
+    }
 
     cart.forEach((item, index) => {
       let adicTotal = 0;
@@ -769,6 +841,14 @@ export function registrarCarrinhoPDV() {
 
       cartItemsContainer.appendChild(div);
     });
+
+    if (exibirAvisoFallbackPromo) {
+      const notice = document.createElement('div');
+      notice.className = 'cart-promo-fallback-notice';
+      notice.style.cssText = 'font-size:12px; color:#b45309; background:#fef3c7; border:1px solid #fde68a; border-radius:6px; padding:6px 10px; margin-top:8px;';
+      notice.textContent = 'desconto calculado no envio';
+      cartItemsContainer.appendChild(notice);
+    }
 
     cartTotalValue.textContent = `R$ ${total.toFixed(2).replace('.', ',')}`;
     estadoPDV.ultimoTotalCarrinhoCalculado = total;
@@ -934,9 +1014,13 @@ export function registrarCarrinhoPDV() {
 
       let retiradaEm = null;
       if (isIntervalo) {
-        const horaInt = window.espetaculoHojeConfig?.espetaculo_horario_intervalo || '21:30';
+        const horaRaw = window.espetaculoHojeConfig?.espetaculo_horario_intervalo || '21:30';
+        const horaInt = /^\d{2}:\d{2}/.test(String(horaRaw)) ? String(horaRaw).slice(0, 5) : '21:30';
         const hojeYmd = (window.datasSP && window.datasSP.hojeSP) ? window.datasSP.hojeSP() : new Date().toISOString().split('T')[0];
-        retiradaEm = new Date(`${hojeYmd}T${horaInt}:00-03:00`).toISOString();
+        const dtRetirada = new Date(`${hojeYmd}T${horaInt}:00-03:00`);
+        if (!Number.isNaN(dtRetirada.getTime()) && dtRetirada.getTime() > Date.now()) {
+          retiradaEm = dtRetirada.toISOString();
+        }
       }
 
       const { pedidoOrigemIdAdicao } = estadoPDV;
@@ -954,7 +1038,6 @@ export function registrarCarrinhoPDV() {
         forma_pagamento: formaPag,
         status_pagamento: statusPag,
         pedido_origem_id: pedidoOrigemIdAdicao || null,
-        is_adicional: Boolean(pedidoOrigemIdAdicao),
         itens: itensParaRpc
       };
 
@@ -992,6 +1075,7 @@ export function registrarCarrinhoPDV() {
         clienteId,
         clienteTel: clienteBadgeTel ? clienteBadgeTel.textContent : '',
         paraViagem,
+        isIntervalo,
         prioridade,
         prioridadeMotivo,
         formaPag,
@@ -1025,6 +1109,7 @@ export function registrarCarrinhoPDV() {
       if (clienteBadgeConta) clienteBadgeConta.innerHTML = '';
       if (clienteBadge) clienteBadge.style.display = 'none';
       pedidoParaViagem.checked = false;
+      if (checkIntervalo) checkIntervalo.checked = false;
       if (pedidoPrioritario) pedidoPrioritario.checked = false;
       if (boxMotivoPrioridade) boxMotivoPrioridade.style.display = 'none';
       if (pedidoPrioridadeMotivo) pedidoPrioridadeMotivo.value = 'Espetáculo';
@@ -1101,6 +1186,7 @@ export function registrarCarrinhoPDV() {
               pedidoClienteNome.style.display = '';
             }
             pedidoParaViagem.checked = !!formSnapshot.paraViagem;
+            if (checkIntervalo) checkIntervalo.checked = !!formSnapshot.isIntervalo;
             if (pedidoPrioritario) pedidoPrioritario.checked = formSnapshot.prioridade === 1;
             if (boxMotivoPrioridade) boxMotivoPrioridade.style.display = formSnapshot.prioridade === 1 ? 'block' : 'none';
             if (pedidoPrioridadeMotivo) pedidoPrioridadeMotivo.value = formSnapshot.prioridadeMotivo || 'Espetáculo';
@@ -1163,6 +1249,8 @@ export function registrarCarrinhoPDV() {
   estadoPDV.fn.closeCartDrawer = closeCartDrawer;
   estadoPDV.fn.renderCart = renderCart;
   estadoPDV.fn.calcularTotalCarrinho = calcularTotalCarrinho;
+  estadoPDV.fn.simularPromocoesCarrinho = simularPromocoesCarrinho;
+  estadoPDV.fn.calcularDescontosPorProdutoLocal = calcularDescontosPorProdutoLocal;
   estadoPDV.fn.atualizarPreviewPixCarrinho = atualizarPreviewPixCarrinho;
   estadoPDV.fn.checkFormValidity = checkFormValidity;
 }

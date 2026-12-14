@@ -1,7 +1,7 @@
 # [FIX] KDS e impressão: fila de impressão, trava por estação, ressincronização no reconnect, SLA de agendados e voz
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Concluída
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-13
 
 ## Detalhes da Atividade
 
@@ -53,16 +53,16 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado uma tela configurada para "todas" as estações, quando chega um pedido com 1 café (bar) e 1 croissant (cozinha), então saem duas comandas, uma de cada estação, na ordem de chegada.
-- [ ] **CA02:** Dado dois pedidos chegando com 100 ms de diferença, quando a impressão automática roda, então cada pedido gera exatamente uma comanda, sem trocar conteúdo.
-- [ ] **CA03:** Dado que o `print()` lança erro, quando o trabalho falha, então o registro não recebe `confirmado_em` e o pedido aparece como "não impresso".
-- [ ] **CA04:** Dado um pedido "não impresso", quando o operador toca "Reimprimir", então a comanda sai e o selo some.
-- [ ] **CA05:** Dado a tela do bar offline enquanto a cozinha imprime a comanda dela, quando o bar reconecta, então o bar imprime a sua comanda (caso negativo: não considerar a da cozinha).
-- [ ] **CA06:** Dado o canal realtime em `CLOSED` e depois `SUBSCRIBED` sem evento `online`, quando um pedido foi criado durante a queda, então ele aparece no KDS e no PDV logo após o `SUBSCRIBED`.
-- [ ] **CA07:** Dado um evento realtime perdido sem queda detectada, quando passa a verificação de 45 s, então o pedido faltante aparece.
-- [ ] **CA08:** Dado uma encomenda feita às 18h para 21h30 com antecedência de 20 min, quando entra no KDS às 21h10, então o cronômetro mostra 00:00, o semáforo está verde e não toca beep.
-- [ ] **CA09:** Dado um pedido sem `retirada_em`, quando exibido, então o tempo continua medido desde `created_at` (comportamento atual preservado).
-- [ ] **CA10:** Dado 3 pedidos marcados como prontos em 2 s, quando o som está ativo, então os 3 anúncios são falados em ordem; dado 8 em fila, só os 5 mais recentes são falados.
+- [x] **CA01:** Dado uma tela configurada para "todas" as estações, quando chega um pedido com 1 café (bar) e 1 croissant (cozinha), então saem duas comandas, uma de cada estação, na ordem de chegada.
+- [x] **CA02:** Dado dois pedidos chegando com 100 ms de diferença, quando a impressão automática roda, então cada pedido gera exatamente uma comanda, sem trocar conteúdo.
+- [x] **CA03:** Dado que o `print()` lança erro, quando o trabalho falha, então o registro não recebe `confirmado_em` e o pedido aparece como "não impresso".
+- [x] **CA04:** Dado um pedido "não impresso", quando o operador toca "Reimprimir", então a comanda sai e o selo some.
+- [x] **CA05:** Dado a tela do bar offline enquanto a cozinha imprime a comanda dela, quando o bar reconecta, então o bar imprime a sua comanda (caso negativo: não considerar a da cozinha).
+- [x] **CA06:** Dado o canal realtime em `CLOSED` e depois `SUBSCRIBED` sem evento `online`, quando um pedido foi criado durante a queda, então ele aparece no KDS e no PDV logo após o `SUBSCRIBED`.
+- [x] **CA07:** Dado um evento realtime perdido sem queda detectada, quando passa a verificação de 45 s, então o pedido faltante aparece.
+- [x] **CA08:** Dado uma encomenda feita às 18h para 21h30 com antecedência de 20 min, quando entra no KDS às 21h10, então o cronômetro mostra 00:00, o semáforo está verde e não toca beep.
+- [x] **CA09:** Dado um pedido sem `retirada_em`, quando exibido, então o tempo continua medido desde `created_at` (comportamento atual preservado).
+- [x] **CA10:** Dado 3 pedidos marcados como prontos em 2 s, quando o som está ativo, então os 3 anúncios são falados em ordem; dado 8 em fila, só os 5 mais recentes são falados.
 
 ## O que a atividade não inclui
 
@@ -78,8 +78,8 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | O navegador do tablet da cozinha dispara `afterprint` com impressão silenciosa (kiosk-printing)? Se não, usar só o tempo-limite | dev | Não | |
-| D02 | Limite da fila de voz: 5 é suficiente no intervalo? | PO | Não | |
+| D01 | O navegador do tablet da cozinha dispara `afterprint` com impressão silenciosa (kiosk-printing)? Se não, usar só o tempo-limite | dev | Não | A fila escuta `afterprint` e aplica fallback automático de 5 s (`afterPrintTimeoutMs`) quando o navegador não dispara o evento. |
+| D02 | Limite da fila de voz: 5 é suficiente no intervalo? | PO | Não | Implementado limite configurável padrão de 5 na `FilaVoz` (`js/utils/fila-voz.js`), descartando os mais antigos com aviso em log. |
 
 ## Sugestões de casos de teste
 

@@ -418,12 +418,15 @@ describe('CAF-000133: PDV - Envio sem perda, totem seguro, cancelamento RPC, obs
         let atual = texto;
         while (anterior !== atual) {
           anterior = atual;
-          atual = atual
-            .replace(/&amp;/g, '&')
-            .replace(/&lt;/g, '<')
-            .replace(/&gt;/g, '>')
-            .replace(/&quot;/g, '"')
-            .replace(/&#39;|&#x27;/g, "'");
+          const entidades = {
+            '&amp;': '&',
+            '&lt;': '<',
+            '&gt;': '>',
+            '&quot;': '"',
+            '&#39;': "'",
+            '&#x27;': "'"
+          };
+          atual = atual.replace(/&(amp|lt|gt|quot|#39|#x27);/g, (match) => entidades[match]);
         }
         return atual;
       }

@@ -37,7 +37,8 @@ async function setupIsolatedContext(context) {
       return;
     }
 
-    if (url.endsWith('.css') || url.includes('fonts.googleapis.com')) {
+    const parsedUrl = new URL(url);
+    if (parsedUrl.pathname.endsWith('.css') || parsedUrl.hostname === 'fonts.googleapis.com') {
       await route.fulfill({ status: 200, contentType: 'text/css', body: '' });
       return;
     }

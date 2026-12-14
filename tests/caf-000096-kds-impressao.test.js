@@ -32,6 +32,7 @@ describe('CAF-000096 — KDS da Cozinha, Bar e Impressão Térmica', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    window.cafeteriaPrint?.resetPrintQueue?.();
   });
 
   describe('1. Filtragem e Segregação de Estações de Produção', () => {
@@ -154,7 +155,7 @@ describe('CAF-000096 — KDS da Cozinha, Bar e Impressão Térmica', () => {
   });
 
   describe('2. Formatação de Impressão Térmica e Trava de Duplicidade', () => {
-    it('CA06 / RF05 / RNF01: formatação de comanda térmica para 80mm com cabeçalho e mesa/viagem', () => {
+    it('CA06 / RF05 / RNF01: formatação de comanda térmica para 80mm com cabeçalho e mesa/viagem', async () => {
       expect(window.cafeteriaPrint).toBeDefined();
 
       const pedidoViagem = {
@@ -181,23 +182,30 @@ describe('CAF-000096 — KDS da Cozinha, Bar e Impressão Térmica', () => {
         }
       ];
 
-      // Espiona o método interno ou renderiza simulando o print
+      // Espiona a criação do novo iframe por trabalho e captura o HTML gravado
       let capturedHtml = '';
-      const iframeMock = {
-        contentWindow: {
-          document: {
-            open: vi.fn(),
-            write: vi.fn((html) => { capturedHtml = html; }),
-            close: vi.fn()
-          },
-          focus: vi.fn(),
-          print: vi.fn()
+      const origCreateElement = document.createElement.bind(document);
+      vi.spyOn(document, 'createElement').mockImplementation((tag, ...args) => {
+        if (String(tag).toLowerCase() === 'iframe') {
+          const fakeFrame = origCreateElement('div');
+          const listeners = {};
+          fakeFrame.contentWindow = {
+            document: {
+              open: vi.fn(),
+              write: vi.fn((html) => { capturedHtml = html; }),
+              close: vi.fn()
+            },
+            focus: vi.fn(),
+            print: vi.fn(),
+            addEventListener: vi.fn((ev, cb) => { listeners[ev] = cb; }),
+            removeEventListener: vi.fn((ev) => { delete listeners[ev]; })
+          };
+          return fakeFrame;
         }
-      };
+        return origCreateElement(tag, ...args);
+      });
 
-      vi.spyOn(document, 'getElementById').mockReturnValue(iframeMock);
-
-      window.cafeteriaPrint.printPedido(pedidoViagem, itens, { estacao: 'cozinha' });
+      const printPromise = window.cafeteriaPrint.printPedido(pedidoViagem, itens, { estacao: 'cozinha' });
 
       expect(capturedHtml).toContain('CAFETERIA DO TEATRO');
       expect(capturedHtml).toContain('COMANDA — COZINHA');
@@ -207,9 +215,12 @@ describe('CAF-000096 — KDS da Cozinha, Bar e Impressão Térmica', () => {
       expect(capturedHtml).toContain('Pão de Queijo Canastra');
       expect(capturedHtml).toContain('Café Coado V60');
       expect(capturedHtml).toContain('PAGO ✅');
+
+      window.cafeteriaPrint.resetPrintQueue();
+      await printPromise;
     });
 
-    it('CA07 / RF05: itens com adicionais e observações aparecem indentados na comanda', () => {
+    it('CA07 / RF05: itens com adicionais e observações aparecem indentados na comanda', async () => {
       const pedido = {
         id: 88,
         numero_pedido: 105,
@@ -232,25 +243,34 @@ describe('CAF-000096 — KDS da Cozinha, Bar e Impressão Térmica', () => {
       ];
 
       let capturedHtml = '';
-      const iframeMock = {
-        contentWindow: {
-          document: {
-            open: vi.fn(),
-            write: vi.fn((html) => { capturedHtml = html; }),
-            close: vi.fn()
-          },
-          focus: vi.fn(),
-          print: vi.fn()
+      const origCreateElement = document.createElement.bind(document);
+      vi.spyOn(document, 'createElement').mockImplementation((tag, ...args) => {
+        if (String(tag).toLowerCase() === 'iframe') {
+          const fakeFrame = origCreateElement('div');
+          fakeFrame.contentWindow = {
+            document: {
+              open: vi.fn(),
+              write: vi.fn((html) => { capturedHtml = html; }),
+              close: vi.fn()
+            },
+            focus: vi.fn(),
+            print: vi.fn(),
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn()
+          };
+          return fakeFrame;
         }
-      };
+        return origCreateElement(tag, ...args);
+      });
 
-      vi.spyOn(document, 'getElementById').mockReturnValue(iframeMock);
-
-      window.cafeteriaPrint.printPedido(pedido, itens, { estacao: 'bar' });
+      const printPromise = window.cafeteriaPrint.printPedido(pedido, itens, { estacao: 'bar' });
 
       expect(capturedHtml).toContain('COMANDA — BAR');
       expect(capturedHtml).toContain('+ Xarope de Baunilha');
       expect(capturedHtml).toContain('↳ Obs: Extra quente e sem canela');
+
+      window.cafeteriaPrint.resetPrintQueue();
+      await printPromise;
     });
 
     it('CA08 / RF06: trava de impressão impede impressão automática duplicada na mesma estação', () => {

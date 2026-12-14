@@ -256,7 +256,7 @@ describe('CAF-000100 — Resolução de Vulnerabilidades CodeQL e Dependabot', (
         observacoes: '<img src=x>Com canela'
       }];
 
-      // Mock iframe de impressão no harness
+      // Mock novo iframe por trabalho no harness
       let capturedHtml = '';
       const mockDoc = {
         open: vi.fn(),
@@ -264,21 +264,25 @@ describe('CAF-000100 — Resolução de Vulnerabilidades CodeQL e Dependabot', (
         close: vi.fn()
       };
 
-      const mockIframe = {
-        contentWindow: {
-          document: mockDoc,
-          focus: vi.fn(),
-          print: vi.fn()
+      const origCreateElement = harness.document.createElement.bind(harness.document);
+      vi.spyOn(harness.document, 'createElement').mockImplementation((tag, ...args) => {
+        if (String(tag).toLowerCase() === 'iframe') {
+          const fakeFrame = origCreateElement('div');
+          fakeFrame.contentWindow = {
+            document: mockDoc,
+            focus: vi.fn(),
+            print: vi.fn(),
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn()
+          };
+          return fakeFrame;
         }
-      };
-
-      vi.spyOn(harness.document, 'getElementById').mockImplementation((id) => {
-        if (id === 'print-frame') return mockIframe;
-        return harness.document.querySelector('#' + id);
+        return origCreateElement(tag, ...args);
       });
 
       expect(harness.window.cafeteriaPrint).toBeDefined();
-      harness.window.cafeteriaPrint.printPedido(pedidoMalicioso, itens);
+      harness.window.cafeteriaPrint.resetPrintQueue?.();
+      const printPromise = harness.window.cafeteriaPrint.printPedido(pedidoMalicioso, itens);
 
       expect(mockDoc.write).toHaveBeenCalled();
       // Verifica que nenhuma tag perigosa foi impressa sem escape
@@ -289,6 +293,8 @@ describe('CAF-000100 — Resolução de Vulnerabilidades CodeQL e Dependabot', (
       expect(capturedHtml).not.toContain('<b onfocus=alert(1)>Atendente Pedro</b>');
       expect(capturedHtml).toContain('&lt;b onfocus=alert(1)&gt;Atendente Pedro&lt;/b&gt;');
 
+      harness.window.cafeteriaPrint.resetPrintQueue?.();
+      await printPromise;
       harness.cleanup();
     });
   });

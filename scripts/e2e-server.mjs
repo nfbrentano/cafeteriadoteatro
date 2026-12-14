@@ -1181,20 +1181,27 @@ function sendJson(res, statusCode, data) {
 }
 
 export function transformHtmlForE2E(html) {
-  const expanded = expandHtmlPartials(String(html), WORKSPACE_ROOT);
-  return expanded
+  let result = expandHtmlPartials(String(html), WORKSPACE_ROOT)
     .replace(
       /<script[^>]*src=["']https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js[^"']*["'][^>]*><\/script>/gi,
       '<script src="/e2e/supabase-shim.js"></script>'
-    )
-    .replace(
-      /<script[^>]*src=["']https:\/\/(?:cdn\.jsdelivr\.net|www\.googletagmanager\.com)[^"']*["'][^>]*><\/script>/gi,
-      ''
-    )
-    .replace(
-      /<link[^>]*href=["']https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|nyretgvzbnbtiyeioeju\.supabase\.co)[^"']*["'][^>]*>/gi,
-      ''
     );
+
+  let prev;
+  do {
+    prev = result;
+    result = result
+      .replace(
+        /<script[^>]*src=["']https:\/\/(?:cdn\.jsdelivr\.net|www\.googletagmanager\.com)[^"']*["'][^>]*><\/script>/gi,
+        ''
+      )
+      .replace(
+        /<link[^>]*href=["']https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|nyretgvzbnbtiyeioeju\.supabase\.co)[^"']*["'][^>]*>/gi,
+        ''
+      );
+  } while (result !== prev);
+
+  return result;
 }
 
 export async function startE2EServer(options = {}) {

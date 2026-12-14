@@ -326,7 +326,7 @@ describe('CAF-000124: Emissão de NFC-e no Fechamento da Conta via Provedor Fisc
   });
 
   describe('CA05: Impressão do DANFE NFC-e com QR Code e Chave de Acesso', () => {
-    it('gera HTML de impressão térmica do DANFE contendo chave de 44 dígitos e QR Code', () => {
+    it('gera HTML de impressão térmica do DANFE contendo chave de 44 dígitos e QR Code', async () => {
       const notaMock = {
         numero: 123,
         serie: 1,
@@ -345,32 +345,46 @@ describe('CAF-000124: Emissão de NFC-e no Fechamento da Conta via Provedor Fisc
       };
 
       let printOutput = '';
-      const originalExecutePrint = window.executePrint;
-      // Espiona o HTML injetado no iframe de impressão
-      window.document.getElementById = () => ({
-        contentWindow: {
-          document: {
-            open: () => {},
-            write: (html) => { printOutput = html; },
-            close: () => {}
-          },
-          focus: () => {},
-          print: () => {}
+      window.cafeteriaPrint?.resetPrintQueue?.();
+      const origCreateElement = document.createElement.bind(document);
+      const createSpy = vi.spyOn(document, 'createElement').mockImplementation((tag, ...args) => {
+        if (String(tag).toLowerCase() === 'iframe') {
+          const fakeFrame = origCreateElement('div');
+          fakeFrame.contentWindow = {
+            document: {
+              open: () => {},
+              write: (html) => { printOutput = html; },
+              close: () => {}
+            },
+            focus: () => {},
+            print: () => {},
+            addEventListener: () => {},
+            removeEventListener: () => {}
+          };
+          return fakeFrame;
         }
+        return origCreateElement(tag, ...args);
       });
 
-      window.cafeteriaPrint.printDanfeNfce(notaMock, {
-        nome_fantasia: 'Cafeteria do Teatro',
-        cnpj: '00.000.000/0001-91'
-      });
+      try {
+        const printPromise = window.cafeteriaPrint.printDanfeNfce(notaMock, {
+          nome_fantasia: 'Cafeteria do Teatro',
+          cnpj: '00.000.000/0001-91'
+        });
 
-      expect(printOutput).toContain('DANFE NFC-e');
-      expect(printOutput).toContain('Documento Auxiliar da Nota Fiscal de Consumidor Eletrônica');
-      expect(printOutput).toContain('4326 1100 0000 0000 0191 6500 1000 0001 2310 0000 0018');
-      expect(printOutput).toContain('143260000123456');
-      expect(printOutput).toContain('Café Filtrado');
-      expect(printOutput).toContain('Pão de Queijo');
-      expect(printOutput).toContain('R$ 45,00');
+        expect(printOutput).toContain('DANFE NFC-e');
+        expect(printOutput).toContain('Documento Auxiliar da Nota Fiscal de Consumidor Eletrônica');
+        expect(printOutput).toContain('4326 1100 0000 0000 0191 6500 1000 0001 2310 0000 0018');
+        expect(printOutput).toContain('143260000123456');
+        expect(printOutput).toContain('Café Filtrado');
+        expect(printOutput).toContain('Pão de Queijo');
+        expect(printOutput).toContain('R$ 45,00');
+
+        window.cafeteriaPrint?.resetPrintQueue?.();
+        await printPromise;
+      } finally {
+        createSpy.mockRestore();
+      }
     });
   });
 

@@ -41,8 +41,9 @@ describe('CAF-000117: Segurança do Front — CSP, SRI, Versões de CDN e Depend
 
         externalScripts.forEach(scriptEl => {
           const src = scriptEl.getAttribute('src');
+          const { hostname } = new URL(src);
           // Ignora o loader assíncrono oficial do Google Tag Manager
-          if (src.includes('googletagmanager.com')) {
+          if (hostname === 'www.googletagmanager.com' || hostname === 'googletagmanager.com') {
             return;
           }
 

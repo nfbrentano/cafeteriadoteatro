@@ -493,6 +493,18 @@
       "arquivo": "migration_caf_000150_sugestoes_upsell.sql",
       "checksum": "94ab6bc145023a349452ef3c631fc2c08dd17cd43597acb0311cb357ff9aee26",
       "rollback": "rollback_caf_000150.sql"
+    },
+    {
+      "versao": "134",
+      "arquivo": "migration_caf_000134_kds_impressao_confirmacao.sql",
+      "checksum": "8ab427e0410c675a754151539897c5a2229e2b79ebf031f01bb3292458106b83",
+      "rollback": "rollback_caf_000134.sql"
+    },
+    {
+      "versao": "135",
+      "arquivo": "migration_caf_000135_intervalo_adicional_promocoes.sql",
+      "checksum": "f18dc1658131f3cff7da8cdc3494d1a0254d78f9ab3c4453a74cf0fffa370d86",
+      "rollback": "rollback_caf_000135.sql"
     }
   ]
 }

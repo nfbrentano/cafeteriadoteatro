@@ -3,6 +3,7 @@
    ========================================================= */
 
 import { estadoPDV, escapeHtml, definirGlobalPDV } from './estado.js';
+import { criarFilaVoz } from '../utils/fila-voz.js';
 
 export function registrarRealtimePDV() {
   const {
@@ -83,13 +84,18 @@ export function registrarRealtimePDV() {
     } catch (e) {}
   }
 
+  const filaVozPdv = criarFilaVoz({
+    maxFila: 5,
+    delayInicialMs: 300,
+    isHabilitado: isSomAtivo
+  });
+
   function chamarPedidoVoz(numeroPedido, mesaCodigo, clienteNome, paraViagem) {
     if (!isSomAtivo()) return;
     tocarAlertaPronto();
     if (!('speechSynthesis' in window)) return;
 
     try {
-      window.speechSynthesis.cancel();
       let frase = '';
       if (typeof numeroPedido === 'object' && numeroPedido !== null) {
         frase = window.formatarChamadaVozPedido ? window.formatarChamadaVozPedido(numeroPedido) : '';
@@ -105,20 +111,7 @@ export function registrarRealtimePDV() {
           ? `Atenção! Pedido da ${clienteNome}, está pronto para ser servido!`
           : `Atenção! Pedido número ${numeroPedido}, da mesa ${mesaCodigo}, está pronto para ser servido!`;
       }
-      const utterance = new SpeechSynthesisUtterance(frase);
-      utterance.lang = 'pt-BR';
-      utterance.rate = 1.0;
-      utterance.pitch = 1.05;
-
-      const voices = window.speechSynthesis.getVoices();
-      const ptVoice = voices.find(v => v.lang && (v.lang === 'pt-BR' || v.lang.startsWith('pt')));
-      if (ptVoice) {
-        utterance.voice = ptVoice;
-      }
-
-      setTimeout(() => {
-        window.speechSynthesis.speak(utterance);
-      }, 300);
+      filaVozPdv.enfileirar(frase);
     } catch (err) {
       console.warn('Erro ao chamar por voz:', err);
     }
@@ -362,7 +355,8 @@ export function registrarRealtimePDV() {
             *,
             pedido_itens (
               *,
-              pedido_item_adicionais (*)
+              pedido_item_adicionais (*),
+              pedido_item_sabores (*)
             )
           `)
           .eq('id', pedidoId)
@@ -513,7 +507,8 @@ export function registrarRealtimePDV() {
           *,
           pedido_itens (
             *,
-            pedido_item_adicionais (*)
+            pedido_item_adicionais (*),
+            pedido_item_sabores (*)
           )
         `)
         .eq('status', 'aguardando_aprovacao')
@@ -642,6 +637,60 @@ export function registrarRealtimePDV() {
     });
   }
 
+  function registrarUpdatedAtPDV(pedido) {
+    if (!pedido) return;
+    const ts = pedido.updated_at || pedido.created_at;
+    if (!ts) return;
+    const ms = new Date(ts).getTime();
+    if (Number.isNaN(ms)) return;
+    if (!estadoPDV.ultimoUpdatedAtConhecido || ms > new Date(estadoPDV.ultimoUpdatedAtConhecido).getTime()) {
+      estadoPDV.ultimoUpdatedAtConhecido = new Date(ms).toISOString();
+    }
+  }
+
+  function atualizarUIPedidosPDV() {
+    localStorage.setItem('cafeteria_cache_pdv_active_pedidos', JSON.stringify(estadoPDV.activePedidos));
+    estadoPDV.fn.renderMesasSection?.();
+    estadoPDV.fn.renderPedidosCards?.();
+    estadoPDV.fn.updateProntosBadge?.();
+    estadoPDV.fn.updateMesaSelectOptions?.();
+  }
+
+  function aplicarPedidoIncrementalPDV(data, inicioDoDia) {
+    if (!data) return;
+    registrarUpdatedAtPDV(data);
+
+    const deveEstarAtivo = data.status !== 'cancelado' &&
+      (
+        data.status === 'pendente' ||
+        data.status === 'em_preparo' ||
+        data.status === 'aguardando_pagamento' ||
+        data.status === 'pronto' ||
+        data.status_pagamento === 'pendente' ||
+        !data.status_pagamento ||
+        ((data.status === 'concluido' || data.status === 'entregue') && data.created_at >= inicioDoDia)
+      );
+
+    const idx = estadoPDV.activePedidos.findIndex(p => p.id === data.id);
+
+    if (!deveEstarAtivo) {
+      if (idx >= 0) {
+        estadoPDV.activePedidos.splice(idx, 1);
+      }
+    } else {
+      if (idx >= 0) {
+        estadoPDV.activePedidos[idx] = data;
+      } else {
+        estadoPDV.activePedidos.unshift(data);
+      }
+      estadoPDV.activePedidos.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+      if ((data.status === 'concluido' || data.status === 'pronto') && !estadoPDV.pedidosProntosNotificados.has(data.id)) {
+        notificarPedidoPronto(data);
+      }
+    }
+  }
+
   // Incremental Realtime & Status de Conexão
   async function fetchPdvPedidoIncremental(pedidoId) {
     if (!pedidoId) return;
@@ -652,7 +701,8 @@ export function registrarRealtimePDV() {
           *,
           pedido_itens (
             *,
-            pedido_item_adicionais (*)
+            pedido_item_adicionais (*),
+            pedido_item_sabores (*)
           )
         `)
         .eq('id', pedidoId)
@@ -664,43 +714,138 @@ export function registrarRealtimePDV() {
       }
 
       const inicioDoDia = window.getInicioDoDiaSaoPaulo();
-
-      const deveEstarAtivo = data &&
-        data.status !== 'cancelado' &&
-        (
-          data.status === 'pendente' ||
-          data.status === 'em_preparo' ||
-          data.status_pagamento === 'pendente' ||
-          !data.status_pagamento ||
-          (data.status === 'concluido' && data.created_at >= inicioDoDia)
-        );
-
-      const idx = estadoPDV.activePedidos.findIndex(p => p.id === pedidoId);
-
-      if (!deveEstarAtivo) {
-        if (idx >= 0) {
-          estadoPDV.activePedidos.splice(idx, 1);
-        }
+      if (!data) {
+        const idx = estadoPDV.activePedidos.findIndex(p => p.id === pedidoId);
+        if (idx >= 0) estadoPDV.activePedidos.splice(idx, 1);
       } else {
-        if (idx >= 0) {
-          estadoPDV.activePedidos[idx] = data;
-        } else {
-          estadoPDV.activePedidos.unshift(data);
-        }
-        estadoPDV.activePedidos.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        aplicarPedidoIncrementalPDV(data, inicioDoDia);
+      }
 
-        if ((data.status === 'concluido' || data.status === 'pronto') && !estadoPDV.pedidosProntosNotificados.has(data.id)) {
-          notificarPedidoPronto(data);
+      atualizarUIPedidosPDV();
+    } catch (err) {
+      console.warn('[PDV Incremental] Falha:', err);
+    }
+  }
+
+  async function ressincronizarPdvIncremental() {
+    if (!estadoPDV.ultimoUpdatedAtConhecido) {
+      return estadoPDV.fn.loadActivePedidos?.();
+    }
+    if (estadoPDV.isSyncingIncremental) return;
+    estadoPDV.isSyncingIncremental = true;
+
+    try {
+      const { data, error } = await window.cafeteriaSupabase
+        .from('pedidos')
+        .select(`
+          *,
+          pedido_itens (
+            *,
+            pedido_item_adicionais (*),
+            pedido_item_sabores (*)
+          )
+        `)
+        .gte('updated_at', estadoPDV.ultimoUpdatedAtConhecido)
+        .order('updated_at', { ascending: true });
+
+      if (error) {
+        console.warn('[PDV Reconnect] Erro na ressincronização incremental:', error);
+        return;
+      }
+
+      const lista = data || [];
+      if (lista.length === 0) return;
+
+      const inicioDoDia = (window.datasSP && window.datasSP.inicioDoDiaSP)
+        ? window.datasSP.inicioDoDiaSP()
+        : window.getInicioDoDiaSaoPaulo();
+
+      lista.forEach(ped => aplicarPedidoIncrementalPDV(ped, inicioDoDia));
+      atualizarUIPedidosPDV();
+    } catch (err) {
+      console.warn('[PDV Reconnect] Falha na ressincronização incremental:', err);
+    } finally {
+      estadoPDV.isSyncingIncremental = false;
+    }
+  }
+
+  async function verificarConsistenciaPdv(forcar = false) {
+    if (estadoPDV.verificandoConsistencia) return;
+    const agoraMs = Date.now();
+    if (!forcar && (agoraMs - (estadoPDV.ultimaVerificacaoConsistenciaMs || 0)) < 44000) {
+      return;
+    }
+    estadoPDV.verificandoConsistencia = true;
+    estadoPDV.ultimaVerificacaoConsistenciaMs = agoraMs;
+
+    try {
+      const inicioDoDia = (window.datasSP && window.datasSP.inicioDoDiaSP)
+        ? window.datasSP.inicioDoDiaSP()
+        : window.getInicioDoDiaSaoPaulo();
+      const doisDiasAtras = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+      const filtroAtivos = [
+        'status.in.(pendente,em_preparo,aguardando_pagamento,pronto)',
+        `and(status.in.(concluido,entregue),created_at.gte.${inicioDoDia})`,
+        `and(status_pagamento.eq.pendente,status.not.in.(cancelado,finalizado),created_at.gte.${doisDiasAtras})`
+      ].join(',');
+
+      const { data: resumoServidor, error } = await window.cafeteriaSupabase
+        .from('pedidos')
+        .select('id, updated_at, status')
+        .or(filtroAtivos);
+
+      if (error || !Array.isArray(resumoServidor)) return;
+
+      const mapaLocal = new Map(estadoPDV.activePedidos.map(p => [p.id, p]));
+      const idsServidor = new Set();
+      const idsParaBuscar = [];
+
+      resumoServidor.forEach(row => {
+        if (!row || !row.id) return;
+        if (row.status === 'cancelado' || row.status === 'finalizado') return;
+        idsServidor.add(row.id);
+        const local = mapaLocal.get(row.id);
+        if (!local || local.updated_at !== row.updated_at || local.status !== row.status) {
+          idsParaBuscar.push(row.id);
+        }
+      });
+
+      let houveMudanca = false;
+      for (let i = estadoPDV.activePedidos.length - 1; i >= 0; i--) {
+        if (!idsServidor.has(estadoPDV.activePedidos[i].id)) {
+          estadoPDV.activePedidos.splice(i, 1);
+          houveMudanca = true;
         }
       }
 
-      localStorage.setItem('cafeteria_cache_pdv_active_pedidos', JSON.stringify(estadoPDV.activePedidos));
-      estadoPDV.fn.renderMesasSection?.();
-      estadoPDV.fn.renderPedidosCards?.();
-      estadoPDV.fn.updateProntosBadge?.();
-      estadoPDV.fn.updateMesaSelectOptions?.();
+      if (idsParaBuscar.length > 0) {
+        const { data: faltantes, error: errFalt } = await window.cafeteriaSupabase
+          .from('pedidos')
+          .select(`
+            *,
+            pedido_itens (
+              *,
+              pedido_item_adicionais (*),
+              pedido_item_sabores (*)
+            )
+          `)
+          .in('id', idsParaBuscar);
+
+        if (!errFalt && Array.isArray(faltantes)) {
+          faltantes.forEach(ped => {
+            aplicarPedidoIncrementalPDV(ped, inicioDoDia);
+            houveMudanca = true;
+          });
+        }
+      }
+
+      if (houveMudanca) {
+        atualizarUIPedidosPDV();
+      }
     } catch (err) {
-      console.warn('[PDV Incremental] Falha:', err);
+      console.warn('[PDV Consistência] Falha ao verificar consistência:', err);
+    } finally {
+      estadoPDV.verificandoConsistencia = false;
     }
   }
 
@@ -799,6 +944,9 @@ export function registrarRealtimePDV() {
             }
           }
         } else {
+          if (payload.new && payload.new.updated_at) {
+            registrarUpdatedAtPDV(payload.new);
+          }
           const pId = payload.new && payload.new.id;
           if (pId) {
             schedulePdvIncrementalFetch(pId);
@@ -824,10 +972,25 @@ export function registrarRealtimePDV() {
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           updateConnectionStatus(true);
+          if (estadoPDV.realtimeJaConectouUmaVez || estadoPDV.realtimeSofreuQueda) {
+            estadoPDV.realtimeSofreuQueda = false;
+            estadoPDV.realtimeJaConectouUmaVez = true;
+            ressincronizarPdvIncremental();
+          } else {
+            estadoPDV.realtimeJaConectouUmaVez = true;
+          }
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          estadoPDV.realtimeSofreuQueda = true;
           updateConnectionStatus(false);
         }
       });
+
+    if (estadoPDV.timers.consistenciaInterval) {
+      clearInterval(estadoPDV.timers.consistenciaInterval);
+    }
+    estadoPDV.timers.consistenciaInterval = setInterval(() => {
+      verificarConsistenciaPdv(false);
+    }, 45000);
   }
 
   window.addEventListener('online', () => {
@@ -876,4 +1039,7 @@ export function registrarRealtimePDV() {
   estadoPDV.fn.notificarPedidoPronto = notificarPedidoPronto;
   estadoPDV.fn.chamarPedidoVoz = chamarPedidoVoz;
   estadoPDV.fn.setupRealtime = setupRealtime;
+  estadoPDV.fn.ressincronizarPdvIncremental = ressincronizarPdvIncremental;
+  estadoPDV.fn.verificarConsistenciaPdv = verificarConsistenciaPdv;
+  estadoPDV.fn.filaVoz = filaVozPdv;
 }

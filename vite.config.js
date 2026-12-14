@@ -60,10 +60,14 @@ function inlineCssPlugin() {
       // (supabase-client.js, db.js, pix-brcode.js) e antes do sw-register.js.
       const moduleBundleTags = [];
       const moduleScriptRegex = /[ \t]*<script\b(?=[^>]*\btype=["']module["'])(?=[^>]*\bsrc=["']\/?assets\/[^"']+["'])[^>]*><\/script>\r?\n?/gi;
-      resultHtml = resultHtml.replace(moduleScriptRegex, (tag) => {
-        moduleBundleTags.push(tag.trim());
-        return '';
-      });
+      let prevHtml;
+      do {
+        prevHtml = resultHtml;
+        resultHtml = resultHtml.replace(moduleScriptRegex, (tag) => {
+          moduleBundleTags.push(tag.trim());
+          return '';
+        });
+      } while (resultHtml !== prevHtml);
 
       if (moduleBundleTags.length > 0) {
         const block = moduleBundleTags.join('\n') + '\n';

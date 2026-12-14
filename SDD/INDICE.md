@@ -142,8 +142,8 @@ Este documento é o inventário oficial de todas as Especificações e Demandas 
 | **CAF-000131** | [FIX] Pedidos públicos: cupom aplicado no servidor, horário de funcionamento e proteção contra abuso | Concluída | `migration_caf_000131_pedidos_publicos_cupom_horario.sql` | `caf-000131-pedidos-publicos-cupom-horario.test.js` | — |
 | **CAF-000132** | [FIX] LGPD e exportações: consentimento, Consent Mode do GA, política de privacidade, canal do titular e injeção em CSV | Concluída | `migration_caf_000132_lgpd_consentimento_privacidade.sql` | `caf-000132-lgpd-privacidade-exportacoes.test.js` | — |
 | **CAF-000133** | [FIX] PDV: envio de pedido sem perda, recebimento do totem, cancelamento por RPC, observações, toasts e fila offline | Concluída | `migration_caf_000133_pdv_envio_seguro_totem_cancelamento.sql` | `caf-000133-pdv-envio-sem-perda.test.js` | — |
-| **CAF-000134** | [FIX] KDS e impressão: fila de impressão, trava por estação, ressincronização no reconnect, SLA de agendados e voz | Rascunho | — | — | — |
-| **CAF-000135** | [FIX] Pedido do intervalo e "adicionar itens" descartados pelo servidor; repetir rodada; promoção por categoria | Rascunho | — | — | — |
+| **CAF-000134** | [FIX] KDS e impressão: fila de impressão, trava por estação, ressincronização no reconnect, SLA de agendados e voz | Concluída | `migration_caf_000134_kds_impressao_confirmacao.sql` | `caf-000134-kds-impressao-trava-reconnect-sla-voz.test.js` | — |
+| **CAF-000135** | [FIX] Pedido do intervalo e "adicionar itens" descartados pelo servidor; repetir rodada; promoção por categoria | Concluída | `migration_caf_000135_intervalo_adicional_promocoes.sql` | `caf-000135-intervalo-adicional-repetir-promocoes.test.js` | — |
 | **CAF-000136** | [FIX] Estoque: trigger de combos quebrado, PEPS no estorno e saldo incremental com lock | Rascunho | — | — | — |
 | **CAF-000137** | [REFACTOR] PDV/KDS usando os módulos de js/utils (centavos), fim das cópias e cliente Supabase único | Rascunho | — | — | — |
 | **CAF-000138** | [CHORE] Banco reconstruível pelo manifesto, E2E fiel à produção, pgTAP que roda de verdade e checagem de migrations no deploy | Rascunho | — | — | — |

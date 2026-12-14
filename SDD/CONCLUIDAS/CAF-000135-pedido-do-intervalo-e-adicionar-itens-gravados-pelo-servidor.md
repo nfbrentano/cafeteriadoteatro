@@ -1,7 +1,7 @@
 # [FIX] Pedido do intervalo e "adicionar itens" descartados pelo servidor; repetir rodada; promoção por categoria
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Concluída
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-13
 
 ## Detalhes da Atividade
 
@@ -52,16 +52,16 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado espetáculo hoje com intervalo às 21h30, quando o barista lança às 20h50 um pedido marcado "Intervalo", então o pedido é gravado com `is_intervalo = true` e `retirada_em` = hoje 21h30 −03:00.
-- [ ] **CA02:** Dado esse pedido e antecedência de 20 min, quando são 20h55, então ele não aparece no KDS; às 21h10, aparece.
-- [ ] **CA03:** Dado um payload sem `retirada_em` e `is_intervalo`, quando enviado, então o pedido é criado como hoje (campos nulos/falsos).
-- [ ] **CA04:** Dado o pedido #120 (id 4567) da Mesa 5, quando o barista usa "Adicionar itens", então o novo pedido grava `pedido_origem_id = 4567`.
-- [ ] **CA05:** Dado um `pedido_origem_id` de outra mesa, inexistente ou cancelado, quando enviado, então a RPC recusa com mensagem clara (caso negativo).
-- [ ] **CA06:** Dado o adicional do CA04, quando aparece no KDS e na comanda, então ambos mostram "ADICIONAL — Mesa 5 (ref. #120)".
-- [ ] **CA07:** Dado uma rodada anterior com 1 crepe meio a meio, quando o barista toca "Repetir rodada" e envia, então o pedido é aceito com os mesmos dois sabores.
-- [ ] **CA08:** Dado uma rodada anterior com 1 café e 1 café cortesia, quando repetida, então o carrinho tem só 1 café cobrado.
-- [ ] **CA09:** Dado promoção "leve 3 pague 2" na categoria Salgados e carrinho com 2 coxinhas e 1 empada, quando o carrinho é exibido, então a prévia de desconto é igual à calculada pelo servidor ao gravar.
-- [ ] **CA10:** Dado a RPC de prévia indisponível, quando o carrinho é exibido, então não aparece valor de desconto, só o aviso "desconto calculado no envio".
+- [x] **CA01:** Dado espetáculo hoje com intervalo às 21h30, quando o barista lança às 20h50 um pedido marcado "Intervalo", então o pedido é gravado com `is_intervalo = true` e `retirada_em` = hoje 21h30 −03:00.
+- [x] **CA02:** Dado esse pedido e antecedência de 20 min, quando são 20h55, então ele não aparece no KDS; às 21h10, aparece.
+- [x] **CA03:** Dado um payload sem `retirada_em` e `is_intervalo`, quando enviado, então o pedido é criado como hoje (campos nulos/falsos).
+- [x] **CA04:** Dado o pedido #120 (id 4567) da Mesa 5, quando o barista usa "Adicionar itens", então o novo pedido grava `pedido_origem_id = 4567`.
+- [x] **CA05:** Dado um `pedido_origem_id` de outra mesa, inexistente ou cancelado, quando enviado, então a RPC recusa com mensagem clara (caso negativo).
+- [x] **CA06:** Dado o adicional do CA04, quando aparece no KDS e na comanda, então ambos mostram "ADICIONAL — Mesa 5 (ref. #120)".
+- [x] **CA07:** Dado uma rodada anterior com 1 crepe meio a meio, quando o barista toca "Repetir rodada" e envia, então o pedido é aceito com os mesmos dois sabores.
+- [x] **CA08:** Dado uma rodada anterior com 1 café e 1 café cortesia, quando repetida, então o carrinho tem só 1 café cobrado.
+- [x] **CA09:** Dado promoção "leve 3 pague 2" na categoria Salgados e carrinho com 2 coxinhas e 1 empada, quando o carrinho é exibido, então a prévia de desconto é igual à calculada pelo servidor ao gravar.
+- [x] **CA10:** Dado a RPC de prévia indisponível, quando o carrinho é exibido, então não aparece valor de desconto, só o aviso "desconto calculado no envio".
 
 ## O que a atividade não inclui
 

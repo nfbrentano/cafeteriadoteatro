@@ -84,6 +84,10 @@ export const estadoPDV = {
   currentSelectedMesaParaConta: null,
   pedidoOrigemIdAdicao: null,
   activePromos: [],
+  promoSimulacao: null,
+  promoSimulacaoErro: false,
+  promoSimulacaoAssinatura: null,
+  promessaSimulacaoPromocoes: null,
   cortesiasDisponiveis: [],
   pedidosClienteAguardando: [],
   chamadosMesaPendentes: [],
@@ -99,6 +103,12 @@ export const estadoPDV = {
   isPulling: false,
   touchStartY: 0,
   lastPdvHiddenTime: 0,
+  ultimoUpdatedAtConhecido: null,
+  realtimeJaConectouUmaVez: false,
+  realtimeSofreuQueda: false,
+  isSyncingIncremental: false,
+  verificandoConsistencia: false,
+  ultimaVerificacaoConsistenciaMs: 0,
   currentFechamento: {
     mesaCodigo: null,
     pedidos: [],
@@ -115,6 +125,7 @@ export const estadoPDV = {
   configTaxaServico: { ativa: false, percentual: 10 },
   timers: {
     offlineSyncInterval: null,
+    consistenciaInterval: null,
     alertaPronto: null,
     saveDraft: null,
     buscaCliente: null,
@@ -350,6 +361,10 @@ export function resetarEstadoPDV() {
     clearInterval(estadoPDV.timers.offlineSyncInterval);
     estadoPDV.timers.offlineSyncInterval = null;
   }
+  if (estadoPDV.timers.consistenciaInterval) {
+    clearInterval(estadoPDV.timers.consistenciaInterval);
+    estadoPDV.timers.consistenciaInterval = null;
+  }
   if (estadoPDV.timers.alertaPronto) {
     clearTimeout(estadoPDV.timers.alertaPronto);
     estadoPDV.timers.alertaPronto = null;
@@ -403,6 +418,10 @@ export function resetarEstadoPDV() {
   estadoPDV.currentSelectedMesaParaConta = null;
   estadoPDV.pedidoOrigemIdAdicao = null;
   estadoPDV.activePromos = [];
+  estadoPDV.promoSimulacao = null;
+  estadoPDV.promoSimulacaoErro = false;
+  estadoPDV.promoSimulacaoAssinatura = null;
+  estadoPDV.promessaSimulacaoPromocoes = null;
   estadoPDV.cortesiasDisponiveis = [];
   estadoPDV.pedidosClienteAguardando = [];
   estadoPDV.chamadosMesaPendentes = [];
@@ -418,6 +437,12 @@ export function resetarEstadoPDV() {
   estadoPDV.isPulling = false;
   estadoPDV.touchStartY = 0;
   estadoPDV.lastPdvHiddenTime = 0;
+  estadoPDV.ultimoUpdatedAtConhecido = null;
+  estadoPDV.realtimeJaConectouUmaVez = false;
+  estadoPDV.realtimeSofreuQueda = false;
+  estadoPDV.isSyncingIncremental = false;
+  estadoPDV.verificandoConsistencia = false;
+  estadoPDV.ultimaVerificacaoConsistenciaMs = 0;
 
   estadoPDV.currentFechamento = {
     mesaCodigo: null,
