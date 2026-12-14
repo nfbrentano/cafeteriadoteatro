@@ -1180,33 +1180,140 @@ function sendJson(res, statusCode, data) {
   res.end(body);
 }
 
+const E2E_BLOCKED_SCRIPT_PREFIXES = [
+  'https://cdn.jsdelivr.net/',
+  'https://www.googletagmanager.com/'
+];
+
+const E2E_BLOCKED_LINK_PREFIXES = [
+  'https://fonts.googleapis.com',
+  'https://fonts.gstatic.com',
+  'https://nyretgvzbnbtiyeioeju.supabase.co'
+];
+
+const SUPABASE_CDN_PREFIX = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js';
+
+function isHtmlTagBoundary(ch) {
+  return ch === '>' || ch === '/' || ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r';
+}
+
+function findHtmlTagEnd(source, startIdx) {
+  let quote = null;
+  for (let i = startIdx; i < source.length; i += 1) {
+    const ch = source[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === '>') {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function extractHtmlAttribute(openTag, attrName) {
+  const lower = openTag.toLowerCase();
+  const target = `${attrName.toLowerCase()}=`;
+  let idx = 0;
+  while (idx < lower.length) {
+    const pos = lower.indexOf(target, idx);
+    if (pos === -1) return null;
+    const prev = pos > 0 ? lower[pos - 1] : '';
+    if (prev !== ' ' && prev !== '\t' && prev !== '\n' && prev !== '\r') {
+      idx = pos + target.length;
+      continue;
+    }
+    let valStart = pos + target.length;
+    while (valStart < openTag.length && (openTag[valStart] === ' ' || openTag[valStart] === '\t')) {
+      valStart += 1;
+    }
+    const quote = openTag[valStart];
+    if (quote === '"' || quote === "'") {
+      const valEnd = openTag.indexOf(quote, valStart + 1);
+      return valEnd === -1 ? null : openTag.slice(valStart + 1, valEnd);
+    }
+    let valEnd = valStart;
+    while (valEnd < openTag.length && !isHtmlTagBoundary(openTag[valEnd])) {
+      valEnd += 1;
+    }
+    return openTag.slice(valStart, valEnd);
+  }
+  return null;
+}
+
+function findClosingScriptEnd(source, lowerSource, searchFrom) {
+  let idx = searchFrom;
+  while (idx < lowerSource.length) {
+    const closePos = lowerSource.indexOf('</script', idx);
+    if (closePos === -1) return -1;
+    const afterName = closePos + '</script'.length;
+    if (afterName < lowerSource.length && isHtmlTagBoundary(lowerSource[afterName])) {
+      const gtPos = lowerSource.indexOf('>', afterName);
+      if (gtPos !== -1) return gtPos;
+    }
+    idx = afterName;
+  }
+  return -1;
+}
+
 export function transformHtmlForE2E(html) {
-  let result = expandHtmlPartials(String(html), WORKSPACE_ROOT)
-    .replace(
-      /<script[^>]*src=["']https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js[^"']*["'][^>]*><\/script>/gi,
-      '<script src="/e2e/supabase-shim.js"></script>'
-    );
+  const source = expandHtmlPartials(String(html), WORKSPACE_ROOT);
+  const lower = source.toLowerCase();
+  const out = [];
+  let cursor = 0;
 
-  let prev;
-  do {
-    prev = result;
-    result = result
-      .replace(
-        /<script[^>]*src=["']https:\/\/(?:cdn\.jsdelivr\.net|www\.googletagmanager\.com)[^"']*["'][^>]*><\/script>/gi,
-        ''
-      )
-      .replace(
-        /<link[^>]*href=["']https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|nyretgvzbnbtiyeioeju\.supabase\.co)[^"']*["'][^>]*>/gi,
-        ''
-      );
-  } while (result !== prev);
+  while (cursor < source.length) {
+    const lt = source.indexOf('<', cursor);
+    if (lt === -1) {
+      out.push(source.slice(cursor));
+      break;
+    }
+    if (lt > cursor) {
+      out.push(source.slice(cursor, lt));
+    }
 
-  do {
-    prev = result;
-    result = result.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '');
-  } while (result !== prev);
+    if (lower.startsWith('<script', lt) && lt + 7 < source.length && isHtmlTagBoundary(lower[lt + 7])) {
+      const openEnd = findHtmlTagEnd(source, lt + 7);
+      if (openEnd !== -1) {
+        const closeEnd = findClosingScriptEnd(source, lower, openEnd + 1);
+        if (closeEnd !== -1) {
+          const openTag = source.slice(lt, openEnd + 1);
+          const src = extractHtmlAttribute(openTag, 'src');
+          if (src && src.startsWith(SUPABASE_CDN_PREFIX)) {
+            out.push('<script src="/e2e/supabase-shim.js"></script>');
+            cursor = closeEnd + 1;
+            continue;
+          }
+          if (src && E2E_BLOCKED_SCRIPT_PREFIXES.some((prefix) => src.startsWith(prefix))) {
+            cursor = closeEnd + 1;
+            continue;
+          }
+          out.push(source.slice(lt, closeEnd + 1));
+          cursor = closeEnd + 1;
+          continue;
+        }
+      }
+    } else if (lower.startsWith('<link', lt) && lt + 5 < source.length && isHtmlTagBoundary(lower[lt + 5])) {
+      const openEnd = findHtmlTagEnd(source, lt + 5);
+      if (openEnd !== -1) {
+        const openTag = source.slice(lt, openEnd + 1);
+        const href = extractHtmlAttribute(openTag, 'href');
+        if (href && E2E_BLOCKED_LINK_PREFIXES.some((prefix) => href.startsWith(prefix))) {
+          cursor = openEnd + 1;
+          continue;
+        }
+        out.push(openTag);
+        cursor = openEnd + 1;
+        continue;
+      }
+    }
 
-  return result;
+    out.push('<');
+    cursor = lt + 1;
+  }
+
+  return out.join('');
 }
 
 export async function startE2EServer(options = {}) {
