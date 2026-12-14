@@ -1201,6 +1201,11 @@ export function transformHtmlForE2E(html) {
       );
   } while (result !== prev);
 
+  do {
+    prev = result;
+    result = result.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '');
+  } while (result !== prev);
+
   return result;
 }
 
