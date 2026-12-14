@@ -170,6 +170,7 @@ Este documento é o inventário oficial de todas as Especificações e Demandas 
 | **CAF-000159** | [FIX] Correção da RPC criar_pedido (coluna p.estacao inexistente -> c.estacao) | Concluída | `migration_caf_000159_correcao_criar_pedido_estacao.sql` | `caf-000159-correcao-rpc-criar-pedido-estacao.test.js` | — |
 | **CAF-000160** | [FIX] Sincronização de Relógio no KDS sem Erro 401 em auth/v1/health (RPC get_server_time) | Concluída | `migration_caf_000160_get_server_time.sql` | `caf-000160-kds-sincronizacao-relogio-sem-401.test.js` | — |
 | **CAF-000161** | [FIX] Resolução dos Alertas Dependabot #3, #4, #5, #7 e #8 (cross-spawn e minimatch) | Concluída | — | `caf-000161-dependabot-cross-spawn-minimatch.test.js` | — |
+| **CAF-000162** | [FEAT] "Como chegar" com rota direta no Google Maps | Concluída | — | `caf-000162-como-chegar-google-maps.test.js` | — |
 
 ---
 

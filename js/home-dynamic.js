@@ -230,23 +230,14 @@
         if (window.loadInteractiveMap) window.loadInteractiveMap();
       });
     }
-
-    const mapImgEl = document.getElementById('chegar-map-img');
-    if (mapImgEl) {
-      mapImgEl.addEventListener('error', () => {
-        if (window.loadInteractiveMap) window.loadInteractiveMap();
-      }, { once: true });
-    }
   });
 
   window.loadInteractiveMap = function() {
     const container = document.getElementById('chegar-map-container');
     const overlay = document.getElementById('chegar-map-overlay');
-    const img = document.getElementById('chegar-map-img');
     
     if (!container) return;
 
-    if (img) img.style.display = 'none';
     if (overlay) overlay.style.display = 'none';
 
     const existingIframe = container.querySelector('iframe');

@@ -878,29 +878,44 @@
   }
 }
 
-.chegar__map-img {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  z-index: 1;
-}
-
 .chegar__map-overlay {
   position: absolute;
   inset: 0;
   z-index: 2;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(28, 16, 8, 0.2);
-  transition: opacity var(--transition-base);
+  gap: var(--space-3);
+  padding: var(--space-6);
+  background: linear-gradient(135deg, var(--marfim) 0%, var(--bege) 100%);
+  transition: background var(--transition-base);
 }
 
 .chegar__map:hover .chegar__map-overlay {
-  background: rgba(28, 16, 8, 0.3);
+  background: linear-gradient(135deg, var(--marfim) 0%, var(--bege-escuro) 100%);
+}
+
+.chegar__map-placeholder-icon {
+  font-size: 2.25rem;
+  line-height: 1;
+}
+
+.chegar__map-placeholder-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  color: var(--espresso);
+}
+
+.chegar__map-placeholder-text strong {
+  font-size: var(--size-lg);
+}
+
+.chegar__map-placeholder-text span {
+  font-size: var(--size-sm);
+  color: var(--texto-suave);
 }
 
 .chegar__map iframe {
@@ -925,6 +940,73 @@
   min-width: 220px;
   justify-content: center;
   white-space: nowrap;
+}
+
+/* CAF-000162: seletor de transporte e feedback de cópia */
+.chegar__modos {
+  border: 0;
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: center;
+}
+
+.chegar__modos-legenda {
+  width: 100%;
+  margin-bottom: var(--space-3);
+  font-size: var(--size-sm);
+  font-weight: 600;
+  color: var(--espresso);
+}
+
+.chegar__modo {
+  position: relative;
+  cursor: pointer;
+}
+
+.chegar__modo input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.chegar__modo span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--bege-escuro);
+  border-radius: 999px;
+  background: var(--marfim);
+  color: var(--espresso);
+  font-size: var(--size-sm);
+  transition: background var(--transition-base), border-color var(--transition-base);
+}
+
+.chegar__modo input:checked + span {
+  background: var(--espresso);
+  border-color: var(--espresso);
+  color: var(--creme);
+}
+
+.chegar__modo input:focus-visible + span {
+  outline: 3px solid var(--caramelo);
+  outline-offset: 2px;
+}
+
+.chegar__modos + .chegar__actions {
+  margin-top: var(--space-6);
+}
+
+.chegar__copiar-feedback {
+  min-height: 1.5em;
+  margin: var(--space-3) 0 0;
+  font-size: var(--size-sm);
+  color: var(--texto-suave);
+  max-width: none;
 }
 
 /* ─── CTA CARDÁPIO ───────────────────────────────────────── */

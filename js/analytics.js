@@ -12,8 +12,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // 1. Cliques no Google Maps
-  const mapsBtns = document.querySelectorAll('a[href*="maps.google.com"]');
+  // O botão de rota da seção #chegar é rastreado por js/utils/como-chegar.js (CAF-000162),
+  // que também envia o meio de transporte escolhido.
+  const mapsBtns = document.querySelectorAll('a[href*="maps.google.com"], a[href*="google.com/maps"]');
   mapsBtns.forEach(btn => {
+    if (btn.id === 'chegar-maps-btn') return;
     btn.addEventListener('click', () => {
       trackEvent('click_google_maps', { button_id: btn.id || 'link_mapas' });
     });

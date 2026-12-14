@@ -15,7 +15,7 @@ describe('CAF-000084: Pendências de UX, KDS e cardápio', () => {
   const pedidoPrintJsPath = path.join(rootDir, 'js/pedido-print.js');
   const pedidosAdminJsPath = path.join(rootDir, 'js/admin/pedidos-admin.js');
   const homeCssPath = path.join(rootDir, 'css/home.css');
-  const mapaWebpPath = path.join(rootDir, 'assets/images/mapa-estatico.webp');
+  const indexHtmlPath = path.join(rootDir, 'index.html');
 
   const pedidosJs = lerCodigoFontePDV();
   const cardapioHtml = fs.readFileSync(cardapioHtmlPath, 'utf8');
@@ -187,13 +187,12 @@ describe('CAF-000084: Pendências de UX, KDS e cardápio', () => {
     });
   });
 
-  describe('CA09 / RF08: Otimização do mapa estático (< 80 KB)', () => {
-    it('assets/images/mapa-estatico.webp existe e tem tamanho inferior a 80 KB', () => {
-      expect(fs.existsSync(mapaWebpPath)).toBe(true);
-      const stat = fs.statSync(mapaWebpPath);
-      const sizeKb = stat.size / 1024;
-      expect(sizeKb).toBeLessThan(80);
-      expect(sizeKb).toBeGreaterThan(5); // assegura integridade
+  describe('CA09 / RF08: Fachada do mapa sem imagem estática pesada', () => {
+    it('index.html não carrega mapa-estatico.webp nem iframe antes do clique', () => {
+      const html = fs.readFileSync(indexHtmlPath, 'utf-8');
+      expect(html).not.toContain('mapa-estatico.webp');
+      expect(html).not.toContain('<iframe src="https://www.google.com/maps/embed');
+      expect(html).toContain('id="chegar-map-load-btn"');
     });
   });
 

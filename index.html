@@ -478,7 +478,7 @@
                 <span class="chegar__address-icon" aria-hidden="true">📍</span>
                 <div class="chegar__address-text">
                   <h4>Endereço</h4>
-                  <p>Teatro da Univates<br>Rua Avelino Tallini, 171 — Universitário<br>Lajeado, RS · CEP 95914-014</p>
+                  <p id="chegar-endereco-texto">Teatro da Univates<br>Rua Avelino Tallini, 171 — Universitário<br>Lajeado, RS · CEP 95914-014</p>
                 </div>
               </div>
               <div class="chegar__address-item">
@@ -497,16 +497,26 @@
               </div>
             </address>
 
+            <fieldset class="chegar__modos fade-in fade-in-delay-1">
+              <legend class="chegar__modos-legenda">Como você vem?</legend>
+              <label class="chegar__modo"><input type="radio" name="chegar-modo" value="driving"><span>🚗 De carro</span></label>
+              <label class="chegar__modo"><input type="radio" name="chegar-modo" value="walking"><span>🚶 A pé</span></label>
+              <label class="chegar__modo"><input type="radio" name="chegar-modo" value="transit"><span>🚌 Ônibus</span></label>
+            </fieldset>
+
             <div class="chegar__actions fade-in fade-in-delay-1">
               <a
-                href="https://maps.google.com/?q=Teatro+da+Univates,+Lajeado,+RS"
+                href="https://www.google.com/maps/dir/?api=1&amp;destination=Cafeteria+do+Teatro%2C+Rua+Avelino+Tallini%2C+171+-+Universit%C3%A1rio%2C+Lajeado+-+RS%2C+95914-014"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="btn btn--primary"
                 id="chegar-maps-btn"
               >
-                📍 &nbsp;Abrir no Google Maps
+                🧭 &nbsp;Traçar rota no Google Maps
               </a>
+              <button type="button" class="btn btn--outline-dark" id="chegar-copiar-btn">
+                📋 &nbsp;Copiar endereço
+              </button>
               <a
                 href="https://g.page/r/Cbcr-OkxGJmNEBM/review"
                 target="_blank"
@@ -517,11 +527,16 @@
                 ⭐ &nbsp;Avaliar no Google
               </a>
             </div>
+            <p class="chegar__copiar-feedback" id="chegar-copiar-feedback" role="status" aria-live="polite"></p>
           </div>
 
           <div class="chegar__map fade-in fade-in-delay-2" id="chegar-map-container">
-            <img src="assets/images/mapa-estatico.webp" alt="Mapa de localização da Cafeteria" width="1200" height="840" loading="lazy" class="chegar__map-img" id="chegar-map-img" />
             <div class="chegar__map-overlay" id="chegar-map-overlay">
+              <span class="chegar__map-placeholder-icon" aria-hidden="true">🗺️</span>
+              <p class="chegar__map-placeholder-text">
+                <strong>Mapa interativo</strong>
+                <span>Teatro da Univates · Lajeado, RS</span>
+              </p>
               <button type="button" class="btn btn--primary" id="chegar-map-load-btn" aria-label="Ver mapa interativo">
                 Ver mapa interativo
               </button>
@@ -685,6 +700,7 @@
   <script defer src="js/curtain.js"></script>
   <script defer src="js/main.js"></script>
   <script defer src="js/analytics.js"></script>
+  <script type="module" src="js/utils/como-chegar.js"></script>
   <script defer src="js/cookie-consent.js"></script>
   <script defer src="js/sw-register.js"></script>
 </body>

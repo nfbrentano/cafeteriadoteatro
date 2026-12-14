@@ -9,10 +9,11 @@ describe('CAF-000070 — Performance & Mobile UX Tests (Maps Facade, Auto-scroll
     // Does not load iframe statically
     expect(html).not.toContain('<iframe src="https://www.google.com/maps/embed');
 
-    // Has static image facade and interactive button
-    expect(html).toContain('id="chegar-map-img"');
+    // Has lightweight facade without static map image and interactive button
+    expect(html).toContain('id="chegar-map-container"');
     expect(html).toContain('id="chegar-map-load-btn"');
-    expect(html).toContain('mapa-estatico.webp');
+    expect(html).not.toContain('id="chegar-map-img"');
+    expect(html).not.toContain('mapa-estatico.webp');
   });
 
   it('CA02: Hero carousel supports touch/swipe gestures on mobile', () => {
