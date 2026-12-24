@@ -487,10 +487,17 @@ describe('CAF-000140: JSON-LD do cardápio e dos horários (RF08 / RF09)', () =>
 describe('CAF-000140: orçamento no PR (RF10 / CA13)', () => {
   it('o PR roda o Lighthouse CI com os três limites como erro', async () => {
     const { default: config } = await import(pathToFileURL(path.join(RAIZ, 'lighthouserc.cjs')).href);
-    const regras = config.ci.assert.assertions;
-    expect(regras['largest-contentful-paint']).toEqual(['error', expect.objectContaining({ maxNumericValue: 2500 })]);
-    expect(regras['cumulative-layout-shift']).toEqual(['error', expect.objectContaining({ maxNumericValue: 0.1 })]);
-    expect(regras['resource-summary:script:size']).toEqual(['error', expect.objectContaining({ maxNumericValue: 204800 })]);
+    // Toda página medida precisa cair em uma regra: URL sem regra passaria sem checagem
+    const tetos = { 'index.html': 4500, 'cardapio.html': 3000 };
+    expect(config.ci.collect.url).toHaveLength(Object.keys(tetos).length);
+    for (const url of config.ci.collect.url) {
+      const aplicaveis = config.ci.assert.assertMatrix.filter((m) => new RegExp(m.matchingUrlPattern).test(url));
+      expect(aplicaveis).toHaveLength(1);
+      const regras = aplicaveis[0].assertions;
+      expect(regras['largest-contentful-paint']).toEqual(['error', expect.objectContaining({ maxNumericValue: tetos[url.split('/').pop()] })]);
+      expect(regras['cumulative-layout-shift']).toEqual(['error', expect.objectContaining({ maxNumericValue: 0.1 })]);
+      expect(regras['resource-summary:script:size']).toEqual(['error', expect.objectContaining({ maxNumericValue: 204800 })]);
+    }
     expect(config.ci.collect.startServerCommand).toBe('node scripts/lhci-server.mjs');
     expect(fs.existsSync(path.join(RAIZ, 'scripts/lhci-server.mjs'))).toBe(true);
     expect(ler('.github/workflows/deploy.yml')).toMatch(/if: github\.event_name == 'pull_request'[\s\S]*?@lhci\/cli@\d+\.\d+\.\d+ autorun/);

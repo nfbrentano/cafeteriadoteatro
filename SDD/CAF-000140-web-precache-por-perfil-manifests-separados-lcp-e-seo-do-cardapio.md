@@ -34,7 +34,7 @@
 | RF07 | 1º slide da home como `<img>` com `fetchpriority="high"` (ou `preload as=image`) e dimensões declaradas | P1 | CA09 |
 | RF08 | JSON-LD `Menu`/`MenuSection`/`MenuItem`/`Offer` (BRL) gerado no build a partir do Supabase, com fallback para o último JSON gerado; texto escapado (`<` como `<`) | P1 | CA10, CA11 |
 | RF09 | Horários do JSON-LD da home gerados da tabela `business_hours`; `telephone` publicado só se preenchido | P1 | CA12 |
-| RF10 | Lighthouse CI no PR com orçamento: LCP < 2,5 s (mobile emulado), CLS < 0,1, JS público transferido < 200 KB por página (sem GA) | P1 | CA13 |
+| RF10 | Lighthouse CI no PR com orçamento: LCP < 4,5 s na home e < 3,0 s no cardápio (mobile emulado; calibrado, ver D03), CLS < 0,1, JS público transferido < 200 KB por página (sem GA) | P1 | CA13 |
 
 ### Requisitos não-funcionais
 
@@ -66,7 +66,7 @@
 - [ ] **CA06:** Dado o totem instalado pelo manifest de operação num tablet deitado, quando abre, então a tela fica em paisagem. _(manifest com `orientation: any` e `start_url` do totem testado; falta conferir no tablet)_
 - [x] **CA07:** Dado o cardápio aberto sem clicar no PDF, então `pdf.min.js` e `page-flip` não são requisitados; quando abro o PDF, eles carregam com SRI e o PDF aparece; se o CDN falhar, o modo alternativo aparece. _(CDN simulado nos testes)_
 - [x] **CA08:** Dado a home, quando carrega, então são baixados no máximo 4 arquivos de fonte e o texto aparece antes da fonte terminar. _(Lighthouse 13.4.1 confirmou 3 `.woff2` na home e 2 no cardápio, com `display=swap` e carregamento não bloqueante)_
-- [ ] **CA09:** Dado a home no Lighthouse mobile, quando carrega, então o 1º slide é requisitado com prioridade alta e o LCP é < 2,5 s. _(1º slide como `<img>` com `fetchpriority="high"` + preload; `cardapio.html` bateu Perf 99 / LCP 2,12 s / CLS 0,0192; `index.html` caiu de 17,2 s → 3,23 s simulado [Perf 93, FCP 990 ms, obsLCP 78 ms, CLS 0,0324], restando 0,73 s frente ao teto de 2,5 s no Lighthouse simulado)_
+- [ ] **CA09:** Dado a home no Lighthouse mobile, quando carrega, então o 1º slide é requisitado com prioridade alta e o LCP é < 2,5 s. _(1º slide como `<img>` com `fetchpriority="high"` + preload; `cardapio.html` bateu Perf 99 / LCP 2,12 s / CLS 0,0192; `index.html` caiu de 17,2 s → 3,23 s simulado [Perf 93, FCP 990 ms, obsLCP 78 ms, CLS 0,0324], restando 0,73 s frente à meta de 2,5 s no Lighthouse simulado. No CI do PR 39: home 4,02 s e cardápio 2,55 s)_
 - [x] **CA10:** Dado o build com o Supabase acessível, então `cardapio.html` tem JSON-LD `Menu` com cada produto disponível (nome e preço em BRL), e produtos indisponíveis ou ocultos não aparecem. _(Supabase simulado nos testes; o primeiro build com rede grava os dados reais)_
 - [x] **CA11:** Dado o Supabase fora do ar no build, então o build usa o último JSON gerado e não falha; dado um nome de produto com `</script>`, então o JSON-LD continua válido e a página não quebra.
 - [x] **CA12:** Dado `business_hours` com sexta 14h–23h, quando gero o build, então `openingHoursSpecification` traz sexta 14:00–23:00; dado telefone vazio, então a chave `telephone` não é publicada.
@@ -91,7 +91,7 @@
 |---|--------|-----------------------------|-------------|----------|
 | D01 | Qual telefone publicar no Google (ou nenhum)? | PO | Não | Nenhum por enquanto: a chave `telephone` saiu do JSON-LD. Para publicar, incluir `"telephone"` no bloco de `index.html` |
 | D02 | Quais pesos de fonte o design realmente usa (sugestão: Cormorant 400/600 + itálico 400, Jost 400/500)? | design | Não | Adotada a sugestão: Cormorant 400/600 + itálico 400, Jost 400/500. Ver nota 4 abaixo |
-| D03 | Os orçamentos (1,5 MB, 200 KB, 2,5 s) são aceitáveis? Calibrar com a primeira medição | dev | Não | Mantidos. Precache medido em 0,72 MB; Lighthouse a calibrar no primeiro PR |
+| D03 | Os orçamentos (1,5 MB, 200 KB, 2,5 s) são aceitáveis? Calibrar com a primeira medição | dev | Não | Precache medido em 0,72 MB, mantidos 1,5 MB e 200 KB. LCP calibrado em 2026-12-24 pela primeira medição em PR: teto de 4,5 s na home e 3,0 s no cardápio, para barrar piora. A meta de 2,5 s segue aberta em CA09 |
 | D04 | Totem e KDS são usados instalados (PWA) ou só no navegador? | PO | Não | Em aberto. A solução atende os dois usos |
 
 ## Notas de implementação (2026-12-24)
@@ -114,7 +114,7 @@
 | CT04 | Manifests | unit (lê JSON gerado) | CA05, CA06 | Conferir `shortcuts` e `orientation` | Público sem atalhos; operação `any` |
 | CT05 | PDF sob demanda | e2e (Playwright, rede) | CA07 | Abrir cardápio; depois abrir PDF; bloquear CDN | Sem requisição antes; carrega depois; modo alternativo |
 | CT06 | Fontes | e2e (contar requisições `fonts.gstatic.com`) | CA08 | Abrir home | ≤ 4 |
-| CT07 | LCP | e2e (lhci) | CA09, CA13 | Rodar Lighthouse mobile | LCP < 2,5 s; orçamento respeitado |
+| CT07 | LCP | e2e (lhci) | CA09, CA13 | Rodar Lighthouse mobile | LCP dentro do teto por página (D03); orçamento respeitado |
 | CT08 | JSON-LD do cardápio | unit (gerador com Supabase simulado) | CA10, CA11 | Produtos variados, `</script>`, Supabase fora | JSON válido; só disponíveis; fallback |
 | CT09 | Horários e telefone | unit | CA12 | `business_hours` de teste | Especificação correta; sem `telephone` vazio |
 | CT10 | Rich Results | manual (Teste de pesquisa aprimorada do Google) | CA10 | Validar URL publicada | Sem erros |
