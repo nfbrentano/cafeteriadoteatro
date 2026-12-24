@@ -95,6 +95,24 @@ export function createPageHarness(htmlFileName, options = {}) {
     return origWinAdd(type, listener, opts);
   };
 
+  // Timers da página também são da sessão: um que sobre dispara depois do teste
+  // (ou do ambiente) e vira erro não tratado em outro arquivo
+  const origSetTimeout = globalThis.setTimeout;
+  const origSetInterval = globalThis.setInterval;
+  const timers = [];
+  const setTimeoutDaSessao = (...args) => {
+    const id = origSetTimeout(...args);
+    timers.push(id);
+    return id;
+  };
+  const setIntervalDaSessao = (...args) => {
+    const id = origSetInterval(...args);
+    timers.push(id);
+    return id;
+  };
+  globalThis.setTimeout = setTimeoutDaSessao;
+  globalThis.setInterval = setIntervalDaSessao;
+
   // Block external network
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (url, opts) => {
@@ -264,6 +282,11 @@ export function createPageHarness(htmlFileName, options = {}) {
       document.addEventListener = origDocAdd;
       window.addEventListener = origWinAdd;
       globalThis.fetch = originalFetch;
+      // clearTimeout cancela os dois tipos; não desfaz o que o teste tiver trocado depois
+      timers.forEach((id) => clearTimeout(id));
+      timers.length = 0;
+      if (globalThis.setTimeout === setTimeoutDaSessao) globalThis.setTimeout = origSetTimeout;
+      if (globalThis.setInterval === setIntervalDaSessao) globalThis.setInterval = origSetInterval;
     }
   };
 }
