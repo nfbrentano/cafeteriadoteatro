@@ -11,7 +11,11 @@ describe('CAF-000083: Pendências funcionais de operação e caixa', () => {
   const pedidosJs = lerCodigoFontePDV();
 
   const caixaAdminJsPath = path.resolve(__dirname, '../js/admin/caixa-admin.js');
-  const caixaAdminJs = fs.readFileSync(caixaAdminJsPath, 'utf8');
+  const caixaHistoricoJsPath = path.resolve(__dirname, '../js/admin/caixa-historico.js');
+  const caixaAdminJs =
+    fs.readFileSync(caixaAdminJsPath, 'utf8') +
+    '\n' +
+    fs.readFileSync(caixaHistoricoJsPath, 'utf8');
 
   const adminHtml = lerAdminHtmlCompleto();
 

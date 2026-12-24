@@ -5,10 +5,11 @@
    ========================================================= */
 
 import {
-  alertasDeJornada, csvHorasEscaladas, diasDaSemana, horaCurta, horasPorColaborador,
-  inicioDaSemana, intervaloDoTurno, somarDias, tabelaSugestao, turnosSobrepostos
+  alertasDeJornada, diasDaSemana, horaCurta, inicioDaSemana,
+  intervaloDoTurno, somarDias, tabelaSugestao, turnosSobrepostos
 } from '../utils/escala-regras.js';
 import { hojeSP } from '../utils/datas-sp.js';
+import { exportarHorasEscala } from './escala-export.js';
 
 (function () {
   'use strict';
@@ -17,7 +18,6 @@ import { hojeSP } from '../utils/datas-sp.js';
   if (!admin) return;
 
   const MODAL = 'modal-turno-overlay';
-  const LOTE = 1000;
   const SEMANAS_HISTORICO = 8;
   const NOMES_DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
   const ROTULO_TROCA = {
@@ -480,39 +480,7 @@ import { hojeSP } from '../utils/datas-sp.js';
   }
 
   // ── Exportação (RF07) ───────────────────────────────────────────────
-  async function turnosDoPeriodo(inicio, fim) {
-    const todos = [];
-    for (let de = 0; ; de += LOTE) {
-      const lote = await exigir(sb().from('escala_turnos')
-        .select('id, data, colaborador_id, inicio, fim, status')
-        .gte('data', inicio).lte('data', fim).order('data').order('id').range(de, de + LOTE - 1));
-      todos.push(...(lote || []));
-      if ((lote || []).length < LOTE) return todos;
-    }
-  }
-
-  async function exportarHoras(e) {
-    e.preventDefault();
-    const inicio = porId('escala-export-inicio').value;
-    const fim = porId('escala-export-fim').value;
-    const valido = admin.validarCampos([
-      { id: 'escala-export-inicio', valido: !!inicio, mensagem: 'Informe o início do período.' },
-      { id: 'escala-export-fim', valido: !!fim && fim >= inicio, mensagem: 'Informe um fim a partir do início.' }
-    ]);
-    if (!valido) return;
-    await admin.comBotaoOcupado(porId('btn-escala-exportar'), async () => {
-      try {
-        const linhas = horasPorColaborador(await turnosDoPeriodo(inicio, fim), { inicio, fim, nomes: nomes() });
-        if (!linhas.length) {
-          admin.toast('Nada para exportar', 'Não há turnos publicados no período.', 'warn');
-          return;
-        }
-        admin.downloadCSV(`escala_horas_${inicio}_${fim}.csv`, csvHorasEscaladas(linhas, { inicio, fim }));
-      } catch (err) {
-        falha('Horas não exportadas', err);
-      }
-    }, 'Exportando...');
-  }
+  const exportarHoras = (e) => exportarHorasEscala(e, { admin, porId, exigir, sb, nomes, falha });
 
   // ── Eventos ─────────────────────────────────────────────────────────
   const acoes = {

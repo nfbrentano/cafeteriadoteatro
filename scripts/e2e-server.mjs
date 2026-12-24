@@ -1438,7 +1438,7 @@ export async function startE2EServer(options = {}) {
           const email = String(body.email || '').trim().toLowerCase();
           const password = String(body.password || '');
           const { rows } = await e2eDb.query(
-            `SELECT id, email, raw_user_meta_data, (crypt($2, encrypted_password) = encrypted_password) AS ok
+            `SELECT id, email, raw_user_meta_data, (extensions.crypt($2, encrypted_password) = encrypted_password) AS ok
              FROM auth.users
              WHERE lower(email) = $1 AND deleted_at IS NULL
              LIMIT 1`,

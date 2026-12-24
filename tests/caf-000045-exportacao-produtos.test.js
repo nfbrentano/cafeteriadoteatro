@@ -6,7 +6,10 @@ import fs from 'fs';
  * CAF-000045 — Exportação de produtos e planilhas com suporte UTF-8 BOM
  */
 describe('CAF-000045 — Exportação de produtos', () => {
-  const productsJs = fs.readFileSync('js/admin/products.js', 'utf8');
+  const productsJs =
+    fs.readFileSync('js/admin/products.js', 'utf8') +
+    '\n' +
+    fs.readFileSync('js/admin/products-export.js', 'utf8');
 
   it('CA01: exporta CSV com BOM UTF-8 e cabeçalhos corretos para Excel', () => {
     const colunas = [
