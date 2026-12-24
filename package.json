@@ -23,7 +23,7 @@
     "db:check-prod": "node scripts/verificar-migrations-producao.mjs"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite": "^0.6.3",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
     "@vitest/coverage-v8": "^5.1.0",
