@@ -648,6 +648,12 @@
       "arquivo": "migration_caf_000145_display_cliente.sql",
       "checksum": "91561142e16758090018bef065d960bb63f4cea32c5ce592deb1177deaea4be6",
       "rollback": "rollback_caf_000145.sql"
+    },
+    {
+      "versao": "144",
+      "arquivo": "migration_caf_000144_gorjetas_rateio_folha.sql",
+      "checksum": "15bce13559be3c4dcc5bbe4d1710dfe63a19995cd4e03229492422d830752545",
+      "rollback": "rollback_caf_000144.sql"
     }
   ]
 }

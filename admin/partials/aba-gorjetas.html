@@ -1,0 +1,164 @@
+      <!-- ── GORJETAS & RATEIO (CAF-000144 — Lei 13.419/2017) ── -->
+      <section class="page" id="page-gorjetas">
+        <div class="page-header">
+          <div>
+            <div class="page-header__title">Gorjetas &amp; Rateio</div>
+            <div class="page-header__sub">Apuração separada da receita da casa, retenção conforme norma coletiva (Lei 13.419/2017) e exportação para a folha.</div>
+          </div>
+          <button type="button" class="btn btn--ghost" id="btn-gorjetas-atualizar">🔄 Atualizar</button>
+        </div>
+
+        <div class="section-card">
+          <div class="section-card__header">
+            <span class="section-card__title">Regra de Retenção e Rateio</span>
+          </div>
+          <form id="form-gorjeta-config" class="gorjeta-config-grid">
+            <div class="field">
+              <label class="field__label" for="gorjeta-regime">Regime Tributário</label>
+              <select class="field__input" id="gorjeta-regime">
+                <option value="simples">Simples Nacional (teto 20%)</option>
+                <option value="demais">Demais regimes (teto 33%)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field__label" for="gorjeta-retencao">Retenção (%) — máx. conforme regime</label>
+              <input class="field__input" type="number" id="gorjeta-retencao" min="0" max="20" step="0.01" value="0" />
+            </div>
+            <div class="field">
+              <label class="field__label" for="gorjeta-criterio">Critério de Rateio</label>
+              <select class="field__input" id="gorjeta-criterio">
+                <option value="partes_iguais">Partes iguais</option>
+                <option value="pontos">Pontos por cargo/pessoa</option>
+                <option value="horas">Horas trabalhadas</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field__label" for="gorjeta-periodo-padrao">Período Padrão</label>
+              <select class="field__input" id="gorjeta-periodo-padrao">
+                <option value="mensal">Mensal (folha)</option>
+                <option value="quinzenal">Quinzenal</option>
+              </select>
+            </div>
+            <label class="gorjeta-check-row">
+              <input type="checkbox" id="gorjeta-norma-coletiva" />
+              <span>Retenção prevista em convenção/acordo coletivo (desmarcado = retenção R$ 0,00)</span>
+            </label>
+            <label class="gorjeta-check-row">
+              <input type="checkbox" id="gorjeta-descontar-taxa" />
+              <span>Descontar taxa proporcional de cartão da base (desligado por padrão)</span>
+            </label>
+            <div class="gorjeta-span-full">
+              <button type="submit" class="btn btn--primary" id="btn-salvar-gorjeta-config">Salvar Regra</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="section-card">
+          <div class="section-card__header">
+            <span class="section-card__title">Participantes do Rateio</span>
+          </div>
+          <div class="gorjeta-toolbar">
+            <div class="field gorjeta-field-colab">
+              <label class="field__label" for="gorjeta-novo-colab">Colaborador</label>
+              <select class="field__input" id="gorjeta-novo-colab">
+                <option value="">Selecione...</option>
+              </select>
+            </div>
+            <div class="field gorjeta-field-cargo">
+              <label class="field__label" for="gorjeta-novo-cargo">Cargo (folha)</label>
+              <input class="field__input" type="text" id="gorjeta-novo-cargo" placeholder="Ex.: Barista" />
+            </div>
+            <div class="field gorjeta-field-pontos">
+              <label class="field__label" for="gorjeta-novo-pontos">Pontos</label>
+              <input class="field__input" type="number" id="gorjeta-novo-pontos" min="0.1" step="0.1" value="1" />
+            </div>
+            <button type="button" class="btn btn--primary" id="btn-gorjeta-add-part">+ Adicionar</button>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Colaborador</th>
+                  <th>Cargo</th>
+                  <th>Pontos</th>
+                  <th>Status</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="gorjeta-participantes-tbody">
+                <tr><td colspan="5" class="text-center">Carregando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-card__header">
+            <span class="section-card__title">Apuração e Fechamento de Período</span>
+          </div>
+          <div class="gorjeta-toolbar">
+            <div class="field">
+              <label class="field__label" for="gorjeta-inicio">Início</label>
+              <input class="field__input" type="date" id="gorjeta-inicio" />
+            </div>
+            <div class="field">
+              <label class="field__label" for="gorjeta-fim">Fim</label>
+              <input class="field__input" type="date" id="gorjeta-fim" />
+            </div>
+            <button type="button" class="btn btn--secondary" id="btn-gorjeta-apurar">Apurar Prévia</button>
+            <button type="button" class="btn btn--primary" id="btn-gorjeta-fechar" disabled>Fechar Período (Imutável)</button>
+          </div>
+          <div id="gorjeta-horas-wrap" class="gorjeta-bloco" style="display:none;"></div>
+          <div id="gorjeta-previa-resumo" class="gorjeta-bloco" style="display:none;"></div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-card__header">
+            <span class="section-card__title">Rateios Fechados (Relatório para a Folha)</span>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Período</th>
+                  <th>Critério</th>
+                  <th>Bruto</th>
+                  <th>Taxa Cartão</th>
+                  <th>Retenção</th>
+                  <th>Distribuído</th>
+                  <th>Resíduo</th>
+                  <th>Folha</th>
+                </tr>
+              </thead>
+              <tbody id="gorjeta-rateios-tbody">
+                <tr><td colspan="8" class="text-center">Nenhum rateio fechado ainda.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-card__header">
+            <span class="section-card__title">Lançamentos Recentes (Livro de Gorjetas)</span>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Origem</th>
+                  <th>Tipo</th>
+                  <th>Forma</th>
+                  <th>Valor</th>
+                  <th>Taxa Cartão</th>
+                  <th>Status</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="gorjeta-lancamentos-tbody">
+                <tr><td colspan="8" class="text-center">Carregando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>

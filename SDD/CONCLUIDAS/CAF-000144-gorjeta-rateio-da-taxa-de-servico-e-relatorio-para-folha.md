@@ -1,7 +1,7 @@
 # [FEAT] Taxa de serviço/gorjeta conforme Lei 13.419/2017: rateio entre a equipe e relatório para a folha
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Concluída
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -54,19 +54,19 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado uma mesa de R$ 100,00 fechada com 10% de taxa, quando o fechamento termina, então existe um lançamento de gorjeta de R$ 10,00 do tipo taxa de serviço ligado ao fechamento.
-- [ ] **CA02:** Dado um fechamento parcial em duas partes com taxa, quando as duas partes são pagas, então a soma dos lançamentos de gorjeta é igual à taxa total, sem duplicar.
-- [ ] **CA03:** Dado um caixa com R$ 500,00 em vendas e R$ 40,00 de gorjetas em dinheiro, quando abro a conferência, então vejo as duas linhas separadas e o total esperado da gaveta é R$ 540,00.
-- [ ] **CA04:** Dado o regime "Simples" e retenção prevista em norma coletiva, quando informo 25%, então o sistema recusa e informa o limite de 20%.
-- [ ] **CA05:** Dado "retenção prevista em norma coletiva" desmarcado, quando apuro o período, então a retenção é R$ 0,00 mesmo que um percentual esteja salvo.
-- [ ] **CA06:** Dado R$ 1.000,00 de gorjetas, retenção de 20% e três colaboradores com 2, 1 e 1 pontos, quando apuro, então os valores são R$ 400,00, R$ 200,00 e R$ 200,00, com R$ 200,00 retidos.
-- [ ] **CA07:** Dado R$ 100,00 entre três pessoas com partes iguais, quando apuro, então os valores somam exatamente R$ 100,00 (33,34 + 33,33 + 33,33) e o centavo extra fica registrado.
-- [ ] **CA08:** Dado um período fechado, quando alguém tenta estornar ou editar uma gorjeta desse período, então a operação é recusada e indica o fechamento.
-- [ ] **CA09:** Dado um período fechado, quando exporto o relatório da folha, então o CSV traz uma linha por colaborador com bruto, retenção e líquido, e células que começam com `=`, `+`, `-` ou `@` saem neutralizadas.
-- [ ] **CA10:** Dado o PDV no fechamento, quando o cliente escolhe gorjeta de 10% sobre R$ 50,00, então R$ 5,00 entra como gorjeta espontânea e não altera o valor dos itens.
-- [ ] **CA11:** Dado R$ 10,00 de gorjeta paga no crédito com taxa de 3%, quando vejo a apuração, então aparece R$ 0,30 de taxa proporcional, descontada da base só se a opção estiver ligada.
-- [ ] **CA12:** Dado um usuário anônimo ou um barista sem `admin.gorjetas`, quando chama a apuração ou lê `gorjeta_rateio_itens` de outro colaborador, então recebe erro de permissão e nenhuma linha (caso negativo).
-- [ ] **CA13:** Dado o DRE do mês com R$ 2.000,00 de taxas de serviço, quando é gerado, então a receita bruta não inclui esses R$ 2.000,00.
+- [x] **CA01:** Dado uma mesa de R$ 100,00 fechada com 10% de taxa, quando o fechamento termina, então existe um lançamento de gorjeta de R$ 10,00 do tipo taxa de serviço ligado ao fechamento.
+- [x] **CA02:** Dado um fechamento parcial em duas partes com taxa, quando as duas partes são pagas, então a soma dos lançamentos de gorjeta é igual à taxa total, sem duplicar.
+- [x] **CA03:** Dado um caixa com R$ 500,00 em vendas e R$ 40,00 de gorjetas em dinheiro, quando abro a conferência, então vejo as duas linhas separadas e o total esperado da gaveta é R$ 540,00.
+- [x] **CA04:** Dado o regime "Simples" e retenção prevista em norma coletiva, quando informo 25%, então o sistema recusa e informa o limite de 20%.
+- [x] **CA05:** Dado "retenção prevista em norma coletiva" desmarcado, quando apuro o período, então a retenção é R$ 0,00 mesmo que um percentual esteja salvo.
+- [x] **CA06:** Dado R$ 1.000,00 de gorjetas, retenção de 20% e três colaboradores com 2, 1 e 1 pontos, quando apuro, então os valores são R$ 400,00, R$ 200,00 e R$ 200,00, com R$ 200,00 retidos.
+- [x] **CA07:** Dado R$ 100,00 entre três pessoas com partes iguais, quando apuro, então os valores somam exatamente R$ 100,00 (33,34 + 33,33 + 33,33) e o centavo extra fica registrado.
+- [x] **CA08:** Dado um período fechado, quando alguém tenta estornar ou editar uma gorjeta desse período, então a operação é recusada e indica o fechamento.
+- [x] **CA09:** Dado um período fechado, quando exporto o relatório da folha, então o CSV traz uma linha por colaborador com bruto, retenção e líquido, e células que começam com `=`, `+`, `-` ou `@` saem neutralizadas.
+- [x] **CA10:** Dado o PDV no fechamento, quando o cliente escolhe gorjeta de 10% sobre R$ 50,00, então R$ 5,00 entra como gorjeta espontânea e não altera o valor dos itens.
+- [x] **CA11:** Dado R$ 10,00 de gorjeta paga no crédito com taxa de 3%, quando vejo a apuração, então aparece R$ 0,30 de taxa proporcional, descontada da base só se a opção estiver ligada.
+- [x] **CA12:** Dado um usuário anônimo ou um barista sem `admin.gorjetas`, quando chama a apuração ou lê `gorjeta_rateio_itens` de outro colaborador, então recebe erro de permissão e nenhuma linha (caso negativo).
+- [x] **CA13:** Dado o DRE do mês com R$ 2.000,00 de taxas de serviço, quando é gerado, então a receita bruta não inclui esses R$ 2.000,00.
 
 ## O que a atividade não inclui
 
@@ -83,11 +83,11 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | Regime tributário da empresa (Simples ou outro)? Define o teto de retenção | PO/contador | Sim | |
-| D02 | Existe convenção/acordo coletivo com critério de rateio e retenção? Senão, quando será a assembleia? | PO | Sim | |
-| D03 | Critério: pontos por cargo, horas ou partes iguais? Quem entra (cozinha, bar, caixa)? | PO | Sim | |
-| D04 | A taxa de cartão da parte da gorjeta pode ser descontada da base? | contador | Não | |
-| D05 | Período de apuração: mensal (folha) ou quinzenal? | PO | Não | |
+| D01 | Regime tributário da empresa (Simples ou outro)? Define o teto de retenção | PO/contador | Sim | Configurável (permite escolher `simples` — teto 20% — ou `demais` — teto 33%); padrão inicial `simples` (mais restritivo). |
+| D02 | Existe convenção/acordo coletivo com critério de rateio e retenção? Senão, quando será a assembleia? | PO | Sim | Não há previsão ainda; iniciar com "norma coletiva" desmarcado (retenção = 0%). |
+| D03 | Critério: pontos por cargo, horas ou partes iguais? Quem entra (cozinha, bar, caixa)? | PO | Sim | Os três critérios suportados; padrão inicial `partes_iguais` com participantes configuráveis. |
+| D04 | A taxa de cartão da parte da gorjeta pode ser descontada da base? | contador | Não | Não descontar por padrão (exibe informativo; opção desligada até validação do contador). |
+| D05 | Período de apuração: mensal (folha) ou quinzenal? | PO | Não | Mensal por padrão (quinzenal também selecionável). |
 
 ## Sugestões de casos de teste
 

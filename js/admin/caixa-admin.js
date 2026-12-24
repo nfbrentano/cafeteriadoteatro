@@ -63,6 +63,22 @@ export function normalizarTotaisResponse(data, caixaFallback) {
     outros: 0,
     conta_cliente: 0
   };
+  const mapaGorjetas = {
+    dinheiro: 0,
+    pix: 0,
+    cartao_credito: 0,
+    cartao_debito: 0,
+    outros: 0,
+    conta_cliente: 0
+  };
+  const mapaGorjetasTaxa = {
+    dinheiro: 0,
+    pix: 0,
+    cartao_credito: 0,
+    cartao_debito: 0,
+    outros: 0,
+    conta_cliente: 0
+  };
 
   if (Array.isArray(data)) {
     data.forEach((row) => {
@@ -91,6 +107,8 @@ export function normalizarTotaisResponse(data, caixaFallback) {
           mapaVendas[key] = bruto;
           mapaTaxas[key] = taxa;
           mapaLiquido[key] = liq;
+          mapaGorjetas[key] = Number(row.total_gorjetas ?? 0);
+          mapaGorjetasTaxa[key] = Number(row.total_gorjetas_taxa_cartao ?? 0);
         }
       });
     } else if (data.pagamentos && typeof data.pagamentos === 'object') {
@@ -104,12 +122,36 @@ export function normalizarTotaisResponse(data, caixaFallback) {
         }
       });
     }
+    if (data.gorjetas && typeof data.gorjetas === 'object') {
+      Object.entries(data.gorjetas).forEach(([raw, val]) => {
+        const key =
+          raw === 'credito' ? 'cartao_credito' : raw === 'debito' ? 'cartao_debito' : raw;
+        if (mapaGorjetas[key] !== undefined && Number(val || 0) > 0 && mapaGorjetas[key] === 0) {
+          mapaGorjetas[key] = Number(val || 0);
+        }
+      });
+    }
   }
+
+  const totalGorjetas =
+    data?.total_gorjetas !== undefined && data?.total_gorjetas !== null
+      ? Number(data.total_gorjetas)
+      : Object.values(mapaGorjetas).reduce((acc, v) => acc + Number(v || 0), 0);
+  const gorjetasDinheiro =
+    data?.gorjetas_dinheiro !== undefined && data?.gorjetas_dinheiro !== null
+      ? Number(data.gorjetas_dinheiro)
+      : mapaGorjetas.dinheiro;
 
   const dinheiroEsperado =
     data?.dinheiro_esperado !== undefined && data?.dinheiro_esperado !== null
       ? Number(data.dinheiro_esperado)
-      : calcularDiferencaCaixaCego(fundo, mapaVendas.dinheiro, suprimentos, sangrias, 0).saldoEsperado;
+      : calcularDiferencaCaixaCego(
+          fundo,
+          mapaVendas.dinheiro + gorjetasDinheiro,
+          suprimentos,
+          sangrias,
+          0
+        ).saldoEsperado;
 
   return {
     modoCego,
@@ -119,9 +161,13 @@ export function normalizarTotaisResponse(data, caixaFallback) {
     suprimentos,
     sangrias,
     dinheiroEsperado,
+    totalGorjetas,
+    gorjetasDinheiro,
     mapaVendas,
     mapaTaxas,
-    mapaLiquido
+    mapaLiquido,
+    mapaGorjetas,
+    mapaGorjetasTaxa
   };
 }
 
@@ -303,6 +349,22 @@ window.initAdminCaixa = async function () {
           <td style="font-weight:600; color:#15803d;">${fmt(liquido)}</td>
         `;
         tbodyResumo.appendChild(tr);
+
+        // CAF-000144 (RF02 / CA03): linha separada para gorjetas da equipe
+        const gorjeta = parsed.mapaGorjetas?.[f.codigo] || 0;
+        const gorjetaTaxa = parsed.mapaGorjetasTaxa?.[f.codigo] || 0;
+        if (gorjeta > 0) {
+          const trGorj = document.createElement('tr');
+          trGorj.dataset.tipoLinha = 'gorjeta';
+          trGorj.style.backgroundColor = 'rgba(217, 119, 6, 0.06)';
+          trGorj.innerHTML = `
+            <td>${LABELS_FORMA[f.codigo]} (Gorjetas — equipe)</td>
+            <td>${fmt(gorjeta)}</td>
+            <td style="color:${gorjetaTaxa > 0 ? '#dc2626' : 'var(--text-sec)'};">${gorjetaTaxa > 0 ? `- ${fmt(gorjetaTaxa)}` : fmt(0)}</td>
+            <td style="font-weight:600; color:#b45309;">${fmt(Math.max(0, gorjeta - gorjetaTaxa))}</td>
+          `;
+          tbodyResumo.appendChild(trGorj);
+        }
       });
 
       if (parsed.mapaVendas.conta_cliente > 0) {
@@ -320,8 +382,12 @@ window.initAdminCaixa = async function () {
       const trTotal = document.createElement('tr');
       trTotal.style.fontWeight = 'bold';
       trTotal.style.backgroundColor = 'var(--bg-card)';
+      const rotuloTotal =
+        parsed.gorjetasDinheiro > 0
+          ? 'Dinheiro Total Esperado na Gaveta (Fundo + Suprimentos − Sangrias + Vendas + Gorjetas em Dinheiro)'
+          : 'Dinheiro Total Esperado na Gaveta (Fundo + Suprimentos − Sangrias + Vendas em Dinheiro)';
       trTotal.innerHTML = `
-        <td colspan="3">Dinheiro Total Esperado na Gaveta (Fundo + Suprimentos − Sangrias + Vendas em Dinheiro)</td>
+        <td colspan="3">${rotuloTotal}</td>
         <td>${fmt(parsed.dinheiroEsperado)}</td>
       `;
       tbodyResumo.appendChild(trTotal);

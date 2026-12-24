@@ -143,3 +143,33 @@ export function validarMovimentacaoCaixa(tipo, valor, motivo) {
   }
   return { valido: true, erro: null };
 }
+
+/**
+ * CAF-000144 (RF02 / CA03): separa vendas e gorjetas por forma de pagamento
+ * e calcula o dinheiro total esperado na gaveta (vendas + gorjetas em dinheiro).
+ */
+export function calcularTotaisCaixaComGorjetas({
+  saldoInicial = 0,
+  vendas = [],
+  gorjetas = [],
+  totalSuprimentos = 0,
+  totalSangrias = 0,
+  taxasConfig = {}
+} = {}) {
+  const vendasCalc = calcularTotaisCaixa(vendas, taxasConfig);
+  const gorjetasCalc = calcularTotaisCaixa(gorjetas, taxasConfig);
+
+  const siCents = Math.round((Number(saldoInicial) || 0) * 100);
+  const supCents = Math.round((Number(totalSuprimentos) || 0) * 100);
+  const sangCents = Math.round((Number(totalSangrias) || 0) * 100);
+  const vendasDinCents = Math.round(vendasCalc.porForma.dinheiro.bruto * 100);
+  const gorjetasDinCents = Math.round(gorjetasCalc.porForma.dinheiro.bruto * 100);
+
+  return {
+    vendas: vendasCalc,
+    gorjetas: gorjetasCalc,
+    vendasDinheiro: vendasDinCents / 100,
+    gorjetasDinheiro: gorjetasDinCents / 100,
+    dinheiroEsperadoGaveta: (siCents + supCents - sangCents + vendasDinCents + gorjetasDinCents) / 100
+  };
+}

@@ -5,6 +5,7 @@
 import { initConfigPagamentos } from "./settings-pagamentos.js";
 import { initConfigOperacao } from "./settings-operacao.js";
 import { initConfigTotem } from "./settings-totem.js";
+import { initConfigDisplay } from "./settings-display.js";
 (function () {
   'use strict';
 
@@ -547,6 +548,7 @@ import { initConfigTotem } from "./settings-totem.js";
       initConfigPagamentos(admin);
       initConfigOperacao(admin);
       initConfigTotem(admin);
+      initConfigDisplay(admin);
     }
   });
 

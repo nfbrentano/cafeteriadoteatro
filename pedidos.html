@@ -653,6 +653,21 @@
               <strong id="fechar-conta-taxa-val-lbl">R$ 0,00</strong>
             </div>
 
+            <!-- Gorjeta espontânea opcional (CAF-000144 / RF07 / CA10) -->
+            <div id="fechar-conta-div-gorjeta-esp" style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--cinza-borda);">
+              <div class="fechar-conta-row" style="align-items: center; margin-bottom: 6px;">
+                <span style="font-size: 13px; font-weight: 600; color: var(--marrom-escuro);">Gorjeta espontânea (opcional)</span>
+                <strong id="fechar-conta-gorjeta-val-lbl">R$ 0,00</strong>
+              </div>
+              <div id="fechar-conta-gorjeta-chips" style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="btn-troco-chip selected" data-gorjeta-perc="0">0%</button>
+                <button type="button" class="btn-troco-chip" data-gorjeta-perc="5">5%</button>
+                <button type="button" class="btn-troco-chip" data-gorjeta-perc="10">10%</button>
+                <button type="button" class="btn-troco-chip" data-gorjeta-perc="outro">Outro</button>
+              </div>
+              <input type="number" id="fechar-conta-gorjeta-valor" class="input-padrao hidden" inputmode="decimal" min="0" step="0.01" placeholder="Valor em R$" style="width: 100%; margin-top: 6px;">
+            </div>
+
             <div id="fechar-conta-div-cupom" style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--cinza-borda);">
               <label style="font-size: 13px; font-weight: bold; color: var(--marrom-escuro); display: block; margin-bottom: 6px;">🎟️ Cupom Promocional</label>
               <div style="display: flex; gap: 8px;">

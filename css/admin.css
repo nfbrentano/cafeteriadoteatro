@@ -3255,3 +3255,16 @@ tbody tr:hover { background: var(--admin-hover); }
 @media (max-width: 768px) {
   .escala-add { min-height: 44px; }
 }
+
+/* CAF-000144 — Gorjetas & Rateio */
+.gorjeta-config-grid { padding: 16px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.gorjeta-check-row { display: flex; align-items: center; gap: 8px; cursor: pointer; grid-column: 1 / -1; }
+.gorjeta-span-full { grid-column: 1 / -1; }
+.gorjeta-toolbar { padding: 16px; display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.gorjeta-field-colab { min-width: 220px; flex: 1; }
+.gorjeta-field-cargo { min-width: 160px; }
+.gorjeta-field-pontos { width: 110px; }
+.gorjeta-bloco { padding: 0 16px 16px; }
+.display-codigo-destaque { font-size: 1.3rem; letter-spacing: 2px; }
+.display-destaques-bloco { margin-top: 16px; }
+

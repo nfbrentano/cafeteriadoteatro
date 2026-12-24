@@ -13,6 +13,11 @@ import {
   ratearPorPercentuaisCents,
   calcularTrocoCents
 } from '../utils/conta-mesa.js';
+import {
+  calcularGorjetaEspontaneaCents,
+  resetarGorjetaEspontaneaUI,
+  ligarEventosGorjetaEspontanea
+} from './fechamento-gorjeta.js';
 
 // CAF-000137: toda conta é feita em centavos inteiros; o estado guarda o valor em reais
 const saldoPartes = (partes) => partes.reduce((acc, pt) => acc + somarPagamentosCents(pt.pagamentos), 0);
@@ -24,7 +29,9 @@ export function registrarFechamentoPDV() {
     fecharContaFooterLabel, fecharContaFooterVal, stepFecharConsumo, stepFecharAjustes, stepFecharPagamento,
     fecharContaResumo, fecharContaSubtotalLbl, fecharContaDivDesconto, fecharContaDescontoTipo, fecharContaDescontoValor,
     fecharContaDescontoMotivo, btnSolicitarDescontoPin, fecharContaCupomInput, btnFecharContaAplicarCupom, fecharContaCupomMsg,
-    fecharContaDivTaxa, fecharContaTaxaCheck, fecharContaTaxaPercLbl, fecharContaTaxaValLbl, fecharContaTotalLbl,
+    fecharContaDivTaxa, fecharContaTaxaCheck, fecharContaTaxaPercLbl, fecharContaTaxaValLbl,
+    fecharContaGorjetaValLbl, fecharContaGorjetaChips, fecharContaGorjetaValor,
+    fecharContaTotalLbl,
     fecharContaJaPagoLbl, fecharContaAPagarLbl, fecharContaFaltaLbl, fecharContaForma, fecharContaValor, btnAddPagamento,
     divDinheiroRecebido, inputDinheiroRecebido, containerTrocoChips, fecharContaTrocoLbl, fecharContaLista, fecharContaModo,
     fecharContaDivPessoas, fecharContaNumPessoas, btnGerarPartesIgual, fecharContaDivAddParte, fecharContaNomeParte,
@@ -460,16 +467,28 @@ export function registrarFechamentoPDV() {
       calculo = calcularFechamentoCents({ subtotalCents: abatimentoCents, taxaServicoPercent });
       currentFechamento.descontoAplicado = 0;
     } else {
+      const gorjetaEspCents = calcularGorjetaEspontaneaCents({
+        currentFechamento,
+        subtotalCents,
+        jaPagoCents,
+        descontoTipo: fecharContaDescontoTipo?.value,
+        descontoValor: fecharContaDescontoValor?.value || 0,
+        gorjetaValorInput: fecharContaGorjetaValor
+      });
       calculo = calcularFechamentoCents({
         subtotalCents,
         jaPagoCents,
         descontoTipo: fecharContaDescontoTipo?.value,
         descontoValor: fecharContaDescontoValor?.value || 0,
-        taxaServicoPercent
+        taxaServicoPercent,
+        gorjetaEspontaneaCents: gorjetaEspCents
       });
       currentFechamento.descontoAplicado = calculo.descontoCents / 100;
       currentFechamento.descontoMotivo = fecharContaDescontoMotivo ? fecharContaDescontoMotivo.value.trim() : '';
+      currentFechamento.gorjetaEspontanea = (calculo.gorjetaEspontaneaCents || 0) / 100;
     }
+
+    if (modo === 'parcial_item' || modo === 'parcial_valor') currentFechamento.gorjetaEspontanea = 0;
 
     currentFechamento.taxaServico = calculo.taxaServicoCents / 100;
     currentFechamento.totalConta = calculo.totalCents / 100;
@@ -477,6 +496,7 @@ export function registrarFechamentoPDV() {
 
     if (fecharContaSubtotalLbl) fecharContaSubtotalLbl.textContent = `R$ ${currentFechamento.subtotal.toFixed(2).replace('.', ',')}`;
     if (fecharContaTaxaValLbl) fecharContaTaxaValLbl.textContent = `R$ ${currentFechamento.taxaServico.toFixed(2).replace('.', ',')}`;
+    if (fecharContaGorjetaValLbl) fecharContaGorjetaValLbl.textContent = `R$ ${Number(currentFechamento.gorjetaEspontanea || 0).toFixed(2).replace('.', ',')}`;
     if (fecharContaTotalLbl) fecharContaTotalLbl.textContent = `R$ ${currentFechamento.totalConta.toFixed(2).replace('.', ',')}`;
     if (fecharContaJaPagoLbl) fecharContaJaPagoLbl.textContent = `R$ ${currentFechamento.jaPago.toFixed(2).replace('.', ',')}`;
     if (fecharContaAPagarLbl) fecharContaAPagarLbl.textContent = `R$ ${currentFechamento.aPagar.toFixed(2).replace('.', ',')}`;
@@ -563,6 +583,7 @@ export function registrarFechamentoPDV() {
     currentFechamento.descontoAplicado = 0;
     currentFechamento.descontoMotivo = '';
     currentFechamento.taxaServico = 0;
+    resetarGorjetaEspontaneaUI({ currentFechamento, chips: fecharContaGorjetaChips, input: fecharContaGorjetaValor });
     currentFechamento.totalConta = 0;
     currentFechamento.jaPago = 0;
     currentFechamento.aPagar = 0;
@@ -714,6 +735,12 @@ export function registrarFechamentoPDV() {
     });
   }
   if (fecharContaTaxaCheck) fecharContaTaxaCheck.addEventListener('change', recalcularTotaisFechamento);
+  ligarEventosGorjetaEspontanea({
+    chips: fecharContaGorjetaChips,
+    input: fecharContaGorjetaValor,
+    getFechamento: () => estadoPDV.currentFechamento,
+    aoMudar: recalcularTotaisFechamento
+  });
 
   if (btnFecharContaAplicarCupom) {
     btnFecharContaAplicarCupom.addEventListener('click', async () => {
@@ -1261,7 +1288,8 @@ export function registrarFechamentoPDV() {
           valor: p.valor
         }));
 
-        const { data, error } = await window.cafeteriaSupabase.rpc('fechar_conta_mesa', {
+        const gorjetaEsp = Number(currentFechamento.gorjetaEspontanea || 0);
+        const rpcParams = {
           p_mesa_codigo: currentFechamento.mesaCodigo,
           p_pagamentos: pagamentosPayload,
           p_taxa_servico: Number(currentFechamento.taxaServico || 0),
@@ -1271,7 +1299,10 @@ export function registrarFechamentoPDV() {
           p_cupom_codigo: currentFechamento.cupomCodigo || currentFechamento._cupomCodigo || null,
           p_campanha_id: currentFechamento._cupomCampanhaId || null,
           p_autorizacao_id: currentFechamento._supervisorDesconto?.autorizacao_id || null
-        });
+        };
+        const { data, error } = gorjetaEsp > 0
+          ? await window.cafeteriaSupabase.rpc('fechar_conta_mesa_com_gorjeta', { ...rpcParams, p_gorjeta_espontanea: gorjetaEsp })
+          : await window.cafeteriaSupabase.rpc('fechar_conta_mesa', rpcParams);
 
         if (error) throw error;
 

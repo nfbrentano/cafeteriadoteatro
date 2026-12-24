@@ -613,6 +613,40 @@
           </div>
         </div>
 
+        <!-- Display do Cliente (CAF-000145) -->
+        <div class="config-section">
+          <div class="config-section__title">🖥️ Display do Cliente no Caixa</div>
+          <p class="hint">Tela voltada ao cliente (segundo monitor HDMI ou tablet separado) com itens, total, QR Pix e cashback.</p>
+          <div class="gorjeta-toolbar">
+            <div class="field gorjeta-field-colab">
+              <label class="field__label" for="display-novo-nome">Nome do display</label>
+              <input class="field__input" type="text" id="display-novo-nome" placeholder="Ex.: Display Balcão Principal" maxlength="60" />
+            </div>
+            <button type="button" class="btn btn--primary" id="btn-gerar-pareamento-display">Gerar Código de Pareamento</button>
+          </div>
+          <div class="adm-s-105" id="display-codigo-gerado-box" style="display:none;"></div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Display</th>
+                  <th>Status</th>
+                  <th>Vínculo</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="displays-table-body">
+                <tr><td colspan="4" class="text-center">Carregando displays...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="display-destaques-bloco">
+            <strong>Destaques da tela de repouso (até 3 produtos)</strong>
+            <div id="display-destaques-selects" class="gorjeta-config-grid"></div>
+            <button type="button" class="btn btn--outline-dark btn--sm" id="btn-salvar-display-destaques">💾 Salvar Destaques</button>
+          </div>
+        </div>
+
         <!-- Danger zone -->
         <div class="config-section danger-zone">
           <div class="config-section__title">⚠️ Zona de Perigo</div>

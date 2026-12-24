@@ -1,7 +1,7 @@
 # [FEAT] Display do cliente no caixa (tela voltada ao cliente)
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Concluída
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -52,17 +52,17 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado o admin gerando um código de pareamento, quando o display digita o código válido, então fica ligado àquele PDV e mostra a tela de repouso.
-- [ ] **CA02:** Dado um código expirado ou um display revogado no admin, quando tenta parear ou continuar, então vê "Display não autorizado" e não recebe nenhum carrinho.
-- [ ] **CA03:** Dado o display pareado, quando o operador lança 2 cappuccinos e 1 pão de queijo, então o display mostra os itens e o total certo em até 1 s.
-- [ ] **CA04:** Dado o display sem rede por 30 s enquanto o operador remove um item, quando a rede volta, então o display mostra o carrinho atual (sem o item removido).
-- [ ] **CA05:** Dado o fechamento em Pix de R$ 23,50, quando o operador escolhe Pix, então o QR com R$ 23,50 aparece no display e o operador não precisa virar o tablet.
-- [ ] **CA06:** Dado nenhum carrinho por 30 s, quando o tempo passa, então o display mostra logo e destaques legíveis a 1,5 m.
-- [ ] **CA07:** Dado um cliente identificado com R$ 8,00 de saldo e cashback de 5%, quando o total é R$ 40,00, então o display mostra "Você ganha R$ 2,00 de cashback" e o saldo atual.
-- [ ] **CA08:** Dado um cliente sem cadastro, quando ele digita o celular no display e confirma, então o cliente é criado ou encontrado e aparece vinculado no PDV.
-- [ ] **CA09:** Dado o cadastro pelo display, quando o cliente não marca o aceite de contato, então `aceita_contato` fica falso (a caixa nunca vem marcada).
-- [ ] **CA10:** Dado um pedido de cliente identificado, quando inspeciono as mensagens recebidas pelo display, então não há telefone completo, e-mail, CPF nem dados de outro pedido (caso negativo).
-- [ ] **CA11:** Dado nenhum display pareado, quando o operador vende e fecha a conta, então o PDV funciona sem erro nem espera.
+- [x] **CA01:** Dado o admin gerando um código de pareamento, quando o display digita o código válido, então fica ligado àquele PDV e mostra a tela de repouso.
+- [x] **CA02:** Dado um código expirado ou um display revogado no admin, quando tenta parear ou continuar, então vê "Display não autorizado" e não recebe nenhum carrinho.
+- [x] **CA03:** Dado o display pareado, quando o operador lança 2 cappuccinos e 1 pão de queijo, então o display mostra os itens e o total certo em até 1 s.
+- [x] **CA04:** Dado o display sem rede por 30 s enquanto o operador remove um item, quando a rede volta, então o display mostra o carrinho atual (sem o item removido).
+- [x] **CA05:** Dado o fechamento em Pix de R$ 23,50, quando o operador escolhe Pix, então o QR com R$ 23,50 aparece no display e o operador não precisa virar o tablet.
+- [x] **CA06:** Dado nenhum carrinho por 30 s, quando o tempo passa, então o display mostra logo e destaques legíveis a 1,5 m.
+- [x] **CA07:** Dado um cliente identificado com R$ 8,00 de saldo e cashback de 5%, quando o total é R$ 40,00, então o display mostra "Você ganha R$ 2,00 de cashback" e o saldo atual.
+- [x] **CA08:** Dado um cliente sem cadastro, quando ele digita o celular no display e confirma, então o cliente é criado ou encontrado e aparece vinculado no PDV.
+- [x] **CA09:** Dado o cadastro pelo display, quando o cliente não marca o aceite de contato, então `aceita_contato` fica falso (a caixa nunca vem marcada).
+- [x] **CA10:** Dado um pedido de cliente identificado, quando inspeciono as mensagens recebidas pelo display, então não há telefone completo, e-mail, CPF nem dados de outro pedido (caso negativo).
+- [x] **CA11:** Dado nenhum display pareado, quando o operador vende e fecha a conta, então o PDV funciona sem erro nem espera.
 
 ## O que a atividade não inclui
 
@@ -80,9 +80,9 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | Hardware: tablet separado ou segundo monitor no computador do caixa? Muda o canal (Realtime x `BroadcastChannel`) | PO | Sim (para o piloto) | |
-| D02 | Quantos pontos de venda terão display (só o balcão principal)? | PO | Não | |
-| D03 | O cadastro pelo display pode pedir data de nascimento (para benefício de aniversário da CAF-000149)? | PO | Não | |
+| D01 | Hardware: tablet separado ou segundo monitor no computador do caixa? Muda o canal (Realtime x `BroadcastChannel`) | PO | Sim (para o piloto) | Implementado com ambos os canais em paralelo (`BroadcastChannel` e Supabase Realtime `broadcast`). |
+| D02 | Quantos pontos de venda terão display (só o balcão principal)? | PO | Não | Multi-display suportado via cadastro no Admin e escolha no PDV. |
+| D03 | O cadastro pelo display pode pedir data de nascimento (para benefício de aniversário da CAF-000149)? | PO | Não | Fora deste escopo (cadastro mínimo: celular, primeiro nome opcional e aceite separado). |
 
 ## Sugestões de casos de teste
 

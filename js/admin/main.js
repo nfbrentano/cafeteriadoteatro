@@ -225,6 +225,7 @@ import { compressImageUtil, dataURLtoBlobUtil, formatBytesUtil } from './image-o
       configuracoes: 'admin.configuracoes',
       caixa: 'caixa.abrir_fechar',
       financeiro: 'admin.financeiro',
+      gorjetas: 'admin.gorjetas',
       erros: 'admin.relatorios'
     },
 
@@ -319,6 +320,7 @@ import { compressImageUtil, dataURLtoBlobUtil, formatBytesUtil } from './image-o
         clientes: 'Gestão de Clientes',
         avaliacoes: 'Avaliações dos Clientes',
         financeiro: 'Financeiro & Fluxo de Caixa',
+        gorjetas: 'Gorjetas & Rateio',
         erros: 'Saúde & Observabilidade'
       };
       document.getElementById('topbar-title').textContent = titles[pageId] || '';
@@ -344,6 +346,7 @@ import { compressImageUtil, dataURLtoBlobUtil, formatBytesUtil } from './image-o
         clientes:   'initAdminClientes',
         avaliacoes: 'initAdminAvaliacoes',
         financeiro: 'initAdminFinanceiro',
+        gorjetas:   'initAdminGorjetas',
         erros:      'initAdminErros'
       };
       if (renderers[pageId] && typeof window[renderers[pageId]] === 'function') {

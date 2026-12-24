@@ -1,6 +1,6 @@
 {
   "origem": "producao_real",
-  "gerado_em": "2026-12-24T11:10:29.751Z",
+  "gerado_em": "2026-12-24T13:37:27.801Z",
   "extensions": {
     "pg_cron": {
       "schema": "pg_catalog",
@@ -1078,6 +1078,97 @@
         "p_display_id",
         "p_dispositivo"
       ]
+    },
+    "fn_gorjeta_config_validar": {
+      "parameters": []
+    },
+    "fn_gorjeta_lancamento_bloquear_periodo_fechado": {
+      "parameters": []
+    },
+    "fn_gorjeta_rateio_imutavel": {
+      "parameters": []
+    },
+    "fn_alocar_centavos": {
+      "parameters": [
+        "p_total",
+        "p_pesos"
+      ]
+    },
+    "fn_normalizar_forma_gorjeta": {
+      "parameters": [
+        "p_forma"
+      ]
+    },
+    "fn_registrar_gorjeta_fechamento": {
+      "parameters": [
+        "p_fechamento_id",
+        "p_origem",
+        "p_tipo",
+        "p_valor_centavos",
+        "p_pedido_id",
+        "p_criado_por"
+      ]
+    },
+    "fechar_conta_mesa_com_gorjeta": {
+      "parameters": [
+        "p_mesa_codigo",
+        "p_pagamentos",
+        "p_taxa_servico",
+        "p_gorjeta_espontanea",
+        "p_desconto_manual",
+        "p_desconto_motivo",
+        "p_idempotency_key",
+        "p_cupom_codigo",
+        "p_campanha_id",
+        "p_autorizacao_id"
+      ]
+    },
+    "registrar_gorjeta_espontanea": {
+      "parameters": [
+        "p_origem",
+        "p_forma_pagamento",
+        "p_valor",
+        "p_pedido_id",
+        "p_fechamento_id",
+        "p_idempotency_key"
+      ]
+    },
+    "listar_colaboradores_gorjetas": {
+      "parameters": []
+    },
+    "salvar_config_gorjetas": {
+      "parameters": [
+        "p_regime_tributario",
+        "p_norma_coletiva_preve_retencao",
+        "p_retencao_percentual",
+        "p_criterio_rateio",
+        "p_descontar_taxa_cartao",
+        "p_periodo_padrao"
+      ]
+    },
+    "apurar_rateio_gorjetas": {
+      "parameters": [
+        "p_inicio",
+        "p_fim",
+        "p_horas"
+      ]
+    },
+    "fechar_rateio_gorjetas": {
+      "parameters": [
+        "p_inicio",
+        "p_fim",
+        "p_horas",
+        "p_observacoes"
+      ]
+    },
+    "estornar_gorjeta_lancamento": {
+      "parameters": [
+        "p_lancamento_id",
+        "p_motivo"
+      ]
+    },
+    "obter_minhas_gorjetas": {
+      "parameters": []
     }
   },
   "tables": {
@@ -1269,7 +1360,8 @@
         "cupom_codigo",
         "campanha_id",
         "parcial",
-        "valor_abatido"
+        "valor_abatido",
+        "gorjeta_espontanea"
       ]
     },
     "fichas_tecnicas": {
@@ -2353,6 +2445,93 @@
         "tipo",
         "display_id",
         "criado_em"
+      ]
+    },
+    "gorjeta_config": {
+      "columns": [
+        "id",
+        "regime_tributario",
+        "norma_coletiva_preve_retencao",
+        "retencao_percentual",
+        "criterio_rateio",
+        "descontar_taxa_cartao",
+        "periodo_padrao",
+        "updated_at",
+        "updated_by",
+        "OR"
+      ]
+    },
+    "gorjeta_participantes": {
+      "columns": [
+        "id",
+        "colaborador_id",
+        "cargo_nome",
+        "pontos",
+        "ativo",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "gorjeta_rateios": {
+      "columns": [
+        "id",
+        "periodo_inicio",
+        "periodo_fim",
+        "regime_tributario",
+        "norma_coletiva_preve_retencao",
+        "retencao_percentual_config",
+        "retencao_percentual_efetivo",
+        "descontar_taxa_cartao",
+        "criterio_rateio",
+        "total_bruto_centavos",
+        "total_taxa_cartao_centavos",
+        "total_taxa_descontada_centavos",
+        "total_retencao_centavos",
+        "total_distribuivel_centavos",
+        "centavos_residuo",
+        "residuo_colaborador_id",
+        "observacoes",
+        "fechado_em",
+        "fechado_por"
+      ]
+    },
+    "gorjeta_rateio_itens": {
+      "columns": [
+        "id",
+        "rateio_id",
+        "colaborador_id",
+        "colaborador_nome",
+        "cargo_nome",
+        "criterio",
+        "peso",
+        "valor_bruto_centavos",
+        "taxa_cartao_centavos",
+        "retencao_centavos",
+        "valor_liquido_centavos",
+        "centavo_extra",
+        "created_at"
+      ]
+    },
+    "gorjeta_lancamentos": {
+      "columns": [
+        "id",
+        "origem",
+        "tipo",
+        "fechamento_id",
+        "pedido_id",
+        "forma_pagamento",
+        "valor_centavos",
+        "taxa_cartao_percentual",
+        "taxa_cartao_centavos",
+        "data_operacional",
+        "estornado",
+        "estornado_em",
+        "estornado_por",
+        "motivo_estorno",
+        "rateio_id",
+        "idempotency_key",
+        "criado_por",
+        "created_at"
       ]
     },
     "site_settings": {

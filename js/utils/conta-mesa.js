@@ -44,7 +44,8 @@ export function calcularFechamentoCents({
   jaPagoCents = 0,
   descontoTipo = 'valor',
   descontoValor = 0,
-  taxaServicoPercent = 0
+  taxaServicoPercent = 0,
+  gorjetaEspontaneaCents = 0
 } = {}) {
   const saldoCents = Math.max(0, subtotalCents - jaPagoCents);
   const pedidoCents = descontoTipo === 'percent'
@@ -53,7 +54,17 @@ export function calcularFechamentoCents({
   const descontoCents = Math.min(pedidoCents, saldoCents);
   const baseCents = saldoCents - descontoCents;
   const taxaServicoCents = percentualDeCents(baseCents, taxaServicoPercent);
-  return { saldoCents, descontoCents, taxaServicoCents, totalCents: baseCents + taxaServicoCents };
+  const gorjetaCents = Math.max(0, Math.round(Number(gorjetaEspontaneaCents) || 0));
+  const res = {
+    saldoCents,
+    descontoCents,
+    taxaServicoCents,
+    totalCents: baseCents + taxaServicoCents + gorjetaCents
+  };
+  if (gorjetaCents > 0) {
+    res.gorjetaEspontaneaCents = gorjetaCents;
+  }
+  return res;
 }
 
 /**
