@@ -2,17 +2,20 @@
  * CAF-000119 — nenhum arquivo de js/ pode ficar com 0% de cobertura.
  * Cobre js/display.js (CAF-000145) e js/admin/image-optimizer.js.
  */
-import fs from 'fs';
 import { describe, it, expect, afterEach, vi } from 'vitest';
+import { createPageHarness } from './helpers/page-harness.js';
 import { iniciarDisplayCliente, CHAVE_TOKEN } from '../js/display.js';
 import { formatBytesUtil, compressImageUtil } from '../js/admin/image-optimizer.js';
 
 describe('Display do cliente', () => {
   let display;
+  let harness;
 
   afterEach(() => {
     display?.parar();
     display = null;
+    harness?.cleanup();
+    harness = null;
     delete window.getSupabase;
     localStorage.clear();
     document.body.innerHTML = '';
@@ -20,9 +23,10 @@ describe('Display do cliente', () => {
   });
 
   function abrir(rpc = vi.fn()) {
-    const html = fs.readFileSync('display.html', 'utf-8');
-    document.body.innerHTML = html.slice(html.indexOf('<body'), html.indexOf('</body>')).replace(/<script[\s\S]*?<\/script>/g, '');
-    window.getSupabase = () => ({ rpc });
+    // O harness monta a página sem executar os scripts dela
+    const supabase = { rpc, from: vi.fn() };
+    harness = createPageHarness('display.html', { supabase });
+    window.getSupabase = () => supabase;
     display = iniciarDisplayCliente();
     return rpc;
   }
