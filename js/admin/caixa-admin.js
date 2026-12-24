@@ -126,6 +126,11 @@ export function normalizarTotaisResponse(data, caixaFallback) {
 }
 
 window.initAdminCaixa = async function () {
+  // A tela é reinicializada a cada navegação e carga de dados; os listeners são
+  // registrados uma vez só, senão um clique abre ou fecha o caixa mais de uma vez
+  const raizCaixa = document.getElementById('caixa-estado-fechado');
+  if (raizCaixa?.recarregarCaixa) return raizCaixa.recarregarCaixa();
+
   const admin = window.cafeteriaAdmin;
   const supabase = window.cafeteriaSupabase;
   let currentCaixa = null;
@@ -214,6 +219,7 @@ window.initAdminCaixa = async function () {
   initCedulasGrid();
 
   // Carregar estado inicial
+  if (raizCaixa) raizCaixa.recarregarCaixa = loadCaixaState;
   await loadCaixaState();
 
   async function loadCaixaState() {
