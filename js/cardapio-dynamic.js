@@ -619,7 +619,7 @@
             navBtns.forEach(btn => {
               btn.classList.toggle('active', btn.dataset.cat === id);
             });
-            const activeBtn = document.querySelector(`.cat-nav__btn[data-cat="${id}"]`);
+            const activeBtn = Array.from(navBtns).find(btn => btn.dataset.cat === id);
             if (activeBtn) {
               activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
             }

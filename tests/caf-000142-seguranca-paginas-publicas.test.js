@@ -480,7 +480,8 @@ describe('CAF-000142: configuração Pix no admin (CA06/CA08/CA09/CA10/CA11)', (
 describe('CAF-000142: CSP das páginas (CA12/CA13)', () => {
   const PAGINAS = [
     'index.html', 'cardapio.html', 'admin.html', 'pedidos.html', 'cozinha.html',
-    'retirada.html', 'totem.html', 'avaliar.html', '404.html', 'minha-escala.html'
+    'retirada.html', 'totem.html', 'avaliar.html', '404.html', 'minha-escala.html',
+    'display.html'
   ];
   const ORIGEM = 'https://cafeteriadoteatro.com.br';
 

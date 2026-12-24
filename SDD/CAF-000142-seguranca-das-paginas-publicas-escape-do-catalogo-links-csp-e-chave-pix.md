@@ -68,7 +68,7 @@
 - [ ] **CA09:** Dado uma chave válida, quando clico em pré-visualizar, então vejo tipo, chave, nome e cidade decodificados do BR Code e o QR de R$ 1,00 abre no app do banco com esses dados.
 - [x] **CA10:** Dado uma chave antiga salva sem tipo, quando abro Configurações, então aparece o pedido de confirmação do tipo e o PDV continua gerando QR.
 - [x] **CA11:** Dado o campo cidade vazio, quando salvo e gero o QR, então a cidade no BR Code é `LAJEADO`.
-- [ ] **CA12:** Dado uma página pública, quando um script de `https://cdn.jsdelivr.net/npm/outro-pacote@1.0.0/x.js` é inserido, então o navegador bloqueia por CSP.
+- [x] **CA12:** Dado uma página pública, quando um script de `https://cdn.jsdelivr.net/npm/outro-pacote@1.0.0/x.js` é inserido, então o navegador bloqueia por CSP.
 - [ ] **CA13:** Dado a nova CSP, quando abro as 9 páginas e uso o cardápio em PDF, o QR e o admin, então não há violação de CSP no console.
 
 ## O que a atividade não inclui
@@ -90,10 +90,11 @@
 | D01 | Qual é o tipo da chave Pix cadastrada hoje em produção? Se for telefone sem máscara, conferir já se o QR atual aponta para a chave certa | PO | Sim | Em aberto (2026-12-24). Nenhum tipo foi assumido: o QR segue a regra antiga (RF06) e o admin mostra a chave que ele usa hoje, para conferência, até o dono escolher o tipo e salvar. |
 | D02 | Promoções podem ter link para sites externos (Instagram, bilheteria)? Se sim, lista de domínios permitidos | PO | Não | Seguido o RF02 (2026-12-24): qualquer link `https:` é aceito, sem lista de domínios. |
 
-**Situação dos critérios em 2026-12-24** (testes em `tests/caf-000142-seguranca-paginas-publicas.test.js`, em happy-dom):
+**Situação dos critérios em 2026-12-24** (testes em `tests/caf-000142-seguranca-paginas-publicas.test.js`, em happy-dom + verificação em Chromium headless sobre `dist/`):
 
-- CA09 (parcial): a pré-visualização decodificada tem teste; falta ler o QR de R$ 1,00 em 2 apps de banco (RNF03, CT10).
-- CA12 e CA13 (parciais): um teste cruza os scripts de cada HTML, e o worker do pdf.js, com o `script-src`, e confere que outro pacote não casa com a política. Falta conferir o bloqueio e o console em navegador real (RNF02, CT09; o E2E remove os scripts do CDN e não serve para isso).
+- CA09 (parcial): a pré-visualização decodificada tem teste; falta ler o QR de R$ 1,00 em 2 apps de banco (RNF03, CT10) e responder D01.
+- CA12 (verificado em Chromium headless sobre `dist/`): nas 11 páginas com CSP (as 9 originais + `minha-escala.html` + `display.html`), injetar `https://cdn.jsdelivr.net/npm/outro-pacote@1.0.0/x.js` disparou `securitypolicyviolation` em `script-src` sem executar o script, e `form action="https://exemplo.invalid/roubo"` foi bloqueado por `form-action 'self'`.
+- CA13 (parcial): o teste cruza os scripts de cada HTML, e o worker do pdf.js, com o `script-src`. Em Chromium headless sobre `dist/` (com stubs locais para os CDNs, pois o ambiente não tem saída externa), as 11 páginas carregaram com 0 violações de CSP; o carregamento sob demanda de `#pdf-libs` (`pdf.min.js` + `page-flip.browser.js`), o `pdf.worker.min.js` em `blob:` worker e a geração do QR Pix (`cardapio.html`, `admin.html`, `pedidos.html`, `totem.html`, `display.html`) também tiveram 0 violações. Falta apenas uma passada online com os bundles reais do jsDelivr (abrindo um PDF real e o admin autenticado com Chart.js) para garantir que nenhum código interno das bibliotecas dispara violação em tempo de execução.
 
 ## Decisões de implementação
 

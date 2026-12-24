@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createPageHarness, lerCodigoFontePDV } from './helpers/page-harness.js';
 import { createSupabaseMock } from './helpers/supabase-mock.js';
 import {
@@ -97,8 +97,22 @@ const $$ = sel => Array.from(document.querySelectorAll(sel));
 const SEMANA = inicioDaSemana(hojeSP());
 const dia = n => somarDias(SEMANA, n);
 let harness;
+let timers = [];
+const setTimeoutOriginal = globalThis.setTimeout;
+
+beforeEach(() => {
+  timers = [];
+  globalThis.setTimeout = (...args) => {
+    const id = setTimeoutOriginal(...args);
+    timers.push(id);
+    return id;
+  };
+});
 
 afterEach(() => {
+  timers.forEach((id) => clearTimeout(id));
+  timers = [];
+  globalThis.setTimeout = setTimeoutOriginal;
   harness?.cleanup();
   harness = null;
   window.history.replaceState(null, '', '/');
