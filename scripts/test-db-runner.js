@@ -160,7 +160,6 @@ export function provisionarBancoPgTap(dbUrl, options = {}) {
     CREATE SCHEMA IF NOT EXISTS extensions;
     CREATE SCHEMA IF NOT EXISTS tap;
     CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA tap;
-    GRANT USAGE ON SCHEMA tap TO anon, authenticated, service_role;
     DO $$
     BEGIN
       EXECUTE format('ALTER DATABASE %I SET search_path TO "$user", public, extensions, tap;', current_database());
@@ -170,6 +169,8 @@ export function provisionarBancoPgTap(dbUrl, options = {}) {
 
   // Aplica bootstrap pré-manifesto
   executarPsql(dbUrl, ['-q'], readSqlNormalized(bootstrapPath), execFn);
+  // Só depois do bootstrap: num PostgreSQL novo os papéis ainda não existem antes dele
+  executarPsql(dbUrl, ['-q'], 'GRANT USAGE ON SCHEMA tap TO anon, authenticated, service_role;', execFn);
   executarPsql(dbUrl, ['-q'], getSqlSetupAppMigrations(), execFn);
 
   // Aplica exclusivamente o manifesto canônico em ordem

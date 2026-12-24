@@ -14,6 +14,7 @@ import {
   parsearSaidaTap,
   executarArquivoPgTap,
   executarSuitePgTapPglite,
+  provisionarBancoPgTap,
   validarAmbienteSeguro,
   PROD_HOST
 } from '../scripts/test-db-runner.js';
@@ -238,6 +239,17 @@ describe('CAF-000138: Banco reconstruível pelo manifesto, E2E fiel, pgTAP real 
   });
 
   describe('CA06 & CA07: Runner pgTAP real, parsing estrito e casos negativos', () => {
+    it('num PostgreSQL novo, só concede a anon depois que o bootstrap cria o papel', () => {
+      const comandos = [];
+      provisionarBancoPgTap('postgresql://postgres@localhost:5432/postgres', {
+        execFn: (_cmd, _args, opts) => { comandos.push(opts.input || ''); return ''; }
+      });
+
+      const sql = comandos.join('\n');
+      expect(sql.indexOf('CREATE ROLE anon')).toBeGreaterThan(-1);
+      expect(sql.search(/TO anon\b/)).toBeGreaterThan(sql.indexOf('CREATE ROLE anon'));
+    });
+
     it('parsearSaidaTap aprova saída válida e reprova not ok, plano divergente ou plano zero', () => {
       const okTap = parsearSaidaTap('1..2\nok 1 - a\nok 2 - b\n', 'ok.test.sql');
       expect(okTap.valido).toBe(true);
