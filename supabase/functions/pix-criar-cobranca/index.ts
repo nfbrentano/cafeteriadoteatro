@@ -6,6 +6,14 @@ const CORS_HEADERS = {
   'Content-Type': 'application/json'
 };
 
+// CAF-000164: o banco precisa ver quem invocou a função, para não tratar visitante como equipe
+export function criarClienteDoChamador(createClient, envGet, req) {
+  const anonKey = envGet('SUPABASE_ANON_KEY') || '';
+  return createClient(envGet('SUPABASE_URL') || '', anonKey, {
+    global: { headers: { Authorization: req.headers.get('Authorization') || `Bearer ${anonKey}` } }
+  });
+}
+
 export function createPixCriarCobrancaHandler({ envGet, supabaseClient, fetchImpl } = {}) {
   return async function handleCriarCobrancaPix(req) {
     if (req.method === 'OPTIONS') {
@@ -72,12 +80,10 @@ export function createPixCriarCobrancaHandler({ envGet, supabaseClient, fetchImp
 if (typeof globalThis.Deno !== 'undefined' && typeof globalThis.Deno.serve === 'function') {
   globalThis.Deno.serve(async (req) => {
     const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
-    const supabaseUrl = globalThis.Deno.env.get('SUPABASE_URL') || '';
-    const serviceRoleKey = globalThis.Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-    const supabaseClient = createClient(supabaseUrl, serviceRoleKey);
+    const envGet = (name) => globalThis.Deno.env.get(name);
     const handler = createPixCriarCobrancaHandler({
-      envGet: (name) => globalThis.Deno.env.get(name),
-      supabaseClient,
+      envGet,
+      supabaseClient: criarClienteDoChamador(createClient, envGet, req),
       fetchImpl: fetch
     });
     return handler(req);

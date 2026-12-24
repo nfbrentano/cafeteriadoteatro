@@ -507,12 +507,24 @@ async function resolveRelationsForRows(tx, parentTable, rows, spec, metadata) {
   }
 
   for (const rel of spec.relations) {
-    const childCols = metadata.tables.get(rel.table);
+    let childTable = rel.table;
+    let link = null;
+
+    // Embed pela coluna da FK (ex.: pedido_origem:pedido_origem_id), como no PostgREST
+    const fkColumn = !metadata.tables.has(childTable) && metadata.foreignKeys.find(
+      (fk) => fk.source_table === parentTable && fk.source_column === childTable
+    );
+    if (fkColumn) {
+      childTable = fkColumn.target_table;
+      link = { mode: 'one', parentKey: fkColumn.source_column, childKey: fkColumn.target_column };
+    }
+
+    const childCols = metadata.tables.get(childTable);
     if (!childCols) {
       throw new Error(`Tabela relacionada não encontrada: ${rel.table}`);
     }
 
-    const link = findRelationLink(parentTable, rel.table, rel.hint, metadata.foreignKeys);
+    link = link || findRelationLink(parentTable, childTable, rel.hint, metadata.foreignKeys);
     const keyValues = [...new Set(rows.map((r) => r[link.parentKey]).filter((v) => v !== null && v !== undefined))];
 
     if (keyValues.length === 0) {
@@ -528,11 +540,11 @@ async function resolveRelationsForRows(tx, parentTable, rows, spec, metadata) {
 
     const placeholders = keyValues.map((_, idx) => `$${idx + 1}`).join(', ');
     const childRes = await tx.query(
-      `SELECT ${selectCols} FROM public.${quoteIdent(rel.table)} WHERE ${quoteIdent(link.childKey)} IN (${placeholders})`,
+      `SELECT ${selectCols} FROM public.${quoteIdent(childTable)} WHERE ${quoteIdent(link.childKey)} IN (${placeholders})`,
       keyValues
     );
     let childRows = normalizeQueryRows(childRes, childCols);
-    childRows = await resolveRelationsForRows(tx, rel.table, childRows, rel.inner, metadata);
+    childRows = await resolveRelationsForRows(tx, childTable, childRows, rel.inner, metadata);
 
     if (link.mode === 'many') {
       const grouped = new Map();

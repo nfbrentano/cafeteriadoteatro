@@ -296,7 +296,8 @@ describe('CAF-000159: Correção da RPC criar_pedido (coluna p.estacao inexisten
 
       // Clica em enviar pedido
       page.harness.document.getElementById('btn-enviar-pedido').click();
-      await new Promise(r => setTimeout(r, 80));
+      // Espera o envio terminar (carrinho limpo) em vez de um tempo fixo, instável sob carga
+      await vi.waitFor(() => expect(estadoPDV.cart.length).toBe(0), { timeout: 2000 });
 
       expect(rpcChamada).toBe(true);
       expect(payloadEnviado).toBeDefined();

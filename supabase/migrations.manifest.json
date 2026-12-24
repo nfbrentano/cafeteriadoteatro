@@ -511,6 +511,18 @@
       "arquivo": "migration_caf_000147_web_push_pedido_pronto.sql",
       "checksum": "db699cf8d0b1aaecde0fd63c21232245b52e57a4ea099d382fd58e35334e9cb9",
       "rollback": "rollback_caf_000147.sql"
+    },
+    {
+      "versao": "163",
+      "arquivo": "migration_caf_000163_revoga_escrita_views.sql",
+      "checksum": "7a372442fffdc34bd7ccb4f52b50b316ef037def5647ff90fb5a5985939951f1",
+      "rollback": "rollback_caf_000163.sql"
+    },
+    {
+      "versao": "164",
+      "arquivo": "migration_caf_000164_pix_valor_no_servidor.sql",
+      "checksum": "4c63643789048b20ca6e712c5e3ee16cdd9c5258555c97e313892b4c5e0e26e9",
+      "rollback": "rollback_caf_000164.sql"
     }
   ]
 }

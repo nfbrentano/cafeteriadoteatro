@@ -152,7 +152,7 @@ describe('CAF-000123: Pix Dinâmico com Confirmação Automática por Webhook', 
       const txid = gerarTxidDinamico({ canal: 'totem', pedidoId: 888 });
 
       // Cria cobrança usando RPC que preenche expira_em automaticamente
-      const cobRes = await callRpc(e2eDb, ANON_CLAIMS, 'criar_cobranca_pix', [
+      const cobRes = await callRpc(e2eDb, ADMIN_CLAIMS, 'criar_cobranca_pix', [
         null,
         'BALCAO',
         35.00,

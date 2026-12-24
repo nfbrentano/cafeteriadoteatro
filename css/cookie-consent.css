@@ -11,7 +11,8 @@
   border-radius: 12px;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.2);
   padding: 16px 20px;
-  z-index: 99999;
+  /* acima do conteúdo da página e abaixo dos modais (10001), para não cobrir os botões deles */
+  z-index: 10000;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   box-sizing: border-box;
 }

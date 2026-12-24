@@ -551,8 +551,8 @@ test.describe('CAF-000120 — Testes E2E de Fluxos Críticos em Navegador Real',
       await expect(clientePage.locator('#eval-form')).toBeVisible({ timeout: 5000 });
 
       // Seleciona 5 estrelas para produtos e 5 para atendimento
-      await clientePage.locator('#stars-produto button').nth(4).click();
-      await clientePage.locator('#stars-atendimento button').nth(4).click();
+      await clientePage.locator('.stars[data-target="nota_produto"] button').nth(4).click();
+      await clientePage.locator('.stars[data-target="nota_atendimento"] button').nth(4).click();
 
       // Preenche comentário e envia
       await clientePage.locator('#eval-comentario').fill('Atendimento impecável no E2E!');

@@ -171,6 +171,8 @@ Este documento é o inventário oficial de todas as Especificações e Demandas 
 | **CAF-000160** | [FIX] Sincronização de Relógio no KDS sem Erro 401 em auth/v1/health (RPC get_server_time) | Concluída | `migration_caf_000160_get_server_time.sql` | `caf-000160-kds-sincronizacao-relogio-sem-401.test.js` | — |
 | **CAF-000161** | [FIX] Resolução dos Alertas Dependabot #3, #4, #5, #7 e #8 (cross-spawn e minimatch) | Concluída | — | `caf-000161-dependabot-cross-spawn-minimatch.test.js` | — |
 | **CAF-000162** | [FEAT] "Como chegar" com rota direta no Google Maps | Concluída | — | `caf-000162-como-chegar-google-maps.test.js` | — |
+| **CAF-000163** | [FIX] Revogar escrita de anon e authenticated nas views | Em andamento | `migration_caf_000163_revoga_escrita_views.sql` | `caf-000163-revoga-escrita-views.test.js` | — |
+| **CAF-000164** | [FIX] Valor da cobrança Pix decidido pelo servidor | Em andamento | `migration_caf_000164_pix_valor_no_servidor.sql` | `caf-000164-pix-valor-no-servidor.test.js` | — |
 
 ---
 
