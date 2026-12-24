@@ -1,6 +1,6 @@
 # [FIX] Pedido com adicional de id textual e botão "Pedir" no card de combo
 
-> **Status:** Em revisão
+> **Status:** Concluída
 > **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-12-24 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade

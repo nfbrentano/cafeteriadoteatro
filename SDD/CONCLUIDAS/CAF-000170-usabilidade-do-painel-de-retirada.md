@@ -1,6 +1,6 @@
 # [UI] Usabilidade do painel de retirada: senhas prontas visíveis, fila inteira na TV e avisos de falha
 
-> **Status:** Em revisão
+> **Status:** Concluída
 > **Autor:** Natanael Brentano · **Revisor:** · **Criada em:** 2026-12-23 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade

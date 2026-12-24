@@ -1,6 +1,6 @@
 # [FIX] Estoque: trigger de combos quebrado, PEPS no estorno e saldo incremental com lock
 
-> **Status:** Em revisão
+> **Status:** Concluída
 > **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-23
 
 ## Detalhes da Atividade

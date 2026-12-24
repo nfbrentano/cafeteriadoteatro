@@ -1,6 +1,6 @@
 # [FEAT] Entrada de estoque por XML da NF-e de compra
 
-> **Status:** Em revisão
+> **Status:** Concluída
 > **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
