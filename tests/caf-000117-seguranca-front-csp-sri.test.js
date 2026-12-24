@@ -15,7 +15,8 @@ const HTML_FILES = [
   'retirada.html',
   'totem.html',
   'avaliar.html',
-  '404.html'
+  '404.html',
+  'minha-escala.html'
 ];
 
 describe('CAF-000117: Segurança do Front — CSP, SRI, Versões de CDN e Dependabot', () => {
@@ -103,7 +104,7 @@ describe('CAF-000117: Segurança do Front — CSP, SRI, Versões de CDN e Depend
   });
 
   describe('2. Content Security Policy em Todas as Páginas (CA02 / RNF01)', () => {
-    it('CA02 / RNF01: todos os 9 arquivos HTML contêm tag meta CSP estrita, sem unsafe-eval e sem script-src *', () => {
+    it('CA02 / RNF01: todos os 10 arquivos HTML contêm tag meta CSP estrita, sem unsafe-eval e sem script-src *', () => {
       HTML_FILES.forEach(fileName => {
         const filePath = path.resolve(process.cwd(), fileName);
         const html = fs.readFileSync(filePath, 'utf-8');

@@ -4,6 +4,7 @@
 
 import { estadoPDV, escapeHtml, definirGlobalPDV } from './estado.js';
 import { criarFilaVoz } from '../utils/fila-voz.js';
+import { linhaOpcoesHtml } from '../utils/opcoes-produto.js';
 
 export function registrarRealtimePDV() {
   const {
@@ -356,6 +357,7 @@ export function registrarRealtimePDV() {
             pedido_itens (
               *,
               pedido_item_adicionais (*),
+              pedido_item_opcoes (*),
               pedido_item_sabores (*)
             )
           `)
@@ -424,7 +426,7 @@ export function registrarRealtimePDV() {
 
     listaPedidosClienteAguardando.innerHTML = estadoPDV.pedidosClienteAguardando.map(pedido => {
       const itensHtml = (pedido.pedido_itens || []).map(item => {
-        const adics = (item.pedido_item_adicionais || []).map(a => `+ ${escapeHtml(a.nome_adicional)} (R$ ${Number(a.preco_unitario || 0).toFixed(2)})`).join(', ');
+        const adics = (item.pedido_item_adicionais || []).map(a => `+ ${escapeHtml(a.nome || a.nome_adicional)} (R$ ${Number(a.preco ?? a.preco_unitario ?? 0).toFixed(2)})`).join(', ');
         return `
           <div style="padding: 6px 0; border-bottom: 1px dashed #e2e8f0; font-size: 0.9rem;">
             <div style="display: flex; justify-content: space-between;">
@@ -432,6 +434,7 @@ export function registrarRealtimePDV() {
               <span>R$ ${(item.subtotal || item.preco_unitario * item.quantidade || 0).toFixed(2)}</span>
             </div>
             ${item.observacoes ? `<div style="font-size: 0.8rem; color: #b45309; font-style: italic; margin-left: 12px;">Obs: ${escapeHtml(item.observacoes)}</div>` : ''}
+            ${linhaOpcoesHtml(item.pedido_item_opcoes, escapeHtml)}
             ${adics ? `<div style="font-size: 0.8rem; color: #475569; margin-left: 12px;">${adics}</div>` : ''}
           </div>
         `;
@@ -508,6 +511,7 @@ export function registrarRealtimePDV() {
           pedido_itens (
             *,
             pedido_item_adicionais (*),
+            pedido_item_opcoes (*),
             pedido_item_sabores (*)
           )
         `)
@@ -702,6 +706,7 @@ export function registrarRealtimePDV() {
           pedido_itens (
             *,
             pedido_item_adicionais (*),
+            pedido_item_opcoes (*),
             pedido_item_sabores (*)
           )
         `)
@@ -742,6 +747,7 @@ export function registrarRealtimePDV() {
           pedido_itens (
             *,
             pedido_item_adicionais (*),
+            pedido_item_opcoes (*),
             pedido_item_sabores (*)
           )
         `)
@@ -826,6 +832,7 @@ export function registrarRealtimePDV() {
             pedido_itens (
               *,
               pedido_item_adicionais (*),
+              pedido_item_opcoes (*),
               pedido_item_sabores (*)
             )
           `)

@@ -112,6 +112,18 @@
           <div class="config-section__title">💠 PIX com QR Code (BR Code) e Taxas de Pagamento</div>
           <div class="form-grid adm-s-087">
             <div class="field">
+              <label class="field__label" for="config-pix-tipo">Tipo da chave PIX</label>
+              <select class="field__input" id="config-pix-tipo">
+                <option value="">Selecione o tipo...</option>
+                <option value="cpf">CPF</option>
+                <option value="cnpj">CNPJ</option>
+                <option value="telefone">Telefone (celular com DDD)</option>
+                <option value="email">E-mail</option>
+                <option value="aleatoria">Chave aleatória</option>
+              </select>
+              <p class="hint adm-pix-aviso-tipo" id="config-pix-aviso-tipo" role="alert" hidden></p>
+            </div>
+            <div class="field">
               <label class="field__label" for="config-pix-chave">Chave PIX da Cafeteria (CNPJ, CPF, E-mail, Celular ou EVP)</label>
               <input class="field__input" type="text" id="config-pix-chave" placeholder="Ex: 00000000000191 ou pix@cafeteriadoteatro.com.br" />
             </div>
@@ -453,6 +465,17 @@
             </div>
           </div>
           <button type="button" class="btn btn--primary" id="btn-salvar-config-cashback">💾 Salvar Fidelidade & Cashback</button>
+        </div>
+
+        <!-- Compras por NF-e (CAF-000155) -->
+        <div class="config-section">
+          <div class="config-section__title">📥 Compras por NF-e (entrada de estoque por XML)</div>
+          <div class="field">
+            <label class="field__label" for="config-nfe-compra-cnpj">CNPJ da cafeteria (destinatário das notas de compra)</label>
+            <input class="field__input" type="text" id="config-nfe-compra-cnpj" inputmode="text" maxlength="18" autocomplete="off" />
+            <p class="hint">Enquanto estiver vazio, a importação de XML fica bloqueada. Só são aceitas notas emitidas para este CNPJ.</p>
+          </div>
+          <button type="button" class="btn btn--primary" id="btn-salvar-config-nfe-compra">💾 Salvar CNPJ</button>
         </div>
 
         <!-- Totem de Autoatendimento no Balcão (CAF-000040) -->

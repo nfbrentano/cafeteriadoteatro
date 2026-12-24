@@ -2,8 +2,17 @@
    ADMIN/AVALIACOES-ADMIN.JS — Gestão de Avaliações (CAF-000042)
    ========================================================= */
 
+import { hojeSP, inicioDoDiaSP } from '../utils/datas-sp.js';
+import { renderizarPaginacao } from '../utils/paginacao.js';
+
 (function () {
   'use strict';
+
+  // CAF-000139: lista paginada; indicadores sobre o período inteiro
+  const POR_PAGINA = 50;
+  const IDS_POR_CONSULTA = 200;
+  let paginaAtual = 0;
+  let sequenciaCarga = 0;
 
   let avaliacoesCache = [];
   let itensAvaliadosCache = [];
@@ -31,63 +40,96 @@
   }
 
   async function carregarDadosAvaliacoes() {
-    const sb = window.cafeteriaSupabase || window.supabaseClient;
+    const sb = window.getSupabase();
     if (!sb) return;
 
     const periodoVal = document.getElementById('aval-filtro-periodo')?.value || '30';
     const origemVal = document.getElementById('aval-filtro-origem')?.value || 'todas';
 
-    let query = sb
-      .from('avaliacoes')
-      .select('*, pedidos(id, numero_pedido, mesa_codigo, cliente_nome, total, created_at)')
-      .order('created_at', { ascending: false });
+    const sequencia = ++sequenciaCarga;
+    const montarConsulta = () => {
+      let query = sb
+        .from('avaliacoes')
+        .select('*, pedidos(id, numero_pedido, mesa_codigo, cliente_nome, total, created_at)', { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false });
 
-    if (periodoVal !== 'todos') {
-      const dias = parseInt(periodoVal, 10) || 30;
-      const dtInicio = new Date(Date.now() - dias * 24 * 60 * 60 * 1000).toISOString();
-      query = query.gte('created_at', dtInicio);
-    }
+      if (periodoVal !== 'todos') {
+        const dias = parseInt(periodoVal, 10) || 30;
+        const dtInicio = new Date(Date.now() - dias * 24 * 60 * 60 * 1000).toISOString();
+        query = query.gte('created_at', dtInicio);
+      }
 
-    if (origemVal !== 'todas') {
-      query = query.eq('origem', origemVal);
-    }
+      if (origemVal !== 'todas') {
+        query = query.eq('origem', origemVal);
+      }
+      return query;
+    };
 
-    const { data: avals, error } = await query;
+    const { data: avals, error } = await window.cafeteriaDB.buscarEmLotes(montarConsulta);
+    if (sequencia !== sequenciaCarga) return;
     if (error) {
       console.error('Erro ao carregar avaliações:', error);
+      mostrarErroDeCarga();
       return;
     }
 
-    avaliacoesCache = avals || [];
-
-    // Busca avaliações por item correspondentes
-    const avalIds = avaliacoesCache.map(a => a.id);
-    if (avalIds.length > 0) {
-      const { data: itens } = await sb
+    // Busca avaliações por item correspondentes (ids em blocos: a URL tem limite)
+    const avalIds = (avals || []).map(a => a.id);
+    const itens = [];
+    for (let i = 0; i < avalIds.length; i += IDS_POR_CONSULTA) {
+      const bloco = avalIds.slice(i, i + IDS_POR_CONSULTA);
+      const res = await window.cafeteriaDB.buscarEmLotes(() => sb
         .from('avaliacao_itens')
-        .select('*')
-        .in('avaliacao_id', avalIds);
-      itensAvaliadosCache = itens || [];
-    } else {
-      itensAvaliadosCache = [];
+        .select('*', { count: 'exact' })
+        .in('avaliacao_id', bloco)
+        .order('id', { ascending: true }));
+      if (sequencia !== sequenciaCarga) return;
+      if (res.error) {
+        console.error('Erro ao carregar itens das avaliações:', res.error);
+        mostrarErroDeCarga();
+        return;
+      }
+      itens.push(...res.data);
     }
+
+    avaliacoesCache = avals || [];
+    itensAvaliadosCache = itens;
 
     atualizarAlertasHoje();
     renderizarPainelAvaliacoes();
   }
 
+  function mostrarErroDeCarga() {
+    const tbody = document.getElementById('aval-lista-tbody');
+    if (tbody) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#c62828;">Erro ao carregar avaliações. Tente atualizar.</td></tr>';
+    }
+    renderizarPaginacaoAvaliacoes(0);
+  }
+
+  function renderizarPaginacaoAvaliacoes(total) {
+    renderizarPaginacao(document.getElementById('aval-paginacao'), {
+      pagina: paginaAtual,
+      porPagina: POR_PAGINA,
+      total,
+      rotulo: 'avaliações',
+      aoMudar: (destino) => {
+        paginaAtual = destino;
+        renderizarListaComentarios();
+      }
+    });
+  }
+
   async function verificarAlertaAvaliacoesHoje() {
-    const sb = window.cafeteriaSupabase || window.supabaseClient;
+    const sb = window.getSupabase();
     if (!sb) return;
 
     try {
-      const inicioHoje = new Date();
-      inicioHoje.setHours(0, 0, 0, 0);
-
       const { data: baixasHoje, error } = await sb
         .from('avaliacoes')
         .select('id, nota_produto, nota_atendimento, comentario, created_at')
-        .gte('created_at', inicioHoje.toISOString())
+        .gte('created_at', inicioDoDiaSP(hojeSP()))
         .or('nota_produto.lte.2,nota_atendimento.lte.2');
 
       if (error) return;
@@ -242,12 +284,15 @@
       return new Date(b.created_at) - new Date(a.created_at);
     });
 
+    paginaAtual = Math.min(paginaAtual, Math.max(0, Math.ceil(lista.length / POR_PAGINA) - 1));
+    renderizarPaginacaoAvaliacoes(lista.length);
+
     if (!lista.length) {
       tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748b;">Nenhuma avaliação encontrada com os filtros selecionados.</td></tr>';
       return;
     }
 
-    tbody.innerHTML = lista.map(a => {
+    tbody.innerHTML = lista.slice(paginaAtual * POR_PAGINA, (paginaAtual + 1) * POR_PAGINA).map(a => {
       const dt = new Date(a.created_at).toLocaleString('pt-BR', {
         day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit'
       });
@@ -291,11 +336,21 @@
 
     tbody.querySelectorAll('.btn-ver-pedido-aval').forEach(btn => {
       btn.addEventListener('click', () => {
-        if (window.admin && typeof window.admin.navigateTo === 'function') {
-          window.admin.navigateTo('pedidos');
+        if (window.cafeteriaAdmin && typeof window.cafeteriaAdmin.navigateTo === 'function') {
+          window.cafeteriaAdmin.navigateTo('pedidos');
         }
       });
     });
+  }
+
+  function refiltrarLista() {
+    paginaAtual = 0;
+    renderizarListaComentarios();
+  }
+
+  function recarregarDoInicio() {
+    paginaAtual = 0;
+    carregarDadosAvaliacoes();
   }
 
   function bindEvents() {
@@ -304,12 +359,12 @@
 
     ['aval-filtro-periodo', 'aval-filtro-origem'].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.addEventListener('change', carregarDadosAvaliacoes);
+      if (el) el.addEventListener('change', recarregarDoInicio);
     });
 
     ['aval-filtro-nota', 'aval-ordem'].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.addEventListener('change', renderizarListaComentarios);
+      if (el) el.addEventListener('change', refiltrarLista);
     });
 
     const btnRefresh = document.getElementById('btn-atualizar-avaliacoes');
@@ -321,7 +376,7 @@
         const selNota = document.getElementById('aval-filtro-nota');
         if (selNota) {
           selNota.value = 'baixas';
-          renderizarListaComentarios();
+          refiltrarLista();
         }
       });
     }
@@ -329,8 +384,8 @@
     const btnDashIr = document.getElementById('btn-dash-ir-avaliacoes');
     if (btnDashIr) {
       btnDashIr.addEventListener('click', () => {
-        if (window.admin && typeof window.admin.navigateTo === 'function') {
-          window.admin.navigateTo('avaliacoes');
+        if (window.cafeteriaAdmin && typeof window.cafeteriaAdmin.navigateTo === 'function') {
+          window.cafeteriaAdmin.navigateTo('avaliacoes');
         }
       });
     }

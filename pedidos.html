@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://nyretgvzbnbtiyeioeju.supabase.co https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://nyretgvzbnbtiyeioeju.supabase.co wss://nyretgvzbnbtiyeioeju.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0 https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://nyretgvzbnbtiyeioeju.supabase.co https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://nyretgvzbnbtiyeioeju.supabase.co wss://nyretgvzbnbtiyeioeju.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self'; form-action 'self';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>PDV Barista | Cafeteria do Teatro</title>
   <meta name="robots" content="noindex, nofollow">
@@ -11,9 +11,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="PDV Barista">
-  <link rel="manifest" href="manifest.json">
+  <link rel="manifest" href="manifest-operacao-pdv.json" vite-ignore>
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <link rel="stylesheet" href="css/pedidos.css">
+  <link rel="stylesheet" href="css/opcoes-produto.css">
   <link rel="icon" type="image/png" href="assets/icons/favicon.png">
 </head>
 <body>
@@ -65,6 +66,9 @@
         <button id="btn-toggle-wake-lock" class="btn-sound-toggle" type="button" title="Tela sempre ligada" aria-label="Tela sempre ligada">
           🔆 <span class="wake-lock-label">Tela acesa</span>
         </button>
+        <button id="btn-display-cliente" class="btn-sound-toggle hidden" type="button" title="Display do cliente" aria-haspopup="dialog">
+          🖥️ <span class="display-cliente-label">Display</span>
+        </button>
         <button id="btn-offline-queue" class="btn-ghost-small btn--offline-queue hidden">
           0 Pendentes
         </button>
@@ -72,6 +76,9 @@
           <span id="conn-pulse-dot" class="pulse-dot" style="width: 8px; height: 8px; background-color: #4CAF50; border-radius: 50%; display: inline-block;"></span>
           <span id="conn-status-text" class="status-text" style="color: #fff;">Conectado</span>
         </div>
+        <a href="minha-escala.html" class="btn-sound-toggle" id="link-minha-escala" title="Minha escala" aria-label="Minha escala">
+          🗓️ <span class="sound-toggle-label">Minha escala</span>
+        </a>
         <span id="user-name">Carregando...</span>
         <button id="btn-logout" class="btn-logout">Sair</button>
       </div>
@@ -151,6 +158,7 @@
 
           <div class="search-wrap">
             <input type="search" id="product-search" placeholder="🔍 Buscar café, doce, salgado..." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" />
+            <button type="button" id="btn-modo-esgotados" class="btn-modo-esgotados hidden" aria-pressed="false" title="Marcar produtos como esgotados ou disponíveis">🚫 Esgotados</button>
           </div>
         </div>
 
@@ -183,98 +191,105 @@
         </div>
 
         <div class="cart-footer">
-          <div class="form-group" style="position: relative;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-              <label for="pedido-cliente-nome" style="margin-bottom: 0;">Nome do cliente (opcional):</label>
-              <button type="button" id="btn-abrir-cadastro-cliente" class="btn btn--secondary btn--sm btn--novo-cliente">➕ Cadastrar</button>
-            </div>
-
-            <!-- Badge de cliente cadastrado selecionado -->
-            <div id="cliente-selecionado-badge" style="display: none; align-items: center; justify-content: space-between; background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; font-size: 13px; color: #2e7d32; flex-wrap: wrap; gap: 4px;">
-              <div>
-                <span>👤 <strong id="cliente-selecionado-nome">Nome</strong> <small id="cliente-selecionado-tel" style="color: #4b5563; margin-left: 4px;"></small></span>
-                <div id="cliente-selecionado-conta" style="font-size: 11px; margin-top: 2px;"></div>
+          <button type="button" id="btn-cart-opcoes" class="cart-opcoes-toggle" aria-expanded="false" aria-controls="cart-opcoes">
+            <span class="cart-opcoes-toggle__titulo">Mais opções</span>
+            <span id="cart-opcoes-resumo" class="cart-opcoes-toggle__resumo">Cliente, viagem, observação, pagamento</span>
+            <span class="cart-opcoes-toggle__seta" aria-hidden="true">▼</span>
+          </button>
+          <div id="cart-opcoes" class="cart-opcoes" role="group" aria-label="Mais opções do pedido">
+            <div class="form-group" style="position: relative;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <label for="pedido-cliente-nome" style="margin-bottom: 0;">Nome do cliente (opcional):</label>
+                <button type="button" id="btn-abrir-cadastro-cliente" class="btn btn--secondary btn--sm btn--novo-cliente">➕ Cadastrar</button>
               </div>
-              <button type="button" id="btn-desvincular-cliente" class="btn-desvincular-cliente" title="Desvincular cliente">✕</button>
-            </div>
 
-            <div style="position: relative;">
-              <input type="text" id="pedido-cliente-nome" class="input-padrao" placeholder="Buscar cliente por nome ou celular..." maxlength="40" style="margin-bottom: 8px;" autocomplete="off">
-              <div id="sugestoes-clientes" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: #fff; border: 1px solid #d1d5db; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); max-height: 200px; overflow-y: auto; z-index: 1000;">
-                <!-- Resultados de sugestão de cliente -->
+              <!-- Badge de cliente cadastrado selecionado -->
+              <div id="cliente-selecionado-badge" style="display: none; align-items: center; justify-content: space-between; background: #e8f5e9; border: 1px solid #a5d6a7; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; font-size: 13px; color: #2e7d32; flex-wrap: wrap; gap: 4px;">
+                <div>
+                  <span>👤 <strong id="cliente-selecionado-nome">Nome</strong> <small id="cliente-selecionado-tel" style="color: #4b5563; margin-left: 4px;"></small></span>
+                  <div id="cliente-selecionado-conta" style="font-size: 11px; margin-top: 2px;"></div>
+                </div>
+                <button type="button" id="btn-desvincular-cliente" class="btn-desvincular-cliente" title="Desvincular cliente">✕</button>
               </div>
-            </div>
-            <input type="hidden" id="pedido-cliente-id" value="">
+
+              <div style="position: relative;">
+                <input type="text" id="pedido-cliente-nome" class="input-padrao" placeholder="Buscar cliente por nome ou celular..." maxlength="40" style="margin-bottom: 8px;" autocomplete="off">
+                <div id="sugestoes-clientes" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: #fff; border: 1px solid #d1d5db; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); max-height: 200px; overflow-y: auto; z-index: 1000;">
+                  <!-- Resultados de sugestão de cliente -->
+                </div>
+              </div>
+              <input type="hidden" id="pedido-cliente-id" value="">
             
-            <label class="payment-checkbox" style="margin-bottom: 8px; display: flex; align-items: center;">
-              <input type="checkbox" id="pedido-para-viagem" />
-              <span>🥡 <strong>Para viagem</strong> / Balcão</span>
-            </label>
+              <label class="payment-checkbox" style="margin-bottom: 8px; display: flex; align-items: center;">
+                <input type="checkbox" id="pedido-para-viagem" />
+                <span>🥡 <strong>Para viagem</strong> / Balcão</span>
+              </label>
 
-            <label class="payment-checkbox" style="margin-bottom: 8px; display: flex; align-items: center; color: #b7791f;">
-              <input type="checkbox" id="pedido-prioritario" />
-              <span>⚡ <strong>Prioritário</strong> (Urgência / Espetáculo)</span>
-            </label>
-            <div id="box-motivo-prioridade" style="display: none; margin-bottom: 12px; background: #fff8e6; padding: 8px 12px; border-radius: 6px; border: 1px solid #f39c12;">
-              <label for="pedido-prioridade-motivo" style="font-size: 12px; font-weight: bold; color: #b7791f; display: block; margin-bottom: 4px;">Motivo da prioridade:</label>
-              <select id="pedido-prioridade-motivo" class="input-padrao" style="font-size: 13px; padding: 6px 8px; width: 100%;">
-                <option value="Espetáculo">Espetáculo (Início em breve)</option>
-                <option value="Refazer">Refazer pedido / Erro anterior</option>
-                <option value="Reclamação">Reclamação / Cliente aguardando</option>
-                <option value="Outro">Outro motivo</option>
-              </select>
+              <label class="payment-checkbox" style="margin-bottom: 8px; display: flex; align-items: center; color: #b7791f;">
+                <input type="checkbox" id="pedido-prioritario" />
+                <span>⚡ <strong>Prioritário</strong> (Urgência / Espetáculo)</span>
+              </label>
+              <div id="box-motivo-prioridade" style="display: none; margin-bottom: 12px; background: #fff8e6; padding: 8px 12px; border-radius: 6px; border: 1px solid #f39c12;">
+                <label for="pedido-prioridade-motivo" style="font-size: 12px; font-weight: bold; color: #b7791f; display: block; margin-bottom: 4px;">Motivo da prioridade:</label>
+                <select id="pedido-prioridade-motivo" class="input-padrao" style="font-size: 13px; padding: 6px 8px; width: 100%;">
+                  <option value="Espetáculo">Espetáculo (Início em breve)</option>
+                  <option value="Refazer">Refazer pedido / Erro anterior</option>
+                  <option value="Reclamação">Reclamação / Cliente aguardando</option>
+                  <option value="Outro">Outro motivo</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:8px;">
+                <label for="pedido-obs" style="margin:0;">Observações gerais:</label>
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <label style="display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:#6b21a8; background:#f5f3ff; border:1px solid #ddd6fe; padding:2px 8px; border-radius:12px; cursor:pointer;" id="lbl-check-intervalo" title="Marcar pedido para retirada no intervalo do espetáculo">
+                    <input type="checkbox" id="check-pedido-intervalo" style="width:13px; height:13px;" />
+                    <span>🎭 Intervalo</span>
+                  </label>
+                  <button type="button" id="btn-voice-pedido-obs" class="btn-voice-dictation" title="Ditar observação por voz (pt-BR)">🎤 Ditar</button>
+                </div>
+              </div>
+              <textarea id="pedido-obs" placeholder="Ex: Entregar com rapidez, cliente com pressa..."></textarea>
+            </div>
+
+            <div class="payment-box">
+              <div class="payment-row">
+                <label for="pedido-pagamento">Pagamento:</label>
+                <select id="pedido-pagamento">
+                  <option value="">A definir / No fechamento</option>
+                  <option value="pix">PIX</option>
+                  <option value="dinheiro">Dinheiro</option>
+                  <option value="cartao_debito">Cartão Débito</option>
+                  <option value="cartao_credito">Cartão Crédito</option>
+                  <option value="conta_cliente">Conta do Cliente (Fiado / Crédito)</option>
+                  <option value="outros">Outros</option>
+                </select>
+              </div>
+
+              <label class="payment-checkbox">
+                <input type="checkbox" id="pedido-pago" />
+                <span>Marcar como <strong>Já Pago</strong></span>
+              </label>
+
+              <!-- Bloco de QR Code PIX no Balcão / Novo Pedido (CAF-000039) -->
+              <div id="pix-cart-preview" class="hidden" style="margin-top:10px; padding:10px; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; text-align:center;">
+                <div style="font-size:12px; font-weight:700; color:#166534; margin-bottom:6px;">
+                  💠 QR Code PIX (<span id="pix-cart-valor-lbl">R$ 0,00</span>)
+                </div>
+                <div id="pix-cart-qr-svg" style="width:140px; height:140px; margin:0 auto 8px auto; background:#fff; padding:6px; border-radius:8px; border:1px solid #bbf7d0; display:flex; align-items:center; justify-content:center;"></div>
+                <div id="pix-cart-aviso-sem-chave" class="hidden" style="font-size:11px; color:#b45309; margin-bottom:6px;">
+                  ⚠️ Configure a chave Pix no painel Admin → Configurações.
+                </div>
+                <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
+                  <button type="button" id="btn-pix-cart-copiar" class="btn btn--secondary btn--sm btn--pix-copy">📋 Copiar código</button>
+                  <button type="button" id="btn-pix-cart-fullscreen" class="btn btn--primary btn--sm btn--pix-fullscreen">📱 Mostrar ao cliente</button>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="form-group">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:8px;">
-              <label for="pedido-obs" style="margin:0;">Observações gerais:</label>
-              <div style="display:flex; align-items:center; gap:6px;">
-                <label style="display:inline-flex; align-items:center; gap:4px; font-size:12px; font-weight:700; color:#6b21a8; background:#f5f3ff; border:1px solid #ddd6fe; padding:2px 8px; border-radius:12px; cursor:pointer;" id="lbl-check-intervalo" title="Marcar pedido para retirada no intervalo do espetáculo">
-                  <input type="checkbox" id="check-pedido-intervalo" style="width:13px; height:13px;" />
-                  <span>🎭 Intervalo</span>
-                </label>
-                <button type="button" id="btn-voice-pedido-obs" class="btn-voice-dictation" title="Ditar observação por voz (pt-BR)">🎤 Ditar</button>
-              </div>
-            </div>
-            <textarea id="pedido-obs" placeholder="Ex: Entregar com rapidez, cliente com pressa..."></textarea>
-          </div>
-
-          <div class="payment-box">
-            <div class="payment-row">
-              <label for="pedido-pagamento">Pagamento:</label>
-              <select id="pedido-pagamento">
-                <option value="">A definir / No fechamento</option>
-                <option value="pix">PIX</option>
-                <option value="dinheiro">Dinheiro</option>
-                <option value="cartao_debito">Cartão Débito</option>
-                <option value="cartao_credito">Cartão Crédito</option>
-                <option value="conta_cliente">Conta do Cliente (Fiado / Crédito)</option>
-                <option value="outros">Outros</option>
-              </select>
-            </div>
-
-            <label class="payment-checkbox">
-              <input type="checkbox" id="pedido-pago" />
-              <span>Marcar como <strong>Já Pago</strong></span>
-            </label>
-
-            <!-- Bloco de QR Code PIX no Balcão / Novo Pedido (CAF-000039) -->
-            <div id="pix-cart-preview" class="hidden" style="margin-top:10px; padding:10px; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; text-align:center;">
-              <div style="font-size:12px; font-weight:700; color:#166534; margin-bottom:6px;">
-                💠 QR Code PIX (<span id="pix-cart-valor-lbl">R$ 0,00</span>)
-              </div>
-              <div id="pix-cart-qr-svg" style="width:140px; height:140px; margin:0 auto 8px auto; background:#fff; padding:6px; border-radius:8px; border:1px solid #bbf7d0; display:flex; align-items:center; justify-content:center;"></div>
-              <div id="pix-cart-aviso-sem-chave" class="hidden" style="font-size:11px; color:#b45309; margin-bottom:6px;">
-                ⚠️ Configure a chave Pix no painel Admin → Configurações.
-              </div>
-              <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
-                <button type="button" id="btn-pix-cart-copiar" class="btn btn--secondary btn--sm btn--pix-copy">📋 Copiar código</button>
-                <button type="button" id="btn-pix-cart-fullscreen" class="btn btn--primary btn--sm btn--pix-fullscreen">📱 Mostrar ao cliente</button>
-              </div>
-            </div>
-          </div>
-          
           <div id="pdv-sugestoes-upsell" class="pdv-sugestoes-upsell hidden" aria-label="Sugestões de itens"></div>
 
           <div class="cart-total">
@@ -285,6 +300,8 @@
             ⚡ Modo Offline: valor estimado (confirmado no envio)
           </div>
           
+          <div id="cart-bloqueio-motivo" class="cart-bloqueio-motivo hidden" role="status" aria-live="polite"></div>
+
           <button id="btn-enviar-pedido" class="btn-primary" disabled>
             Enviar para Cozinha
           </button>
@@ -311,6 +328,12 @@
       <div id="ptr-indicator" style="text-align: center; height: 0; overflow: hidden; transition: height 0.2s, opacity 0.2s; opacity: 0; display: flex; align-items: center; justify-content: center; color: #777; font-size: 14px; font-weight: 500;">
         <span>↻ Puxe para atualizar...</span>
       </div>
+      <!-- Pedidos prontos, sempre antes da grade de mesas (CAF-000165) -->
+      <section id="prontos-topo" class="prontos-topo hidden" aria-labelledby="prontos-topo-titulo">
+        <h3 id="prontos-topo-titulo">Prontos para servir</h3>
+        <div id="prontos-topo-lista" class="prontos-topo__lista"></div>
+      </section>
+
       <!-- Seção Superior: Visão Geral de Mesas -->
       <section class="mesas-section">
         <div class="section-header">
@@ -366,6 +389,7 @@
             <select id="modal-montagem-sabor-salgado" class="sabor-select"></select>
           </div>
         </div>
+        <div id="montagem-opcoes"></div>
         <div class="montagem-adicionais-list" id="montagem-adicionais-list">
           <!-- Checkboxes de adicionais via JS -->
         </div>
@@ -820,6 +844,23 @@
     </div>
   </div>
 
+  <!-- MODAL: DISPLAY DO CLIENTE (CAF-000145) -->
+  <div id="modal-display-cliente" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-display-cliente-titulo">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h4 id="modal-display-cliente-titulo">Display do cliente</h4>
+        <button type="button" id="btn-display-fechar" class="btn-close" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>Escolha a tela que este PDV vai alimentar.</p>
+        <div id="display-cliente-lista" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-display-desligar" class="btn btn--ghost btn--md hidden">Desligar o display deste PDV</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL CADASTRO RÁPIDO DE CLIENTE (PDV) -->
   <div id="modal-cadastro-cliente" class="modal-overlay hidden" role="dialog" aria-modal="true" style="z-index: 2000;">
     <div class="modal-card" style="max-width: 420px; width: 90%; max-height: 90vh; overflow-y: auto; background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
@@ -945,6 +986,7 @@
   <script type="module" src="js/utils/datas-sp.js"></script>
   <script type="module" src="js/utils/error-reporter.js"></script>
   <script type="module" src="js/utils/alergenicos.js"></script>
+  <script type="module" src="js/utils/opcoes-produto.js"></script>
   <script type="module" src="js/utils/sugestoes.js"></script>
   <script type="module" src="js/pedidos.js"></script>
   <script defer src="js/sw-register.js"></script>

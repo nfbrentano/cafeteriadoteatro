@@ -22,6 +22,13 @@ const PUBLIC_ALLOWLIST = [
   'parear_totem',
   'validar_sessao_totem',
   'criar_pedido_totem',
+  // CAF-000168 (D01): o Totem roda como anon. A função é somente leitura e a primeira
+  // instrução valida o token do dispositivo (TOTEM_REVOGADO se ausente, inválido ou inativo).
+  'simular_pedido_totem',
+  // CAF-000145: display.html roda como anon pareado por token do dispositivo.
+  'parear_display',
+  'validar_sessao_display',
+  'registrar_cliente_display',
   'consultar_pedido_avaliacao',
   'registrar_avaliacao',
   'validar_cupom',

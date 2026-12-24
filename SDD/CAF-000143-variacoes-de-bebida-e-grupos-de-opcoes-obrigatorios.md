@@ -1,7 +1,7 @@
 # [FEAT] Variações de bebida e grupos de opções obrigatórios (tamanho, leite, shots, temperatura) com ficha técnica e "minha favorita"
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Em revisão
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -57,20 +57,20 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado o admin cadastrando o grupo "Tamanho" (mín. 1, máx. 1) com P, M (+R$ 2,00) e G (+R$ 4,00), quando salva, então o grupo e as opções ficam ligados ao produto na ordem definida.
-- [ ] **CA02:** Dado um Latte de R$ 12,00 com M (+2,00) e aveia (+3,00), quando o pedido é criado por qualquer canal, então o item é gravado com R$ 17,00 e as duas opções em `pedido_item_opcoes`.
-- [ ] **CA03:** Dado um payload com preço de R$ 12,00 para o mesmo latte com aveia, quando chega ao servidor, então o preço gravado é o calculado (R$ 15,00), não o enviado.
-- [ ] **CA04:** Dado um produto com grupo obrigatório, quando o pedido chega sem escolha nesse grupo ou com mais opções que o máximo, então o servidor rejeita com mensagem que cita o grupo.
-- [ ] **CA05:** Dado um latte cuja receita base usa 200 ml de leite integral e a opção aveia com ação `substituir`, quando o item é vendido, então o estoque baixa 200 ml de aveia e 0 ml de leite integral.
-- [ ] **CA06:** Dado o tamanho G com `fator` 1,5, quando vendido, então todos os insumos da receita base baixam 1,5 vez e o `custo_unitario` do item reflete isso.
-- [ ] **CA07:** Dado o seletor aberto no QR, quando o cliente vê as opções, então cada uma mostra o acréscimo ("+ R$ 3,00" ou "sem custo") antes de ser tocada, e o total se atualiza a cada escolha.
-- [ ] **CA08:** Dado o totem, quando o cliente tenta avançar sem escolher um grupo obrigatório, então o botão "Adicionar" fica desabilitado e o grupo pendente é indicado.
-- [ ] **CA09:** Dado um item com G, aveia e gelado, quando aparece no KDS, na comanda da estação e na etiqueta do copo, então as três opções aparecem e "aveia" e "gelado" ficam em destaque.
-- [ ] **CA10:** Dado o editor do admin, quando copio os grupos do Latte para o Cappuccino, então o Cappuccino recebe grupos e opções iguais, com IDs próprios.
-- [ ] **CA11:** Dado um cliente que salvou "Meu latte" e volta ao cardápio, quando toca em "repetir", então o item entra no carrinho com as mesmas opções e o preço atual.
-- [ ] **CA12:** Dado uma favorita com uma opção que foi desativada, quando o cliente toca em "repetir", então o sistema não adiciona o item e mostra qual opção precisa ser trocada.
-- [ ] **CA13:** Dado a opção "aveia" marcada como indisponível, quando o cliente abre o seletor, então ela aparece riscada e não pode ser escolhida; o produto continua à venda.
-- [ ] **CA14:** Dado um produto sem grupos, com adicionais ou meio a meio, quando vendido, então preço, baixa de estoque e impressão são idênticos aos de hoje (caso negativo).
+- [x] **CA01:** Dado o admin cadastrando o grupo "Tamanho" (mín. 1, máx. 1) com P, M (+R$ 2,00) e G (+R$ 4,00), quando salva, então o grupo e as opções ficam ligados ao produto na ordem definida.
+- [x] **CA02:** Dado um Latte de R$ 12,00 com M (+2,00) e aveia (+3,00), quando o pedido é criado por qualquer canal, então o item é gravado com R$ 17,00 e as duas opções em `pedido_item_opcoes`.
+- [x] **CA03:** Dado um payload com preço de R$ 12,00 para o mesmo latte com aveia, quando chega ao servidor, então o preço gravado é o calculado (R$ 15,00), não o enviado.
+- [x] **CA04:** Dado um produto com grupo obrigatório, quando o pedido chega sem escolha nesse grupo ou com mais opções que o máximo, então o servidor rejeita com mensagem que cita o grupo.
+- [x] **CA05:** Dado um latte cuja receita base usa 200 ml de leite integral e a opção aveia com ação `substituir`, quando o item é vendido, então o estoque baixa 200 ml de aveia e 0 ml de leite integral.
+- [x] **CA06:** Dado o tamanho G com `fator` 1,5, quando vendido, então todos os insumos da receita base baixam 1,5 vez e o `custo_unitario` do item reflete isso.
+- [x] **CA07:** Dado o seletor aberto no QR, quando o cliente vê as opções, então cada uma mostra o acréscimo ("+ R$ 3,00" ou "sem custo") antes de ser tocada, e o total se atualiza a cada escolha.
+- [x] **CA08:** Dado o totem, quando o cliente tenta avançar sem escolher um grupo obrigatório, então o botão "Adicionar" fica desabilitado e o grupo pendente é indicado.
+- [x] **CA09:** Dado um item com G, aveia e gelado, quando aparece no KDS, na comanda da estação e na etiqueta do copo, então as três opções aparecem e "aveia" e "gelado" ficam em destaque.
+- [x] **CA10:** Dado o editor do admin, quando copio os grupos do Latte para o Cappuccino, então o Cappuccino recebe grupos e opções iguais, com IDs próprios.
+- [x] **CA11:** Dado um cliente que salvou "Meu latte" e volta ao cardápio, quando toca em "repetir", então o item entra no carrinho com as mesmas opções e o preço atual.
+- [x] **CA12:** Dado uma favorita com uma opção que foi desativada, quando o cliente toca em "repetir", então o sistema não adiciona o item e mostra qual opção precisa ser trocada.
+- [x] **CA13:** Dado a opção "aveia" marcada como indisponível, quando o cliente abre o seletor, então ela aparece riscada e não pode ser escolhida; o produto continua à venda.
+- [x] **CA14:** Dado um produto sem grupos, com adicionais ou meio a meio, quando vendido, então preço, baixa de estoque e impressão são idênticos aos de hoje (caso negativo).
 
 ## O que a atividade não inclui
 
@@ -89,10 +89,22 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | Tabelas próprias (proposta) ou generalizar `combo_grupos` para aceitar opção sem produto? | dev | Não | |
-| D02 | Os adicionais atuais que são "escolha" (leites) viram opções e saem de `adicionais`? | PO | Não | |
-| D03 | Quais tamanhos e preços reais, e a receita de cada um? | PO | Sim (para o piloto) | |
-| D04 | A favorita fica só no aparelho ou também no cadastro do cliente (exige consentimento, ver CAF-000132)? | PO | Não | |
+| D01 | Tabelas próprias (proposta) ou generalizar `combo_grupos` para aceitar opção sem produto? | dev | Não | Tabelas próprias (recomendação). `combo_grupos` não mudou. |
+| D02 | Os adicionais atuais que são "escolha" (leites) viram opções e saem de `adicionais`? | PO | Não | Aberta. Nada é migrado: os adicionais continuam como estão e o admin converte caso a caso. |
+| D03 | Quais tamanhos e preços reais, e a receita de cada um? | PO | Sim (para o piloto) | Aberta. Nenhum dado de exemplo foi criado; a funcionalidade fica inerte até o admin cadastrar grupos. |
+| D04 | A favorita fica só no aparelho ou também no cadastro do cliente (exige consentimento, ver CAF-000132)? | PO | Não | Por ora só no aparelho. `cliente_favoritos` não foi criada. |
+
+## Decisões da implementação (2026-12-24)
+
+- Grupos valem só para montagem simples. Combo e meio a meio não usam grupos. Item de combo que tenha grupo obrigatório não pede nem valida a escolha dentro do combo (RF10, P2; relacionado à D01 da CAF-000171).
+- O acréscimo entra no `preco_unitario`, como nos adicionais. O `preco_base` não muda, então promoções não descontam as opções.
+- O destaque no preparo é configurado por grupo (`destaque_preparo`): na tela sai com moldura e maiúsculas, na impressão em maiúsculas.
+- O `fator` multiplica só a ficha técnica (depois da substituição). Não multiplica revenda direta nem insumos somados.
+- RF08 parcial: a favorita é salva no aparelho e conferida com o cardápio lido do servidor; o preço e a validação finais são os da criação do pedido. A gravação em `cliente_favoritos` ficou de fora: as páginas públicas não têm identidade autenticada do cliente e usar o telefone como chave exporia favoritas de terceiros.
+- RF09: a opção é marcada como indisponível no editor do admin (permissão `produtos`). Não há atalho no PDV.
+- RNF02: com 4 grupos são 4 toques de escolha mais "Adicionar", depois de abrir o produto. Opção padrão reduz os toques.
+- Não coberto: CT09 (e2e) e conferência visual em navegador ou aparelho.
+- Publicação: aplicar a migration 143 (depois da 168 e da 171) antes do front, que passa a ler `pedido_item_opcoes` no KDS, PDV e Admin.
 
 ## Sugestões de casos de teste
 

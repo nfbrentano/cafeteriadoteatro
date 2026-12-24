@@ -125,7 +125,9 @@
       aviso_especial: document.getElementById('h-aviso').value
     };
 
+    const textoOriginal = btn.textContent;
     btn.disabled = true;
+    btn.textContent = 'Salvando...';
     try {
       await window.cafeteriaDB.hours.update(data);
       admin.toast('Sucesso', 'Horários salvos.', 'success');
@@ -135,6 +137,7 @@
       admin.toast('Erro', 'Falha ao salvar horários.', 'error');
     } finally {
       btn.disabled = false;
+      btn.textContent = textoOriginal;
     }
   }
 
@@ -157,7 +160,7 @@
         <td>${p.start_date || p.inicio || '-'} a ${p.end_date || p.fim || '-'}</td>
         <td>${p.active ? '<span class="status-pill status-pill--ativo">Ativa</span>' : '<span class="status-pill status-pill--inativo">Pausada</span>'}</td>
         <td>
-          <button class="btn btn--icon" data-action="admin-delete-promo" data-id="${p.id}" title="Excluir">🗑️</button>
+          <button class="btn btn--icon" aria-label="Excluir ${window.escapeHtml(p.title)}" data-action="admin-delete-promo" data-id="${p.id}" aria-label="Excluir ${window.escapeHtml(p.title)}" title="Excluir">🗑️</button>
         </td>
       </tr>`).join('');
 
@@ -513,7 +516,9 @@
 
       btnSalvarConfigCaixa?.addEventListener('click', async () => {
         const val = Math.max(0, parseFloat(inputLimiteCaixa?.value) || 0);
+        const textoOriginal = btnSalvarConfigCaixa.textContent;
         btnSalvarConfigCaixa.disabled = true;
+        btnSalvarConfigCaixa.textContent = 'Salvando...';
         try {
           const { error } = await window.cafeteriaSupabase
             .from('configuracoes_sistema')
@@ -532,12 +537,15 @@
           admin.toast('Erro', 'Falha ao salvar limite de diferença.', 'error');
         } finally {
           btnSalvarConfigCaixa.disabled = false;
+          btnSalvarConfigCaixa.textContent = textoOriginal;
         }
       });
 
       // --- CAF-000039 / CAF-000123: PIX QR CODE (BR CODE EMV) E TAXAS DE PAGAMENTO ---
       const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const inputPixChave = document.getElementById('config-pix-chave');
+      const selectPixTipo = document.getElementById('config-pix-tipo');
+      const avisoPixTipo = document.getElementById('config-pix-aviso-tipo');
       const inputPixRecebedor = document.getElementById('config-pix-recebedor');
       const inputPixCidade = document.getElementById('config-pix-cidade');
       const togglePixImprimir = document.getElementById('config-pix-imprimir-conta');
@@ -622,14 +630,27 @@
         }
       });
 
+      // CAF-000142: chave salva antes do tipo existir pede confirmação; o QR não muda até lá
+      function atualizarAvisoTipoPix(chaveSalva, tipoSalvo) {
+        if (!avisoPixTipo) return;
+        const pendente = Boolean(chaveSalva) && !tipoSalvo;
+        avisoPixTipo.hidden = !pendente;
+        if (!pendente) {
+          avisoPixTipo.textContent = '';
+          return;
+        }
+        const emUso = window.cafeteriaPix?.normalizarChavePix(chaveSalva) || chaveSalva;
+        avisoPixTipo.textContent = `⚠️ Confirme o tipo da chave Pix e salve. Até lá o QR Code continua usando: ${emUso}. Confira se é a chave certa.`;
+      }
+
       async function carregarConfigPixETaxas() {
         if (!window.cafeteriaSupabase) return;
         try {
-          const { data: pixRows } = await window.cafeteriaSupabase
+          const { data: pixRows, error: pixErro } = await window.cafeteriaSupabase
             .from('configuracoes_sistema')
             .select('chave, valor')
             .in('chave', [
-              'pix_chave', 'pix_nome_recebedor', 'pix_cidade', 'pix_imprimir_na_conta',
+              'pix_chave', 'pix_tipo_chave', 'pix_nome_recebedor', 'pix_cidade', 'pix_imprimir_na_conta',
               'pix_dinamico_ativo', 'pix_psp_provedor', 'pix_exigir_pagamento_kds',
               'pix_expiracao_totem_min', 'pix_expiracao_online_min'
             ]);
@@ -637,6 +658,7 @@
           (pixRows || []).forEach((r) => {
             const valStr = typeof r.valor === 'string' ? r.valor : (r.valor !== null && r.valor !== undefined ? String(r.valor).replace(/^"|"$/g, '') : '');
             if (r.chave === 'pix_chave' && inputPixChave) inputPixChave.value = valStr;
+            if (r.chave === 'pix_tipo_chave' && selectPixTipo) selectPixTipo.value = valStr;
             if (r.chave === 'pix_nome_recebedor' && inputPixRecebedor) inputPixRecebedor.value = valStr || 'CAFETERIA DO TEATRO';
             if (r.chave === 'pix_cidade' && inputPixCidade) inputPixCidade.value = valStr || 'LAJEADO';
             if (r.chave === 'pix_imprimir_na_conta' && togglePixImprimir) {
@@ -658,6 +680,7 @@
               inputPixExpiracaoOnline.value = valStr || '30';
             }
           });
+          if (!pixErro) atualizarAvisoTipoPix((inputPixChave?.value || '').trim(), selectPixTipo?.value || '');
         } catch (err) {
           console.warn('Erro ao carregar configurações Pix:', err);
         }
@@ -708,8 +731,19 @@
 
       btnSalvarPix?.addEventListener('click', async () => {
         const chave = (inputPixChave?.value || '').trim();
+        const tipoChave = chave ? (selectPixTipo?.value || '') : '';
         const recebedor = (inputPixRecebedor?.value || 'CAFETERIA DO TEATRO').trim().slice(0, 25);
-        const cidade = (inputPixCidade?.value || 'LAJEADO').trim().slice(0, 15);
+        const cidade = (inputPixCidade?.value || '').trim().slice(0, 15) || 'LAJEADO';
+
+        if (chave) {
+          const conferida = window.cafeteriaPix?.validarChavePix(chave, tipoChave)
+            || { ok: false, erro: 'Módulo Pix (pix-brcode.js) não carregado.' };
+          if (!conferida.ok) {
+            admin.toast('Chave Pix não salva', conferida.erro, 'error');
+            (tipoChave ? inputPixChave : selectPixTipo)?.focus();
+            return;
+          }
+        }
         const imprimir = Boolean(togglePixImprimir?.checked);
         const dinamicoAtivo = Boolean(inputPixDinamicoAtivo?.checked);
         const pspProvedor = selectPixPspProvedor?.value || 'sandbox';
@@ -717,10 +751,13 @@
         const expTotem = parseInt(inputPixExpiracaoTotem?.value || '10', 10);
         const expOnline = parseInt(inputPixExpiracaoOnline?.value || '30', 10);
 
+        const textoOriginal = btnSalvarPix.textContent;
         btnSalvarPix.disabled = true;
+        btnSalvarPix.textContent = 'Salvando...';
         try {
           const payload = [
             { chave: 'pix_chave', valor: chave, updated_at: new Date().toISOString() },
+            { chave: 'pix_tipo_chave', valor: tipoChave, updated_at: new Date().toISOString() },
             { chave: 'pix_nome_recebedor', valor: recebedor, updated_at: new Date().toISOString() },
             { chave: 'pix_cidade', valor: cidade, updated_at: new Date().toISOString() },
             { chave: 'pix_imprimir_na_conta', valor: imprimir, updated_at: new Date().toISOString() },
@@ -744,13 +781,22 @@
               console.warn('Aviso ao renovar cache Pix:', cacheErr);
             }
           }
+          atualizarAvisoTipoPix(chave, tipoChave);
           admin.toast('Sucesso', 'Configurações Pix salvas com sucesso!', 'success');
         } catch (err) {
           console.error('Erro ao salvar configurações Pix:', err);
           admin.toast('Erro', 'Não foi possível salvar configurações Pix.', 'error');
         } finally {
           btnSalvarPix.disabled = false;
+          btnSalvarPix.textContent = textoOriginal;
         }
+      });
+
+      // A pré-visualização mostra o que está no formulário; ao editar, deixa de valer
+      [inputPixChave, selectPixTipo, inputPixRecebedor, inputPixCidade].forEach((campo) => {
+        campo?.addEventListener('input', () => {
+          if (previewPixBox) previewPixBox.style.display = 'none';
+        });
       });
 
       btnTestarPix?.addEventListener('click', () => {
@@ -759,38 +805,62 @@
           admin.toast('Chave Pix vazia', 'Informe uma chave Pix para testar o QR Code.', 'error');
           return;
         }
+        const tipo = selectPixTipo?.value || '';
         const recebedor = (inputPixRecebedor?.value || 'CAFETERIA DO TEATRO').trim();
-        const cidade = (inputPixCidade?.value || 'FORTALEZA').trim();
+        const cidade = (inputPixCidade?.value || '').trim() || 'LAJEADO';
 
         if (!window.cafeteriaPix) {
           admin.toast('Erro', 'Módulo Pix (pix-brcode.js) não carregado.', 'error');
           return;
         }
 
+        const recusar = (mensagem) => {
+          admin.toast('Erro no Pix', mensagem, 'error');
+          if (previewPixBox) {
+            previewPixBox.style.display = 'none';
+            previewPixBox.innerHTML = '';
+          }
+        };
+
+        const conferida = window.cafeteriaPix.validarChavePix(chave, tipo);
+        if (!conferida.ok) {
+          recusar(conferida.erro);
+          return;
+        }
+
         const res = window.cafeteriaPix.gerarPayloadPix({
           chave,
+          tipo,
           recebedor,
           cidade,
           valor: 1.00,
           txid: 'TESTE01'
         });
-
-        if (!res || !res.ok) {
-          admin.toast('Erro no Pix', (res && res.erro) || 'Chave Pix inválida ou erro na formatação.', 'error');
-          if (previewPixBox) previewPixBox.style.display = 'none';
+        const lido = res?.ok ? window.cafeteriaPix.decodificarPayloadPix(res.payload) : null;
+        if (!lido) {
+          recusar(res?.erro || 'Chave Pix inválida ou erro na formatação.');
           return;
         }
 
         const brCode = res.payload;
         const svgHtml = window.cafeteriaPix.gerarQrSvg(brCode, 4);
+        const linhas = [
+          ['tipo', 'Tipo', window.cafeteriaPix.TIPOS_CHAVE_PIX[tipo]],
+          ['chave', 'Chave', lido.chave],
+          ['recebedor', 'Recebedor', lido.recebedor],
+          ['cidade', 'Cidade', lido.cidade]
+        ];
 
         if (previewPixBox) {
           previewPixBox.style.display = 'block';
           previewPixBox.innerHTML = `
             <div style="font-weight:700; margin-bottom:6px; color:#0f766e;">QR Code Pix de Teste (R$ 1,00)</div>
-            ${res.chave ? `<div style="font-size:0.75rem; color:#64748b; margin-bottom:6px;">Chave: <strong>${res.chave}</strong></div>` : ''}
+            <dl style="display:inline-grid; grid-template-columns:auto auto; gap:2px 10px; text-align:left; font-size:0.8rem; margin:0 0 8px;">
+              ${linhas.map(([id, rotulo, valor]) => `<dt style="color:#64748b;">${rotulo}</dt><dd data-pix-campo="${id}" style="margin:0; font-weight:700;">${escHtml(valor)}</dd>`).join('')}
+            </dl>
+            <div></div>
             <div style="display:inline-block; background:#fff; padding:8px; border-radius:8px; border:1px solid #e2e8f0;">${svgHtml}</div>
-            <div style="margin-top:8px; font-family:monospace; font-size:0.72rem; word-break:break-all; background:#fff; padding:8px; border-radius:6px; border:1px solid #cbd5e1;">${brCode}</div>
+            <div style="margin-top:8px; font-family:monospace; font-size:0.72rem; word-break:break-all; background:#fff; padding:8px; border-radius:6px; border:1px solid #cbd5e1;">${escHtml(brCode)}</div>
           `;
         }
       });
@@ -800,7 +870,9 @@
         const rows = Array.from(tbodyTaxas.querySelectorAll('tr[data-codigo]'));
         if (!rows.length) return;
 
+        const textoOriginal = btnSalvarTaxas.textContent;
         btnSalvarTaxas.disabled = true;
+        btnSalvarTaxas.textContent = 'Salvando...';
         try {
           for (const tr of rows) {
             const forma = tr.getAttribute('data-forma') || tr.getAttribute('data-codigo');
@@ -827,6 +899,7 @@
           admin.toast('Erro', 'Não foi possível salvar as taxas de pagamento.', 'error');
         } finally {
           btnSalvarTaxas.disabled = false;
+          btnSalvarTaxas.textContent = textoOriginal;
         }
       });
 
@@ -946,7 +1019,9 @@
       }
 
       btnSalvarNfce?.addEventListener('click', async () => {
+        const textoOriginal = btnSalvarNfce.textContent;
         btnSalvarNfce.disabled = true;
+        btnSalvarNfce.textContent = 'Salvando...';
         try {
           const payload = [
             { chave: 'nfce_ativa', valor: inputNfceAtiva?.checked ?? true, updated_at: new Date().toISOString() },
@@ -968,6 +1043,7 @@
           admin.toast('Erro', 'Não foi possível salvar configurações fiscais: ' + (err.message || ''), 'error');
         } finally {
           btnSalvarNfce.disabled = false;
+          btnSalvarNfce.textContent = textoOriginal;
         }
       });
 
@@ -1078,7 +1154,9 @@
 
       btnSalvarOnline?.addEventListener('click', async () => {
         if (!window.cafeteriaSupabase) return;
+        const textoOriginal = btnSalvarOnline.textContent;
         btnSalvarOnline.disabled = true;
+        btnSalvarOnline.textContent = 'Salvando...';
         try {
           const payload = [
             { chave: 'pedido_online_ativo', valor: Boolean(toggleOnlineAtivo?.checked), updated_at: new Date().toISOString() },
@@ -1094,6 +1172,7 @@
           admin.toast('Erro', 'Falha ao salvar configurações online.', 'error');
         } finally {
           btnSalvarOnline.disabled = false;
+          btnSalvarOnline.textContent = textoOriginal;
         }
       });
 
@@ -1165,7 +1244,9 @@
       }
 
       btnSalvarEspetaculo?.addEventListener('click', async () => {
+        const textoOriginal = btnSalvarEspetaculo.textContent;
         btnSalvarEspetaculo.disabled = true;
+        btnSalvarEspetaculo.textContent = 'Salvando...';
         try {
           const payload = [
             { chave: 'espetaculo_ativo', valor: Boolean(toggleEspetaculoAtivo?.checked), updated_at: new Date().toISOString() },
@@ -1181,6 +1262,7 @@
           admin.toast('Erro', 'Não foi possível salvar o Modo Espetáculo.', 'error');
         } finally {
           btnSalvarEspetaculo.disabled = false;
+          btnSalvarEspetaculo.textContent = textoOriginal;
         }
       });
 
@@ -1217,7 +1299,9 @@
       }
 
       btnSalvarCashback?.addEventListener('click', async () => {
+        const textoOriginal = btnSalvarCashback.textContent;
         btnSalvarCashback.disabled = true;
+        btnSalvarCashback.textContent = 'Salvando...';
         try {
           const payload = [
             { chave: 'cashback_ativo', valor: Boolean(toggleCashbackAtivo?.checked), updated_at: new Date().toISOString() },
@@ -1232,6 +1316,7 @@
           admin.toast('Erro', 'Não foi possível salvar o Fidelidade & Cashback.', 'error');
         } finally {
           btnSalvarCashback.disabled = false;
+          btnSalvarCashback.textContent = textoOriginal;
         }
       });
 
@@ -1303,7 +1388,9 @@
 
       btnSalvarConfigTotem?.addEventListener('click', async () => {
         if (!window.cafeteriaSupabase) return;
+        const textoOriginal = btnSalvarConfigTotem.textContent;
         btnSalvarConfigTotem.disabled = true;
+        btnSalvarConfigTotem.textContent = 'Salvando...';
         try {
           const animId = selTotemAnimacaoCatalogo?.value || 'nenhuma';
           if (totemAnimacaoConfigAtual.tipo !== 'midia' || animId !== 'nenhuma') {
@@ -1324,6 +1411,7 @@
           admin.toast('Erro', 'Não foi possível salvar opções do Totem.', 'error');
         } finally {
           btnSalvarConfigTotem.disabled = false;
+          btnSalvarConfigTotem.textContent = textoOriginal;
         }
       });
 

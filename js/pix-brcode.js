@@ -47,7 +47,80 @@
     return r === parseInt(digits[10], 10);
   }
 
-  function normalizarChavePix(chaveRaw) {
+  // CAF-000142: tipo de chave escolhido pelo dono (configuracoes_sistema.pix_tipo_chave)
+  const TIPOS_CHAVE_PIX = Object.freeze({
+    cpf: 'CPF',
+    cnpj: 'CNPJ',
+    telefone: 'Telefone',
+    email: 'E-mail',
+    aleatoria: 'Chave aleatória'
+  });
+
+  const ERROS_CHAVE_PIX = Object.freeze({
+    cpf: 'CPF inválido: informe 11 dígitos com dígitos verificadores corretos.',
+    cnpj: 'CNPJ inválido: informe 14 dígitos com dígitos verificadores corretos.',
+    telefone: 'Telefone inválido: informe DDD + 9 dígitos do celular (ex: 51 99999-9999).',
+    email: 'E-mail inválido para chave Pix.',
+    aleatoria: 'Chave aleatória inválida: use o formato 00000000-0000-0000-0000-000000000000.'
+  });
+
+  const FORMATO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  function isCnpjValido(digits) {
+    if (!/^\d{14}$/.test(digits) || /^(\d)\1{13}$/.test(digits)) return false;
+    const digito = (tamanho) => {
+      let soma = 0;
+      let peso = tamanho - 7;
+      for (let i = 0; i < tamanho; i++) {
+        soma += parseInt(digits[i], 10) * peso;
+        peso = peso === 2 ? 9 : peso - 1;
+      }
+      const resto = soma % 11;
+      return resto < 2 ? 0 : 11 - resto;
+    };
+    return digito(12) === parseInt(digits[12], 10) && digito(13) === parseInt(digits[13], 10);
+  }
+
+  /**
+   * Confere a chave contra o tipo informado, sem adivinhar.
+   * Devolve { ok, chave } com a chave no formato do BR Code, ou { ok: false, erro }.
+   */
+  function validarChavePix(chaveRaw, tipo) {
+    if (!Object.hasOwn(TIPOS_CHAVE_PIX, tipo)) {
+      return { ok: false, erro: 'Escolha o tipo da chave Pix.' };
+    }
+    const raw = String(chaveRaw ?? '').trim();
+    if (!raw) return { ok: false, erro: 'Chave Pix não configurada.' };
+    const invalida = { ok: false, erro: ERROS_CHAVE_PIX[tipo] };
+    const digits = raw.replace(/\D/g, '');
+
+    if (tipo === 'cpf') {
+      return /^[\d.\-\s]+$/.test(raw) && isCpfValido(digits) ? { ok: true, chave: digits } : invalida;
+    }
+    if (tipo === 'cnpj') {
+      return /^[\d.\-/\s]+$/.test(raw) && isCnpjValido(digits) ? { ok: true, chave: digits } : invalida;
+    }
+    if (tipo === 'telefone') {
+      if (!/^\+?[\d\s().-]+$/.test(raw)) return invalida;
+      if (raw.startsWith('+') && !digits.startsWith('55')) return invalida;
+      // 13 dígitos = já veio com o 55; 11 dígitos = DDD (inclusive o 55) + celular
+      const nacional = digits.length === 13 && digits.startsWith('55') ? digits.slice(2) : digits;
+      return /^[1-9]{2}9\d{8}$/.test(nacional) ? { ok: true, chave: `+55${nacional}` } : invalida;
+    }
+    if (tipo === 'email') {
+      return raw.length <= 77 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)
+        ? { ok: true, chave: raw.toLowerCase() }
+        : invalida;
+    }
+    return FORMATO_UUID.test(raw) ? { ok: true, chave: raw.toLowerCase() } : invalida;
+  }
+
+  /**
+   * Com tipo: usa o tipo informado ('' quando a chave não corresponde).
+   * Sem tipo: regra antiga, mantida só até o tipo ser confirmado no admin.
+   */
+  function normalizarChavePix(chaveRaw, tipo) {
+    if (tipo) return validarChavePix(chaveRaw, tipo).chave || '';
     if (!chaveRaw) return '';
     const raw = String(chaveRaw).trim();
     if (!raw) return '';
@@ -121,8 +194,12 @@
   /**
    * Gera o payload BR Code Pix estático ("Copia e Cola") segundo especificação EMV do Bacen.
    */
-  function gerarPayloadPix({ chave, recebedor, cidade, valor, txid }) {
-    const chaveLimpa = normalizarChavePix(chave);
+  function gerarPayloadPix({ chave, tipo, recebedor, cidade, valor, txid }) {
+    if (tipo && String(chave ?? '').trim()) {
+      const conferida = validarChavePix(chave, tipo);
+      if (!conferida.ok) return { ok: false, erro: conferida.erro };
+    }
+    const chaveLimpa = normalizarChavePix(chave, tipo);
     if (!chaveLimpa) {
       return { ok: false, erro: 'Chave Pix não configurada.' };
     }
@@ -175,6 +252,36 @@
       cidade: cidadeLimpa,
       valor: numValor,
       txid: txidLimpo
+    };
+  }
+
+  /** Lê os campos TLV de um BR Code. Devolve null se estiver truncado ou com CRC errado. */
+  function decodificarPayloadPix(payload) {
+    const texto = String(payload ?? '');
+    if (texto.length < 8 || crc16CCITT(texto.slice(0, -4)) !== texto.slice(-4)) return null;
+
+    const lerCampos = (trecho) => {
+      const campos = {};
+      let i = 0;
+      while (i < trecho.length) {
+        const id = trecho.slice(i, i + 2);
+        const tamanho = Number(trecho.slice(i + 2, i + 4));
+        if (!Number.isInteger(tamanho) || i + 4 + tamanho > trecho.length) return null;
+        campos[id] = trecho.slice(i + 4, i + 4 + tamanho);
+        i += 4 + tamanho;
+      }
+      return campos;
+    };
+
+    const campos = lerCampos(texto);
+    const conta = campos && lerCampos(campos['26'] || '');
+    if (!conta) return null;
+    return {
+      chave: conta['01'] || '',
+      recebedor: campos['59'] || '',
+      cidade: campos['60'] || '',
+      valor: Number(campos['54'] || 0),
+      txid: lerCampos(campos['62'] || '')?.['05'] || ''
     };
   }
 
@@ -234,6 +341,7 @@
           .select('chave, valor')
           .in('chave', [
             'pix_chave',
+            'pix_tipo_chave',
             'pix_recebedor',
             'pix_nome_recebedor',
             'pix_cidade',
@@ -249,6 +357,7 @@
         if (Array.isArray(data) && data.length > 0) {
           const cfg = {
             chave: '',
+            tipoChave: '',
             recebedor: 'CAFETERIA DO TEATRO',
             cidade: 'LAJEADO',
             imprimirNaConta: true,
@@ -262,6 +371,7 @@
           data.forEach((row) => {
             const val = normalizarChaveConfig(row.valor, '');
             if (row.chave === 'pix_chave') cfg.chave = String(val || '');
+            if (row.chave === 'pix_tipo_chave') cfg.tipoChave = String(val || '');
             if (row.chave === 'pix_recebedor' || row.chave === 'pix_nome_recebedor') {
               if (val) cfg.recebedor = String(val);
             }
@@ -369,6 +479,7 @@
 
     const staticRes = gerarPayloadPix({
       chave: cfg.chave,
+      tipo: cfg.tipoChave,
       recebedor: cfg.recebedor,
       cidade: cfg.cidade,
       valor: numValor,
@@ -633,6 +744,7 @@
     const cfg = await obterConfigPix();
     const res = gerarPayloadPix({
       chave: cfg.chave,
+      tipo: cfg.tipoChave,
       recebedor: cfg.recebedor,
       cidade: cfg.cidade,
       valor,
@@ -713,6 +825,9 @@
     gerarQrDataUrl,
     crc16CCITT,
     normalizarChavePix,
+    validarChavePix,
+    decodificarPayloadPix,
+    TIPOS_CHAVE_PIX,
     normalizarTextoEmv,
     obterConfigPix,
     getPixConfig: obterConfigPix,

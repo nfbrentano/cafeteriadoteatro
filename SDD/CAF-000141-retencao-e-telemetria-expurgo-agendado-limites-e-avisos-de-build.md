@@ -1,7 +1,7 @@
 # [CHORE] Retenção e telemetria: expurgo agendado, limites de payload, contador via service role e avisos de lint/build
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Em revisão
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -54,19 +54,19 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado erros com 31 e 29 dias, quando o expurgo roda, então só o de 31 dias é apagado.
-- [ ] **CA02:** Dado acessos com 91 dias de um dia já consolidado em `contador`, quando o expurgo roda, então são apagados e o total do dia em `contador` não muda.
-- [ ] **CA03:** Dado acessos com 91 dias de um dia **sem** linha em `contador`, quando o expurgo roda, então não são apagados (caso negativo).
+- [x] **CA01:** Dado erros com 31 e 29 dias, quando o expurgo roda, então só o de 31 dias é apagado.
+- [x] **CA02:** Dado acessos com 91 dias de um dia já consolidado em `contador`, quando o expurgo roda, então são apagados e o total do dia em `contador` não muda.
+- [x] **CA03:** Dado acessos com 91 dias de um dia **sem** linha em `contador`, quando o expurgo roda, então não são apagados (caso negativo).
 - [ ] **CA04:** Dado o agendamento configurado, quando chega 00:10 de São Paulo, então consolidação e expurgo rodam e o resultado fica registrado (log do workflow ou `cron.job_run_details`).
-- [ ] **CA05:** Dado `p_metadados` de 50 KB, quando `anon` chama `registrar_erro_cliente`, então a linha gravada tem metadados ≤ 4 KB com `truncado = true` e a chamada devolve sucesso.
-- [ ] **CA06:** Dado 31 chamadas em 1 minuto com a mesma sessão, quando a 31ª chega, então ela não é gravada e a resposta não é erro.
-- [ ] **CA07:** Dado o PDV ou o totem aberto, quando a página carrega, então nenhuma linha é inserida em `acessos`.
-- [ ] **CA08:** Dado o cardápio aberto, quando a página carrega, então exatamente 1 linha é inserida com `pagina = '/cardapio.html'`.
-- [ ] **CA09:** Dado o papel `anon`, quando tenta `UPDATE contador SET quantidade_acessos = 0`, então recebe erro de permissão.
-- [ ] **CA10:** Dado o workflow do contador sem o secret da service role, quando roda, então falha com mensagem clara e não usa a chave anon.
-- [ ] **CA11:** Dado um `no-unused-vars` novo, quando o CI roda o lint, então o job falha.
-- [ ] **CA12:** Dado `npm run build`, quando termina, então não há aviso `COMMONJS_VARIABLE_IN_ESM` e os testes do caixa continuam passando.
-- [ ] **CA13:** Dado `npm run test:coverage`, quando roda, então `js/pix-brcode.js` aparece no relatório e a suíte falha se ficar abaixo de 90% de linhas.
+- [x] **CA05:** Dado `p_metadados` de 50 KB, quando `anon` chama `registrar_erro_cliente`, então a linha gravada tem metadados ≤ 4 KB com `truncado = true` e a chamada devolve sucesso.
+- [x] **CA06:** Dado 31 chamadas em 1 minuto com a mesma sessão, quando a 31ª chega, então ela não é gravada e a resposta não é erro.
+- [x] **CA07:** Dado o PDV ou o totem aberto, quando a página carrega, então nenhuma linha é inserida em `acessos`.
+- [x] **CA08:** Dado o cardápio aberto, quando a página carrega, então exatamente 1 linha é inserida com `pagina = '/cardapio.html'`.
+- [x] **CA09:** Dado o papel `anon`, quando tenta `UPDATE contador SET quantidade_acessos = 0`, então recebe erro de permissão.
+- [x] **CA10:** Dado o workflow do contador sem o secret da service role, quando roda, então falha com mensagem clara e não usa a chave anon.
+- [x] **CA11:** Dado um `no-unused-vars` novo, quando o CI roda o lint, então o job falha.
+- [x] **CA12:** Dado `npm run build`, quando termina, então não há aviso `COMMONJS_VARIABLE_IN_ESM` e os testes do caixa continuam passando.
+- [x] **CA13:** Dado `npm run test:coverage`, quando roda, então `js/pix-brcode.js` aparece no relatório e a suíte falha se ficar abaixo de 90% de linhas.
 
 ## O que a atividade não inclui
 
@@ -84,9 +84,38 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | O plano da Supabase tem pg_cron habilitável? Define RF02 (banco ou GitHub Actions) | dev | Não | |
-| D02 | Prazos de retenção (30 dias erros, 90 dias acessos brutos) estão bons? | PO | Não | |
-| D03 | Quem guarda a service role key e quem pode ver os secrets do repositório? | PO | Sim | |
+| D01 | O plano da Supabase tem pg_cron habilitável? Define RF02 (banco ou GitHub Actions) | dev | Não | Desconhecido em 2026-12-24. A migration agenda por pg_cron só se a extensão estiver disponível; o workflow `contador_diario.yml` faz o mesmo trabalho em qualquer caso (as rotinas podem rodar duas vezes sem duplicar dados). |
+| D02 | Prazos de retenção (30 dias erros, 90 dias acessos brutos) estão bons? | PO | Não | Adotada a recomendação: 30 e 90 dias. |
+| D03 | Quem guarda a service role key e quem pode ver os secrets do repositório? | PO | Sim | Não se decide por código: segue pendente com o PO. O workflow lê só `secrets.SUPABASE_SERVICE_ROLE_KEY` e falha com mensagem clara se faltar. Criar o secret é o passo manual 1 abaixo, antes de aplicar a migration. |
+
+## Notas de implementação (2026-12-24)
+
+**Passos manuais em produção, nesta ordem:**
+
+1. Criar o secret `SUPABASE_SERVICE_ROLE_KEY` (GitHub, *Settings > Secrets and variables > Actions*) **antes** de aplicar a migration que fecha o INSERT/UPDATE do `anon` em `contador`.
+2. Aplicar `supabase/migration_caf_000141_retencao_telemetria.sql`. A checagem de migrations do deploy a exige. Sem ela, o workflow novo falha no passo do expurgo.
+3. Fazer o merge e rodar o workflow uma vez por `workflow_dispatch`, conferindo o log (CA04, CT04). Se o pg_cron foi agendado, conferir também `cron.job_run_details`.
+
+**Escolhas de implementação:**
+
+- RF03: o marcador de metadados truncados mantém também `sessao`, para o limite por sessão não ser contornado com payload grande.
+- RF04: o navegador passou a enviar `p_metadados.sessao` (identificador aleatório por aba, em `sessionStorage`). Chamada sem sessão só entra no limite total. Nenhum IP é lido ou gravado.
+- RF06: INSERT/UPDATE também saíram de `authenticated`, porque a escrita é só pela consolidação.
+- RF09: o `module.exports` de `caixa-admin.js` já tinha saído na árvore antes desta atividade; ficou o teste.
+- RF10: `js/pix-brcode.js` passou de 72,56% para 97,64% de linhas.
+- RNF02: medido em PGlite local com 1 milhão de linhas em `acessos`, o expurgo apagou 686 mil em menos de 1 s.
+
+**Ficou aberto:**
+
+- CA04: falta observar uma execução agendada real; os testes cobrem o script do workflow com `curl` simulado.
+- Acessos com mais de 90 dias de dias nunca consolidados continuam na tabela (regra do CA03); o indicador "0 linhas com mais de 90 dias" depende de não haver buracos em `contador`.
+- `consolidar_contador_dia_anterior` continua executável por `anon` (lista da CAF-000126); com o workflow na service role, dá para revogar em outra atividade.
+- `privacidade.html` informa 6 meses para métricas e logs; alinhar com os prazos de 30/90 dias na CAF-000132.
+
+**Fora desta atividade, encontrado durante o trabalho:**
+
+- CSV de itens do admin (corrigido junto): lia `produto_nome`, `observacao` e `cortesia`, que não existem; o certo é `nome_produto`, `observacoes` e `cortesia_de_item_id`. `a.nome` e `a.preco` dos adicionais já batiam com o banco.
+- **Não corrigido:** KDS, impressão, detalhe do pedido no admin e parte das telas do PDV leem só `nome_adicional` em `pedido_item_adicionais`, cuja coluna é `nome`. Precisa de atividade própria.
 
 ## Sugestões de casos de teste
 

@@ -63,14 +63,14 @@
           });
 
           if (res && res.sucesso) {
-            mostrarFeedback(`✅ ${res.mensagem || 'Solicitação registrada com sucesso!'} Protocolo: <strong>${res.protocolo || 'LGPD-CONFIRMADO'}</strong>`, 'sucesso');
+            mostrarFeedback(`✅ ${window.escapeHtml(res.mensagem || 'Solicitação registrada com sucesso!')} Protocolo: <strong>${window.escapeHtml(res.protocolo || 'LGPD-CONFIRMADO')}</strong>`, 'sucesso');
             form.reset();
           } else {
-            mostrarFeedback(res?.mensagem || 'Não foi possível registrar sua solicitação. Tente novamente mais tarde.', 'erro');
+            mostrarFeedback(window.escapeHtml(res?.mensagem || 'Não foi possível registrar sua solicitação. Tente novamente mais tarde.'), 'erro');
           }
         } catch (err) {
           console.error('[Privacidade][CanalTitular]', err);
-          mostrarFeedback(err.message || 'Erro ao comunicar com o servidor. Tente novamente.', 'erro');
+          mostrarFeedback(window.escapeHtml(err.message || 'Erro ao comunicar com o servidor. Tente novamente.'), 'erro');
         } finally {
           if (btnSubmit) {
             btnSubmit.disabled = false;

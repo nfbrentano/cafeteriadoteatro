@@ -1,7 +1,7 @@
 # [UI] Usabilidade da Cozinha/KDS: tudo alcançável no celular, legível de longe e sem toque sem volta
 
-> **Status:** Rascunho
-> **Autor:** Natanael Brentano · **Revisor:** — · **Criada em:** 2026-12-23 · **Atualizada em:** 2026-12-23
+> **Status:** Em revisão
+> **Autor:** Natanael Brentano · **Revisor:** — · **Criada em:** 2026-12-23 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -71,27 +71,27 @@
 - [ ] **CA01:** Dado o KDS em 360 px, quando abro Ferramentas e toco "Esta Tela", então o menu fecha e a configuração aparece sobre o board, dentro da área visível, com "Salvar Configuração" alcançável por rolagem.
 - [ ] **CA02:** Dado o KDS em 360, 880 ou 1280 px, quando abro "Atalhos" ou "Histórico" e fecho por ✕, toque fora ou Esc, então a janela aparece por inteiro e, ao fechar, o board está como antes.
 - [ ] **CA03:** Dado um celular de 360 px, quando procuro o Histórico, então há um acesso visível de no mínimo 44 × 44 px que abre a lista, sem precisar aumentar a tela.
-- [ ] **CA04:** Dado um pedido já entregue no Histórico, quando toco "Reimprimir", então a comanda entra na fila de impressão ou aparece uma mensagem de erro; nunca fica sem resposta.
-- [ ] **CA05:** Dado 3 pedidos pendentes, quando abro ou recarrego o KDS em 860, 861, 880, 899 ou 900 px, então os pedidos aparecem sem nenhum toque.
-- [ ] **CA06:** Dado um celular, quando toco em qualquer controle de visão visível, então a visão correspondente é exibida; não há controle que só mude de cor.
+- [x] **CA04:** Dado um pedido já entregue no Histórico, quando toco "Reimprimir", então a comanda entra na fila de impressão ou aparece uma mensagem de erro; nunca fica sem resposta.
+- [x] **CA05:** Dado 3 pedidos pendentes, quando abro ou recarrego o KDS em 860, 861, 880, 899 ou 900 px, então os pedidos aparecem sem nenhum toque.
+- [x] **CA06:** Dado um celular, quando toco em qualquer controle de visão visível, então a visão correspondente é exibida; não há controle que só mude de cor.
 - [ ] **CA07:** Dado um pedido prioritário com adicionais, sabores e observação, quando aparece em qualquer coluna, então nomes, quantidades e complementos têm contraste ≥ 4,5:1 e o card continua identificável como prioritário sem depender só da cor.
-- [ ] **CA08:** Dado um card com selos de impressão (ambos os estados) e de retirada e os botões "Priorizar" e "Reimprimir", quando meço o contraste, então cada um tem ≥ 4,5:1.
-- [ ] **CA09:** Dado que rolei a fila até o 8º pedido por toque, quando chega um pedido novo, um item é atualizado e passam 60 s, então o card que eu via continua visível na mesma posição (a lista não volta ao primeiro).
-- [ ] **CA10:** Dado que não usei teclado, quando o board é desenhado, então nenhum card tem contorno de foco; quando pressiono uma seta, o foco aparece e a lista rola até ele, como hoje.
-- [ ] **CA11:** Dado um pedido em preparo com 1 de 3 itens marcado, quando toco "Pronto!" e em seguida "Desfazer" (disponível por ≥ 8 s), então o pedido volta a "Em Preparo" com o mesmo item marcado e os outros 2 desmarcados.
-- [ ] **CA12:** Dado um toque num item ou em "Marcar N como prontos", quando toco "Desfazer", então só os itens afetados por aquela ação voltam ao estado anterior, assim como o status dos pedidos.
-- [ ] **CA13:** Dado o aparelho sem rede, quando toco "Iniciar Preparo" ou "Pronto!", então o card volta à coluna anterior e um aviso de erro, visualmente diferente do aviso de item novo, permanece até eu fechar; o card não fica em "Prontos".
-- [ ] **CA14:** Dado um item cancelado no PDV seguido de um item adicionado em outra mesa, quando olho o KDS 1 minuto depois, então o aviso de cancelamento (mesa, número, quantidade e item) continua visível até eu tocar "Ciente".
-- [ ] **CA15:** Dado um pedido inteiro cancelado enquanto a fila está na tela, quando o aviso aparece, então o número e a mesa ficam identificados e os demais cards não mudam de posição por causa do aviso.
-- [ ] **CA16:** Dado a tela filtrada em "Bar", quando chega um pedido só de cozinha, então não há som, voz de chegada nem destaque.
-- [ ] **CA17:** Dado que estou na aba "Em Preparo", quando chega um pedido da minha estação, então a aba "Pendentes" e o card ficam destacados até eu abrir a aba e tocar no card ou iniciar o preparo.
-- [ ] **CA18:** Dado um pedido agendado, quando é criado fora da janela de antecedência, então não alerta; quando entra na janela, então alerta uma única vez.
-- [ ] **CA19:** Dado o som silenciado, quando olho a barra superior no celular, então vejo o estado "Mudo" sem abrir Ferramentas.
+- [x] **CA08:** Dado um card com selos de impressão (ambos os estados) e de retirada e os botões "Priorizar" e "Reimprimir", quando meço o contraste, então cada um tem ≥ 4,5:1.
+- [x] **CA09:** Dado que rolei a fila até o 8º pedido por toque, quando chega um pedido novo, um item é atualizado e passam 60 s, então o card que eu via continua visível na mesma posição (a lista não volta ao primeiro).
+- [x] **CA10:** Dado que não usei teclado, quando o board é desenhado, então nenhum card tem contorno de foco; quando pressiono uma seta, o foco aparece e a lista rola até ele, como hoje.
+- [x] **CA11:** Dado um pedido em preparo com 1 de 3 itens marcado, quando toco "Pronto!" e em seguida "Desfazer" (disponível por ≥ 8 s), então o pedido volta a "Em Preparo" com o mesmo item marcado e os outros 2 desmarcados.
+- [x] **CA12:** Dado um toque num item ou em "Marcar N como prontos", quando toco "Desfazer", então só os itens afetados por aquela ação voltam ao estado anterior, assim como o status dos pedidos.
+- [x] **CA13:** Dado o aparelho sem rede, quando toco "Iniciar Preparo" ou "Pronto!", então o card volta à coluna anterior e um aviso de erro, visualmente diferente do aviso de item novo, permanece até eu fechar; o card não fica em "Prontos".
+- [x] **CA14:** Dado um item cancelado no PDV seguido de um item adicionado em outra mesa, quando olho o KDS 1 minuto depois, então o aviso de cancelamento (mesa, número, quantidade e item) continua visível até eu tocar "Ciente".
+- [x] **CA15:** Dado um pedido inteiro cancelado enquanto a fila está na tela, quando o aviso aparece, então o número e a mesa ficam identificados e os demais cards não mudam de posição por causa do aviso.
+- [x] **CA16:** Dado a tela filtrada em "Bar", quando chega um pedido só de cozinha, então não há som, voz de chegada nem destaque.
+- [x] **CA17:** Dado que estou na aba "Em Preparo", quando chega um pedido da minha estação, então a aba "Pendentes" e o card ficam destacados até eu abrir a aba e tocar no card ou iniciar o preparo.
+- [x] **CA18:** Dado um pedido agendado, quando é criado fora da janela de antecedência, então não alerta; quando entra na janela, então alerta uma única vez.
+- [x] **CA19:** Dado o som silenciado, quando olho a barra superior no celular, então vejo o estado "Mudo" sem abrir Ferramentas.
 - [ ] **CA20:** Dado um card em 360 px, quando é exibido, então número e mesa têm ≥ 24 px, quantidade e nome do item ≥ 20 px e adicionais, sabores e observações ≥ 16 px, sem corte nem rolagem horizontal.
-- [ ] **CA21:** Dado um pedido do intervalo com `retirada_em` às 20h40, quando aparece no KDS, então o selo mostra 20:40; sem `retirada_em`, mostra "INTERVALO" sem horário inventado.
+- [x] **CA21:** Dado um pedido do intervalo com `retirada_em` às 20h40, quando aparece no KDS, então o selo mostra 20:40; sem `retirada_em`, mostra "INTERVALO" sem horário inventado.
 - [ ] **CA22:** Dado a Produção em 360 px com um grupo de 12 unidades de nome longo, quando é exibido, então quantidade e nome são legíveis por inteiro e o botão de lote não sobrepõe nem espreme o texto.
-- [ ] **CA23:** Dado um pedido agendado ainda não liberado, quando abro a Produção, então seus itens não entram nos totais nem são marcados pelo botão de lote.
-- [ ] **CA24:** Dado o filtro "Intervalo" ativo, nenhum pedido de intervalo pendente e 4 pendentes comuns, quando olho "Pendentes", então a tela informa que há 4 pedidos ocultos pelo filtro e oferece limpá-lo.
+- [x] **CA23:** Dado um pedido agendado ainda não liberado, quando abro a Produção, então seus itens não entram nos totais nem são marcados pelo botão de lote.
+- [x] **CA24:** Dado o filtro "Intervalo" ativo, nenhum pedido de intervalo pendente e 4 pendentes comuns, quando olho "Pendentes", então a tela informa que há 4 pedidos ocultos pelo filtro e oferece limpá-lo.
 - [ ] **CA25:** Dado o KDS após a mudança, quando rodo as suítes do KDS e uso os atalhos `←→↑↓`, `1-9`, `Enter`, `Backspace`, `P`, `C` e `?`, então o comportamento é o mesmo de antes e não há erro no console.
 
 ## O que a atividade não inclui
@@ -117,7 +117,7 @@
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
 | D01 | Hoje o KDS fica em celular na mão, celular ou tablet apoiado, ou TV? A que distância é lido? Define os tamanhos do CA20 | PO | Não | |
-| D02 | Concluir avisa o cliente na hora (voz, painel e Web Push). O "Desfazer" deve segurar a gravação por alguns segundos ou aceitar que o aviso já saiu? | PO | Sim (RF05) | |
+| D02 | Concluir avisa o cliente na hora (voz, painel e Web Push). O "Desfazer" deve segurar a gravação por alguns segundos ou aceitar que o aviso já saiu? | PO | Sim (RF05) | Provisória (2026-12-24), a confirmar pelo PO: segurar a gravação por 8 s. Ver "Decisões de implementação" |
 | D03 | RF01 a RF03 são defeitos que já afetam a operação. Saem antes, como um [FIX] separado? | PO/dev | Não | |
 | D04 | O "Ciente" de um cancelamento vale só para a tela tocada ou para todas as telas da estação? Sugestão: só a tela tocada | PO | Não | |
 | D05 | Produção usa `REPLICA IDENTITY` padrão em `pedidos` e `pedido_itens`? Isso confirma se os avisos de cancelamento e de pedido aprovado chegam hoje | dev | Não | |
@@ -140,6 +140,17 @@
 | CT12 | Produção no celular e agendados | e2e + integração | CA22, CA23 | Grupo de 12 com nome longo; agendado fora da janela | Layout íntegro; agendado fora dos totais |
 | CT13 | Vazio por filtro | integração | CA24 | Ativar "Intervalo" com 4 pendentes comuns | Contagem de ocultos e ação de limpar |
 | CT14 | Regressão | integração (`tests/caf-000030`, `-000088`, `-000096`, `-000103`, `-000134`) + manual com bump bar | CA25 | Rodar as suítes e os atalhos | Tudo passa, sem erro no console |
+
+## Decisões de implementação
+
+- **D02 (provisória):** só a ação que conclui o pedido é retida por 8 s; iniciar, marcar item e marcar lote sem conclusão são gravados na hora e desfeitos por regravação do estado anterior. A gravação retida fica no `localStorage` (`cafeteria_kds_conclusoes_retidas`) até o servidor confirmar, é antecipada quando a tela vai para segundo plano ou é fechada e é reenviada na próxima abertura ou quando a rede volta (validade de 12 h; depois disso, aviso para conferir o pedido). Sem rede no momento do toque, não há retenção: a gravação é tentada na hora. Consequência: o PDV, o painel e o aviso ao cliente recebem o "pronto" até 8 s depois do toque (o E2E CT03 passou a esperar 15 s).
+- **Item lançado durante a retenção:** a conclusão grava só os itens que estavam no toque, para o item novo não sair como pronto.
+- **D03:** RF01 a RF03 foram entregues junto com os demais, sem [FIX] separado.
+- **D04 (provisória):** o "Ciente" vale só para a tela tocada; o aviso sobrevive a recarregar a tela no mesmo dia.
+- **D05:** a detecção de cancelamento e o alerta de pedido novo comparam os dados da tela com os do servidor e não dependem de `payload.old` completo. Nenhuma migration.
+- **RF07:** o alarme de chegada toca quando o pedido entra na fila desta tela (inclusive agendado e recém-aprovado), não mais no evento de inserção.
+- **CA06:** abaixo de 900 px os botões "Pedidos" e "Produção" da sub-barra ficam ocultos; a navegação inferior faz essa troca.
+- **A conferir em aparelho (CAs sem marca):** tamanho e rolagem das janelas em 360, 880 e 1280 px (CA01, CA02), alvo do Histórico (CA03), contraste medido do card prioritário completo (CA07), tamanhos de letra na distância real (CA20), Produção em 360 px (CA22) e atalhos com bump bar e console (CA25).
 
 ## URL Complementar
 

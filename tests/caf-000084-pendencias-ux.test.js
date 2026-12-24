@@ -167,7 +167,8 @@ describe('CAF-000084: Pendências de UX, KDS e cardápio', () => {
       expect(pedidosAdminJs).toMatch(/pedido\.cliente_nome/i);
       expect(pedidosAdminJs).toMatch(/window\.escapeHtml\(pedido\.cliente_nome\)/i);
       expect(pedidosAdminJs).toMatch(/filterBusca/i);
-      expect(pedidosAdminJs).toMatch(/p\.cliente_nome.*toLowerCase\(\)\.includes\(termoBusca\)/i);
+      // CAF-000139: lista paginada, a busca por cliente passou a ser feita no servidor
+      expect(pedidosAdminJs).toMatch(/cliente_nome\.ilike\.%\$\{termo\}%/);
     });
   });
 

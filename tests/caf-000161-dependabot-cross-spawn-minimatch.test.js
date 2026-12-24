@@ -210,7 +210,7 @@ describe('CAF-000161: Resolução dos Alertas Dependabot #3, #4, #5, #7 e #8 (cr
       expect(errorCount).toBe(0);
     });
 
-    it('regra customizada local/no-bare-supabase-client de eslint.config.js aprova fallback seguro e rejeita acesso direto', async () => {
+    it('regra no-restricted-properties de eslint.config.js aprova getSupabase() e rejeita window.supabaseClient', async () => {
       const eslint = new ESLint({ cwd: process.cwd() });
       const virtualFile = path.resolve(process.cwd(), 'js/virtual-check-caf161.js');
 
@@ -219,10 +219,10 @@ describe('CAF-000161: Resolução dos Alertas Dependabot #3, #4, #5, #7 e #8 (cr
         { filePath: virtualFile }
       );
       expect(badResult.errorCount).toBe(1);
-      expect(badResult.messages[0].ruleId).toBe('local/no-bare-supabase-client');
+      expect(badResult.messages[0].ruleId).toBe('no-restricted-properties');
 
       const [goodResult] = await eslint.lintText(
-        'export function bom() { const sb = window.cafeteriaSupabase || window.supabaseClient; return sb.from("produtos"); }\n',
+        'export function bom() { const sb = window.getSupabase(); return sb.from("produtos"); }\n',
         { filePath: virtualFile }
       );
       expect(goodResult.errorCount).toBe(0);

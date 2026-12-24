@@ -73,8 +73,13 @@ export function formatIntervalBadge(pedido) {
 
   if (!isIntervalo) return '';
 
-  const horario = pedido.horario_retirada || '21:00';
-  return `<span class="badge-intervalo-teatro" style="background:#7c3aed; color:#fff; font-weight:800; font-size:11px; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px; margin-left:6px;">🎭 INTERVALO ${horario}</span>`;
+  // CAF-000166 (CA21): o horário vem de retirada_em; sem ele, nada é inventado
+  let horario = pedido.horario_retirada || '';
+  const retirada = pedido.retirada_em ? new Date(pedido.retirada_em) : null;
+  if (retirada && !Number.isNaN(retirada.getTime())) {
+    horario = retirada.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+  }
+  return `<span class="badge-intervalo-teatro" style="background:#7c3aed; color:#fff; font-weight:800; font-size:11px; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px; margin-left:6px;">🎭 INTERVALO${horario ? ` ${window.escapeHtml ? window.escapeHtml(horario) : horario}` : ''}</span>`;
 }
 
 export function calculateIntervalRetiradaEm(config, referenceDate = new Date()) {

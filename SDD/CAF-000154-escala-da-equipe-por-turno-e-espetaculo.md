@@ -1,7 +1,7 @@
 # [FEAT] Escala da equipe por turno/espetáculo
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Em revisão
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -53,17 +53,17 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado o gerente na tela de escala, quando cria turnos para 6 colaboradores na semana e publica, então a grade mostra todos os turnos e o status muda para "publicado".
-- [ ] **CA02:** Dado a semana anterior publicada, quando o gerente usa "copiar semana anterior", então os mesmos turnos são criados como "planejado" nas datas da nova semana.
-- [ ] **CA03:** Dado um colaborador já escalado das 14h às 20h, quando o gerente tenta outro turno das 19h às 23h no mesmo dia, então o sistema bloqueia por sobreposição.
-- [ ] **CA04:** Dado um turno que termina às 00:30 e outro que começa às 8:00 do mesmo dia, quando o gerente salva, então aparece o alerta de descanso inferior a 11 h (sem bloquear).
-- [ ] **CA05:** Dado 8 sábados com média de 30 pedidos entre 21h e 22h e 15 pedidos por pessoa/hora, quando o gerente abre a escala de sábado, então a sugestão para 21h–22h é de 2 pessoas.
-- [ ] **CA06:** Dado um sábado com espetáculo na agenda, quando a sugestão é calculada, então usa o histórico de dias de espetáculo e não o de sábados comuns.
-- [ ] **CA07:** Dado um colaborador logado no celular, quando abre "Minha escala", então vê só os próprios turnos da semana publicada.
-- [ ] **CA08:** Dado um pedido de troca aceito pelo colega, quando o gerente aprova, então o turno muda de dono, o status vira "trocado" e o histórico registra quem pediu, aceitou e aprovou.
-- [ ] **CA09:** Dado um mês com turnos publicados, quando o gerente exporta as horas, então o CSV traz horas por colaborador iguais à soma dos turnos (descontando cancelados).
-- [ ] **CA10:** Dado um barista sem `admin.escala`, quando tenta criar ou editar turno pela API, então recebe erro de permissão; dado um usuário anônimo, quando lê `escala_turnos`, então não recebe nenhuma linha.
-- [ ] **CA11:** Dado um operador sem turno escalado hoje, quando faz login no PDV, então entra normalmente (caso negativo: a escala não bloqueia).
+- [x] **CA01:** Dado o gerente na tela de escala, quando cria turnos para 6 colaboradores na semana e publica, então a grade mostra todos os turnos e o status muda para "publicado".
+- [x] **CA02:** Dado a semana anterior publicada, quando o gerente usa "copiar semana anterior", então os mesmos turnos são criados como "planejado" nas datas da nova semana.
+- [x] **CA03:** Dado um colaborador já escalado das 14h às 20h, quando o gerente tenta outro turno das 19h às 23h no mesmo dia, então o sistema bloqueia por sobreposição.
+- [x] **CA04:** Dado um turno que termina às 00:30 e outro que começa às 8:00 do mesmo dia, quando o gerente salva, então aparece o alerta de descanso inferior a 11 h (sem bloquear).
+- [x] **CA05:** Dado 8 sábados com média de 30 pedidos entre 21h e 22h e 15 pedidos por pessoa/hora, quando o gerente abre a escala de sábado, então a sugestão para 21h–22h é de 2 pessoas.
+- [x] **CA06:** Dado um sábado com espetáculo na agenda, quando a sugestão é calculada, então usa o histórico de dias de espetáculo e não o de sábados comuns.
+- [x] **CA07:** Dado um colaborador logado no celular, quando abre "Minha escala", então vê só os próprios turnos da semana publicada.
+- [x] **CA08:** Dado um pedido de troca aceito pelo colega, quando o gerente aprova, então o turno muda de dono, o status vira "trocado" e o histórico registra quem pediu, aceitou e aprovou.
+- [x] **CA09:** Dado um mês com turnos publicados, quando o gerente exporta as horas, então o CSV traz horas por colaborador iguais à soma dos turnos (descontando cancelados).
+- [x] **CA10:** Dado um barista sem `admin.escala`, quando tenta criar ou editar turno pela API, então recebe erro de permissão; dado um usuário anônimo, quando lê `escala_turnos`, então não recebe nenhuma linha.
+- [x] **CA11:** Dado um operador sem turno escalado hoje, quando faz login no PDV, então entra normalmente (caso negativo: a escala não bloqueia).
 
 ## O que a atividade não inclui
 
@@ -75,6 +75,22 @@
 
 - Integração com fornecedor de ponto certificado (RF08) e comparação escalado × realizado.
 - Aviso por push (CAF-000147) quando a escala é publicada ou uma troca é aprovada.
+
+## Decisões da implementação (2026-12-24)
+
+- **D02:** descanso mínimo de 11 h (citado em RF03), editável. Jornada diária máxima começa vazia: sem alerta até alguém preencher.
+- **D03:** "pedidos por pessoa/hora" começa vazio: a tela mostra a média histórica, mas não sugere quantidade.
+- **Jornada:** turnos do mesmo colaborador na mesma data formam uma jornada; o descanso é medido entre jornadas (o intervalo entre dois turnos do mesmo dia não conta).
+- **Cobertura por faixa:** a pessoa conta numa hora quando o turno cobre ao menos 30 minutos dela, inclusive turno que veio da véspera.
+- **Dia de espetáculo no histórico:** data que está na agenda ou que teve pedido marcado como intervalo/espetáculo. Dia sem nenhum pedido é tratado como fechado. Sem histórico do mesmo tipo, não há sugestão (não usa o outro tipo).
+- **Modo espetáculo (RF05):** a agenda liga o modo (CAF-000062) pelo botão "Ligar modo espetáculo", só no dia do espetáculo. Data futura ligaria o modo nas telas antes da hora. Não há acionamento automático.
+- **"Minha escala" (RF06):** página própria e protegida (`minha-escala.html`), com atalho no PDV, em vez de ficar dentro do PDV: o cargo Cozinha não tem `pdv.vender` e ficaria sem ver a própria escala.
+- **Permissão:** `admin.escala` é dada a Admin e Gerente; aparece no cadastro de cargos.
+- **Histórico:** turno publicado não é apagado, é cancelado. Mudar dono, data ou horário de um turno cancela o pedido de troca em aberto. O histórico da troca fica na própria linha (quem pediu, colega, quem decidiu e quando).
+- **Exportação (RF07):** soma turnos publicados e trocados pela data de início; planejados e cancelados ficam de fora.
+- **RNF03** (< 1 s com 20 colaboradores) não foi medido: precisa de navegador com dados reais.
+- **CT09:** não foi escrito e2e; CA11 é coberto por pgTAP (permissão do operador sem turno) e por teste de que o PDV não consulta a escala.
+- **RF08 (P2):** não implementado.
 
 ## Dúvidas em aberto
 

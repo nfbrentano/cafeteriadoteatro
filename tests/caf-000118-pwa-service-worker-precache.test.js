@@ -138,17 +138,15 @@ describe('CAF-000118: PWA — Service Worker, Precache e Versionamento', () => {
         expect(result.assetsList).toContain(page);
       }
 
-      // Garante presença de módulos críticos de js/utils
-      const requiredUtils = [
-        '/js/utils/conta-mesa.js',
-        '/js/utils/offline-queue.js',
-        '/js/utils/combos.js',
-        '/js/utils/datas-sp.js',
-        '/js/utils/error-reporter.js'
-      ];
-      for (const mod of requiredUtils) {
-        expect(result.assetsList).toContain(mod);
+      // CAF-000140 (RF02/CA03): os módulos críticos de js/utils viajam dentro dos bundles de assets/;
+      // o fonte cru, que nenhuma página referencia, não é mais publicado nem pré-carregado
+      const bundles = result.assetsList.filter((u) => /^\/assets\/.+\.js$/.test(u));
+      expect(bundles.some((u) => u.startsWith('/assets/pedidos-'))).toBe(true);
+      const codigo = bundles.map((u) => fs.readFileSync(path.join(distDir, u), 'utf8')).join('\n');
+      for (const marca of ['pedidos_offline', 'America/Sao_Paulo', 'registrar_erro_cliente']) {
+        expect(codigo, marca).toContain(marca);
       }
+      expect(result.assetsList.filter((u) => /^\/js\/(admin|pdv)\//.test(u))).toEqual([]);
     });
 
     it('CA03: dist/version.json é gerado com metadados corretos', () => {

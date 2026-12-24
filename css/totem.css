@@ -571,12 +571,12 @@ html, body.totem-body {
 }
 
 .totem-btn--pix-copy {
-  min-height: 40px;
+  min-height: 48px;
   font-size: 0.9rem;
 }
 
 .totem-btn--pix-regenerar {
-  min-height: 44px;
+  min-height: 64px;
   font-size: 0.95rem;
 }
 
@@ -762,7 +762,7 @@ html, body.totem-body {
 }
 
 .totem-btn--intervalo {
-  min-height: 44px;
+  min-height: 48px;
   background: #fff;
   color: #6b21a8;
   font-weight: 800;
@@ -776,8 +776,8 @@ html, body.totem-body {
 .totem-btn-limpar-busca {
   position: absolute;
   right: 8px;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 48px;
+  min-height: 48px;
   background: transparent;
   border: none;
   font-size: 1.2rem;
@@ -1024,5 +1024,355 @@ html, body.totem-body {
   .totem-bottom-bar {
     height: 96px;
     padding: 10px 24px;
+  }
+}
+
+/* ── CAF-000168: USABILIDADE DO TOTEM ── */
+.totem-btn-add:active,
+.totem-btn-a11y:active,
+.totem-choice-btn:active,
+.totem-btn-remover:active,
+.btn-rm-checkout-item:active,
+.totem-modal__close:active,
+.totem-cart-summary:active {
+  transform: scale(0.97);
+}
+
+.totem-btn-add.is-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.totem-btn-tela-cheia {
+  margin-top: 12px;
+}
+
+.totem-bottom-bar .totem-cart-summary {
+  background: transparent;
+  border: none;
+  padding: 0;
+  min-height: 64px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.totem-cart-ver {
+  font-size: calc(1rem * var(--totem-font-scale));
+  font-weight: 800;
+  text-decoration: underline;
+  color: var(--totem-primary);
+}
+
+.totem-preco-de {
+  font-size: 0.72em;
+  font-weight: 600;
+  color: var(--totem-text-sub);
+  margin-right: 6px;
+}
+
+.totem-estado {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 48px 24px;
+  color: var(--totem-text-sub);
+  font-size: calc(1.2rem * var(--totem-font-scale));
+}
+
+.totem-spinner {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto;
+  border: 6px solid var(--totem-border);
+  border-top-color: var(--totem-accent);
+  border-radius: 50%;
+  animation: totemGirar 0.9s linear infinite;
+}
+
+@keyframes totemGirar {
+  to { transform: rotate(360deg); }
+}
+
+.totem-resumo {
+  background: var(--totem-surface-alt);
+  border: 2px solid var(--totem-border);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.totem-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.totem-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--totem-surface);
+  border: 1px solid var(--totem-border);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+
+.totem-linha__nome {
+  font-weight: 800;
+}
+
+.totem-linha__det {
+  font-size: 0.85rem;
+  color: var(--totem-text-sub);
+}
+
+.totem-linha__obs {
+  font-size: 0.85rem;
+  color: #92400E;
+}
+
+body.totem-high-contrast .totem-linha__obs {
+  color: #FDE68A;
+}
+
+.totem-linha__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.totem-linha__qtd {
+  min-width: 32px;
+  text-align: center;
+  font-size: 1.4rem;
+  font-weight: 900;
+}
+
+.totem-linha__preco {
+  min-width: 90px;
+  text-align: right;
+  font-size: 1.05rem;
+}
+
+.totem-btn-remover {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid #FECACA;
+  background: #FEF2F2;
+  color: #B91C1C;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.totem-desconto,
+.totem-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.totem-desconto {
+  margin-top: 10px;
+  font-weight: 700;
+  color: var(--totem-success);
+}
+
+.totem-total {
+  border-top: 2px dashed var(--totem-border);
+  margin-top: 12px;
+  padding-top: 12px;
+  font-size: 1.4rem;
+  font-weight: 900;
+}
+
+.totem-aviso-promo,
+.totem-item-falta {
+  margin-top: 10px;
+  font-weight: 700;
+  color: var(--totem-text-sub);
+}
+
+.totem-item-falta {
+  margin: 0;
+  padding: 10px 24px;
+  text-align: center;
+}
+
+.totem-desfazer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 2px solid var(--totem-accent);
+  border-radius: 12px;
+  font-weight: 700;
+}
+
+.totem-vazio {
+  text-align: center;
+  color: var(--totem-text-sub);
+}
+
+.totem-field-erro {
+  margin-top: 8px;
+  font-size: calc(1.1rem * var(--totem-font-scale));
+  font-weight: 800;
+  color: var(--totem-danger);
+}
+
+.totem-sabores {
+  border: none;
+  margin: 0 0 18px;
+  padding: 0;
+}
+
+.totem-sabores legend {
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.totem-sabores label {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.totem-select {
+  width: 100%;
+  height: 64px;
+  border-radius: 14px;
+  border: 2px solid var(--totem-border);
+  padding: 0 14px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+/* Ordem de empilhamento dos diálogos */
+#totem-modal-item { z-index: 120; }
+.totem-modal-confirmacao { z-index: 350; }
+.totem-modal-inatividade { z-index: 450; }
+.totem-modal-erro { z-index: 460; }
+
+.totem-modal--aviso {
+  max-width: 520px;
+  padding: 32px 26px;
+  text-align: center;
+  overflow-y: auto;
+}
+
+.totem-modal--aviso h3 {
+  margin: 0 0 12px;
+  font-size: calc(1.5rem * var(--totem-font-scale));
+}
+
+.totem-modal--aviso p {
+  margin: 0 0 24px;
+  font-size: calc(1.15rem * var(--totem-font-scale));
+  line-height: 1.45;
+}
+
+.totem-aviso__icone {
+  font-size: 3rem;
+}
+
+.totem-aviso__acoes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.totem-privacidade {
+  text-align: left;
+  line-height: 1.5;
+}
+
+.totem-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 128px;
+  transform: translateX(-50%);
+  z-index: 130;
+  max-width: 90vw;
+  padding: 14px 24px;
+  border-radius: 999px;
+  background: #1E140C;
+  color: #FFF;
+  font-size: calc(1.1rem * var(--totem-font-scale));
+  font-weight: 800;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Tela da senha: tudo alcançável por rolagem, com as ações sempre à vista */
+.totem-modal--senha {
+  display: block;
+  overflow-y: auto;
+  max-height: 94dvh;
+}
+
+.totem-success-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--totem-surface);
+  padding: 10px 0 20px;
+}
+
+.totem-pix-status {
+  font-weight: 800;
+  color: #166534;
+  font-size: 0.95rem;
+  margin-bottom: 6px;
+}
+
+.totem-print-area {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 2mm;
+  }
+
+  html,
+  body.totem-body {
+    height: auto;
+    overflow: visible;
+    background: #FFF;
+  }
+
+  body.totem-body > *:not(.totem-print-area) {
+    display: none !important;
+  }
+
+  body.totem-body > .totem-print-area {
+    display: block;
+    color: #000;
+    font-family: monospace;
+    text-align: center;
+    padding: 8px;
+  }
+
+  .totem-print-senha {
+    font-size: 42px;
+    font-weight: bold;
+    margin: 10px 0;
+  }
+
+  .totem-print-rodape {
+    margin-top: 8px;
+    font-size: 11px;
   }
 }

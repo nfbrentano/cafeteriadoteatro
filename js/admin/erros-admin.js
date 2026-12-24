@@ -6,7 +6,6 @@
 (function () {
   'use strict';
 
-  let resumoCache = null;
   let listenersBound = false;
 
   function escapeHtml(str) {
@@ -60,7 +59,6 @@
   }
 
   async function carregarResumoErros() {
-    const container = document.getElementById('erros-tabela-body');
     const loadingEl = document.getElementById('erros-loading');
     const emptyEl = document.getElementById('erros-empty');
 
@@ -78,14 +76,13 @@
       }
 
       const resumo = await db.erros.obterResumo(periodoVal, telaVal === 'todas' ? null : telaVal);
-      resumoCache = resumo;
 
       atualizarCardsKPIs(resumo);
       renderizarTabela(resumo?.grupos || []);
     } catch (err) {
       console.error('[ErrosAdmin] Falha ao carregar erros:', err);
-      if (window.admin?.toast) {
-        window.admin.toast('Erro', 'Não foi possível carregar os registros de observabilidade.', 'error');
+      if (window.cafeteriaAdmin?.toast) {
+        window.cafeteriaAdmin.toast('Erro', 'Não foi possível carregar os registros de observabilidade.', 'error');
       }
     } finally {
       if (loadingEl) loadingEl.style.display = 'none';
@@ -177,8 +174,8 @@
   }
 
   async function limparErrosAntigos() {
-    if (!window.admin?.confirm) return;
-    const ok = await window.admin.confirm({
+    if (!window.cafeteriaAdmin?.confirm) return;
+    const ok = await window.cafeteriaAdmin.confirm({
       icon: '🧹',
       title: 'Limpar Logs Antigos',
       msg: 'Deseja expurgar todos os registros de erro com mais de 30 dias?',
@@ -190,14 +187,14 @@
 
     try {
       const removidos = await window.cafeteriaDB.erros.limparAntigos(30);
-      if (window.admin?.toast) {
-        window.admin.toast('Limpeza Concluída', `${removidos} registro(s) com mais de 30 dias foram removidos com sucesso.`, 'success');
+      if (window.cafeteriaAdmin?.toast) {
+        window.cafeteriaAdmin.toast('Limpeza Concluída', `${removidos} registro(s) com mais de 30 dias foram removidos com sucesso.`, 'success');
       }
       await carregarResumoErros();
     } catch (err) {
       console.error('[ErrosAdmin] Erro ao limpar:', err);
-      if (window.admin?.toast) {
-        window.admin.toast('Erro', 'Falha ao expurgar registros antigos.', 'error');
+      if (window.cafeteriaAdmin?.toast) {
+        window.cafeteriaAdmin.toast('Erro', 'Falha ao expurgar registros antigos.', 'error');
       }
     }
   }

@@ -1,6 +1,6 @@
 # [UI] Usabilidade do cardápio no celular: pedido pelo QR da mesa e retirada sem becos sem saída
 
-> **Status:** Rascunho
+> **Status:** Em revisão
 > **Autor:** Natanael Brentano · **Revisor:** · **Criada em:** 2026-12-23 · **Atualizada em:** 2026-12-23
 
 ## Detalhes da Atividade
@@ -61,23 +61,23 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado o pedido online com "Pix Online" e exigência de pagamento ativa, quando o cliente confirma, então vê o QR, o botão "Copiar Pix" e, na cobrança dinâmica, o tempo diminuindo em minutos e segundos.
-- [ ] **CA02:** Dado que a geração da cobrança falha, quando o acompanhamento abre, então o cliente lê o motivo em linguagem simples e a orientação para pagar no balcão com o número do pedido, sem instrução para usar QR (cenário de erro).
-- [ ] **CA03:** Dado o cardápio em PDF ativo, quando o cliente abre o link pelo QR da mesa, então consegue adicionar um item e chegar à confirmação; sem QR e com pedido online desligado, vê só o PDF (caso negativo).
+- [x] **CA01:** Dado o pedido online com "Pix Online" e exigência de pagamento ativa, quando o cliente confirma, então vê o QR, o botão "Copiar Pix" e, na cobrança dinâmica, o tempo diminuindo em minutos e segundos.
+- [x] **CA02:** Dado que a geração da cobrança falha, quando o acompanhamento abre, então o cliente lê o motivo em linguagem simples e a orientação para pagar no balcão com o número do pedido, sem instrução para usar QR (cenário de erro).
+- [x] **CA03:** Dado o cardápio em PDF ativo, quando o cliente abre o link pelo QR da mesa, então consegue adicionar um item e chegar à confirmação; sem QR e com pedido online desligado, vê só o PDF (caso negativo).
 - [ ] **CA04:** Dado uma tela de 360×640 com um item no carrinho e o WhatsApp ativo, quando o cliente toca qualquer ponto de "Ver Pedido"/"Finalizar Retirada", então o carrinho abre; no topo, o menu e as ações da mesa são tocáveis sem sobreposição.
-- [ ] **CA05:** Dado um carrinho salvo ontem com um produto hoje esgotado, quando o cliente abre o carrinho, então o item aparece pelo nome como indisponível, o envio fica bloqueado até removê-lo e um toque o remove.
-- [ ] **CA06:** Dado um carrinho salvo com preço antigo, quando o carrinho abre, então mostra o preço atual e avisa da mudança antes de permitir o envio.
-- [ ] **CA07:** Dado um item meio a meio no carrinho, quando o cliente muda a quantidade de 1 para 2, então vê os dois sabores, o subtotal e o total no botão atualizados; a quantidade fica entre 1 e 10 (caso-limite).
-- [ ] **CA08:** Dado o modo intervalo ativado, quando o cliente abre o carrinho, então vê "Reserva para o intervalo das HH:MM" no lugar de "O quanto antes"; ao cancelar, o pedido segue sem a marca de intervalo.
-- [ ] **CA09:** Dado o nome vazio, quando o cliente confirma, então o campo é destacado com a mensagem, recebe o foco e a mensagem permanece até a correção; nenhum pedido é enviado.
-- [ ] **CA10:** Dado a avaliação sem as duas notas, quando toca "Enviar Avaliação" no fim da tela, então o erro fica visível junto ao grupo que falta; ao escolher 4 estrelas, o leitor de tela anuncia a seleção.
-- [ ] **CA11:** Dado a mesa fora do horário, quando o cardápio abre, então mostra o aviso com o próximo horário e nenhum botão "Pedir"; dentro do horário, os botões aparecem.
-- [ ] **CA12:** Dado dois pedidos feitos no mesmo aparelho, quando abre o acompanhamento, então vê os dois com seus status; um pedido inexistente ou com mais de 12 h não gera atalho (caso-limite).
-- [ ] **CA13:** Dado a rede caída por mais de 30 s, quando o acompanhamento está aberto, então mostra "atualizado às HH:MM, tentando reconectar" e um único botão de fechar.
-- [ ] **CA14:** Dado que a consulta do catálogo falha, quando a página abre, então em até 10 s o carregamento dá lugar à mensagem com "Tentar novamente", que recarrega a lista quando a rede volta.
-- [ ] **CA15:** Dado o carrinho aberto, quando o cliente usa o "voltar" do celular, então o painel fecha, o cardápio permanece e os itens continuam no carrinho.
+- [x] **CA05:** Dado um carrinho salvo ontem com um produto hoje esgotado, quando o cliente abre o carrinho, então o item aparece pelo nome como indisponível, o envio fica bloqueado até removê-lo e um toque o remove.
+- [x] **CA06:** Dado um carrinho salvo com preço antigo, quando o carrinho abre, então mostra o preço atual e avisa da mudança antes de permitir o envio.
+- [x] **CA07:** Dado um item meio a meio no carrinho, quando o cliente muda a quantidade de 1 para 2, então vê os dois sabores, o subtotal e o total no botão atualizados; a quantidade fica entre 1 e 10 (caso-limite).
+- [x] **CA08:** Dado o modo intervalo ativado, quando o cliente abre o carrinho, então vê "Reserva para o intervalo das HH:MM" no lugar de "O quanto antes"; ao cancelar, o pedido segue sem a marca de intervalo.
+- [x] **CA09:** Dado o nome vazio, quando o cliente confirma, então o campo é destacado com a mensagem, recebe o foco e a mensagem permanece até a correção; nenhum pedido é enviado.
+- [x] **CA10:** Dado a avaliação sem as duas notas, quando toca "Enviar Avaliação" no fim da tela, então o erro fica visível junto ao grupo que falta; ao escolher 4 estrelas, o leitor de tela anuncia a seleção.
+- [x] **CA11:** Dado a mesa fora do horário, quando o cardápio abre, então mostra o aviso com o próximo horário e nenhum botão "Pedir"; dentro do horário, os botões aparecem.
+- [x] **CA12:** Dado dois pedidos feitos no mesmo aparelho, quando abre o acompanhamento, então vê os dois com seus status; um pedido inexistente ou com mais de 12 h não gera atalho (caso-limite).
+- [x] **CA13:** Dado a rede caída por mais de 30 s, quando o acompanhamento está aberto, então mostra "atualizado às HH:MM, tentando reconectar" e um único botão de fechar.
+- [x] **CA14:** Dado que a consulta do catálogo falha, quando a página abre, então em até 10 s o carregamento dá lugar à mensagem com "Tentar novamente", que recarrega a lista quando a rede volta.
+- [x] **CA15:** Dado o carrinho aberto, quando o cliente usa o "voltar" do celular, então o painel fecha, o cardápio permanece e os itens continuam no carrinho.
 - [ ] **CA16:** Dado o checkout num celular de 360 px, quando inspeciono campos e controles e rodo o axe, então atendem aos RNF01 e RNF03.
-- [ ] **CA17:** Dado um preço alterado no navegador, quando o pedido é enviado, então é gravado com o valor do banco, e nenhuma permissão nova para `anon` foi criada (caso negativo).
+- [x] **CA17:** Dado um preço alterado no navegador, quando o pedido é enviado, então é gravado com o valor do banco, e nenhuma permissão nova para `anon` foi criada (caso negativo).
 
 ## O que a atividade não inclui
 
@@ -100,11 +100,20 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | RF01 é defeito que pode deixar pedidos sem pagamento: sai antes numa SDD `[FIX]`? | PO/dev | Sim | |
-| D02 | O cardápio em PDF está ativo em produção? Define a urgência do RF02 | PO | Não | |
-| D03 | O WhatsApp deve sumir ou só subir quando há itens no carrinho? | PO/design | Não | |
-| D04 | 12 h é o prazo certo para manter pedidos no acompanhamento? | PO | Não | |
-| D05 | Na retirada imediata, o servidor grava o horário do intervalo quando o cliente reserva? Confirmar antes do RF05 | dev | Sim (para RF05) | |
+| D01 | RF01 é defeito que pode deixar pedidos sem pagamento: sai antes numa SDD `[FIX]`? | PO/dev | Sim | Não houve `[FIX]` separado: a correção do Pix sai junto desta SDD |
+| D02 | O cardápio em PDF está ativo em produção? Define a urgência do RF02 | PO | Não | Sem resposta. O RF02 foi implementado independentemente disso |
+| D03 | O WhatsApp deve sumir ou só subir quando há itens no carrinho? | PO/design | Não | Sobe: fica acima da barra do carrinho (o mesmo para o aviso de cookies e os toasts) |
+| D04 | 12 h é o prazo certo para manter pedidos no acompanhamento? | PO | Não | Adotado 12 h; falta o PO confirmar |
+| D05 | Na retirada imediata, o servidor grava o horário do intervalo quando o cliente reserva? Confirmar antes do RF05 | dev | Sim (para RF05) | Não grava. Ver "Decisões da implementação" |
+
+## Decisões da implementação
+
+- **D05 (verificado em `criar_pedido_online` e `criar_pedido_cliente`, migration CAF-000151):** no modo imediato o servidor grava `retirada_em = agora + tempo estimado` e ignora o horário do intervalo; o pedido de mesa não grava `retirada_em`. Sem migration: com a reserva ativa e o intervalo a pelo menos 11 minutos, o pedido online vai como `agendado` com `retirada_em` no horário do intervalo (mesmo caminho do PDV, CAF-000135); mais perto que isso, vai como imediato, mantendo `is_intervalo`. Consequências: a reserva passa a contar no limite de pedidos por janela e na validação de horário de funcionamento. Na mesa, o horário continua não sendo gravado.
+- **RF07/CA11:** a mesa só é bloqueada quando o servidor também recusaria o pedido (`pedido_cliente_exigir_horario` ou `loja_exigir_horario_qr` ligado, padrão desligado). Com a chave desligada, os botões continuam. Se o PO quiser bloquear sempre, é preciso ligar a chave.
+- **RF02:** quem pode pedir vê a lista e um botão "Ver cardápio em PDF"; quem não pode vê só o PDF, como antes.
+- **CAF-000168 (2 sabores no meio a meio):** a sugestão do carrinho abre a escolha dos sabores em vez de adicionar direto; carrinho antigo sem os 2 sabores aparece bloqueado para ser refeito.
+- **Pendente de verificação em navegador/aparelho:** CA04 (sobreposição real em 360×640), CA16 (ausência de rolagem horizontal em 360 px e zoom no iOS) e o gesto "voltar" em iOS e Android. Os testes cobrem classes, CSS, axe e o evento `popstate` simulado.
+- P2 não implementado.
 
 ## Sugestões de casos de teste
 

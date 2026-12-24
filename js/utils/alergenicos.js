@@ -50,6 +50,16 @@ export const AVISO_CONTAMINACAO_PADRAO =
 
 export const CHAVE_STORAGE_FILTRO = 'cafeteria_filtro_alergias';
 
+// CAF-000142: nomes, ícones e avisos vêm do banco; o padrão é escapar
+function escaparHtml(valor) {
+  return String(valor ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 /**
  * Verifica se um produto teve seus alergênicos revisados.
  */
@@ -178,10 +188,10 @@ export function calcularAlergenicosCombinados(alergenicosBase = [], adicionaisSe
  * Renderiza os badges visuais de alergênicos (WCAG AA e semânticos).
  */
 export function renderSelosHtml(alergenicos = [], options = {}) {
-  const { modoResumido = false, escapeFn = (t) => t } = options;
+  const { modoResumido = false, escapeFn = escaparHtml } = options;
   if (!Array.isArray(alergenicos) || alergenicos.length === 0) return '';
 
-  const esc = typeof escapeFn === 'function' ? escapeFn : (t) => t;
+  const esc = typeof escapeFn === 'function' ? escapeFn : escaparHtml;
 
   const badges = alergenicos.map(a => {
     const id = String(a.alergenico_id || a.id || '');
@@ -195,7 +205,7 @@ export function renderSelosHtml(alergenicos = [], options = {}) {
 
     return `
       <span class="${classeCss}" role="listitem" aria-label="${esc(textoBadge)}" data-alergenico="${esc(id)}">
-        <span class="selo-icone" aria-hidden="true">${icone}</span>
+        <span class="selo-icone" aria-hidden="true">${esc(icone)}</span>
         <span class="selo-texto">${esc(modoResumido ? nome : textoBadge)}</span>
       </span>
     `.trim();
@@ -208,8 +218,8 @@ export function renderSelosHtml(alergenicos = [], options = {}) {
  * Renderiza o aviso de contaminação cruzada para detalhes do produto.
  */
 export function renderAvisoContaminacaoHtml(avisoCustomizado = '', options = {}) {
-  const { escapeFn = (t) => t } = options;
-  const esc = typeof escapeFn === 'function' ? escapeFn : (t) => t;
+  const { escapeFn = escaparHtml } = options;
+  const esc = typeof escapeFn === 'function' ? escapeFn : escaparHtml;
   const texto = (avisoCustomizado && String(avisoCustomizado).trim()) || AVISO_CONTAMINACAO_PADRAO;
 
   return `
@@ -238,8 +248,8 @@ export function formatarAlergiasTexto(alergias = []) {
  * Gera alerta visual para KDS (Destaque em vermelho vibrante de alto contraste).
  */
 export function gerarHtmlAlertaKds(alergias = [], options = {}) {
-  const { escapeFn = (t) => t } = options;
-  const esc = typeof escapeFn === 'function' ? escapeFn : (t) => t;
+  const { escapeFn = escaparHtml } = options;
+  const esc = typeof escapeFn === 'function' ? escapeFn : escaparHtml;
   const texto = formatarAlergiasTexto(alergias);
   if (!texto) return '';
 

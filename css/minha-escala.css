@@ -1,0 +1,28 @@
+/* Minha escala (CAF-000154): pensada para o celular */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #f7f2eb; color: #1c1008; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; line-height: 1.4; }
+main { max-width: 640px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 15px; margin: 20px 0 8px; }
+.carregando { text-align: center; padding: 40px 16px; }
+.topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: #1c1008; color: #fff; }
+.topo > div { display: flex; gap: 8px; }
+.link-topo { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-content: center; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 8px; background: transparent; color: #fff; text-decoration: none; font: inherit; cursor: pointer; }
+.semana { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+button, input, select { min-height: 44px; font: inherit; }
+button { min-width: 44px; padding: 8px 14px; border: 1px solid #c9b79f; border-radius: 8px; background: #fff; color: inherit; cursor: pointer; }
+button.primario { background: #6b3f1d; border-color: #6b3f1d; color: #fff; }
+button:disabled { opacity: 0.6; }
+input, select { width: 100%; padding: 8px 10px; border: 1px solid #c9b79f; border-radius: 8px; background: #fff; }
+label { display: block; margin: 10px 0 4px; font-size: 13px; font-weight: 600; }
+ul { list-style: none; margin: 0; padding: 0; }
+li, .cartao { background: #fff; border: 1px solid #e4d8c8; border-radius: 10px; padding: 12px; margin-bottom: 8px; }
+li span, li strong { display: block; }
+.detalhe { font-size: 13px; color: #6d5a45; }
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.aviso { padding: 10px 12px; border-radius: 8px; background: #e7f3ec; }
+.aviso.erro { background: #fdecec; }
+.erro { color: #a11b1b; }
+.login { max-width: 360px; padding-top: 48px; }
+.login button { width: 100%; margin: 16px 0; }

@@ -1824,7 +1824,7 @@ body {
   /* Espaço para a barra do carrinho + navegação inferior */
   .products-grid {
     padding: 10px 12px calc(150px + env(safe-area-inset-bottom, 0px)) 12px;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     align-items: stretch;
   }
@@ -2422,7 +2422,7 @@ body {
 
 /* Responsividade Mobile-First (Base: telas estreitas 320px+) */
 .products-grid {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 8px 10px 100px 10px;
 }
@@ -2448,7 +2448,7 @@ body {
 
 @media (min-width: 360px) {
   .products-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -3729,3 +3729,236 @@ body {
   font-weight: 700;
   cursor: pointer;
 }
+
+/* =========================================================
+   CAF-000165: USABILIDADE DO GARÇOM
+   Base = celular; o bloco min-width: 900px devolve o desktop.
+   ========================================================= */
+
+/* Botões base: pedidos.html não carrega components.css.
+   :where() mantém especificidade zero para as variantes existentes prevalecerem. */
+:where(.btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+:where(.btn--sm) { padding: 8px 12px; font-size: 13px; }
+:where(.btn--primary) {
+  background: var(--verde-ok);
+  border-color: var(--verde-ok);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 4px 10px rgba(46, 125, 50, 0.25);
+}
+:where(.btn--secondary) { background: #fff; border-color: var(--marrom-medio); color: var(--marrom-escuro); }
+:where(.btn--ghost) { background: transparent; border-color: var(--cinza-borda); color: var(--marrom-escuro); }
+:where(.btn--danger) { background: #fff; border-color: var(--vermelho-erro); color: var(--vermelho-erro); }
+:where(.btn--verde) { background: var(--verde-ok); border-color: var(--verde-ok); color: #fff; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+
+/* Alvo de toque mínimo nos fluxos de atendimento */
+#cart-panel button,
+#modal-mesa button,
+#modal-fechar-conta button,
+#view-mesas-pedidos button,
+#banner-adicionando-itens button,
+.topbar button,
+.btn-close {
+  min-height: 44px;
+}
+#cart-panel .cart-btn,
+#modal-mesa .btn-close,
+#modal-fechar-conta .btn-close,
+.btn-fechar-conta-voltar {
+  min-width: 44px;
+  min-height: 44px;
+}
+.btn-fechar-conta-voltar { height: 44px; }
+
+/* Grade de produtos nunca passa da largura da tela */
+.product-card { min-width: 0; }
+.product-card__bottom { flex-wrap: wrap; }
+.product-card__bottom > .card-qty-controls,
+.product-card__bottom > .card-cart-pill,
+.product-card__bottom > .btn-add-badge { margin-left: auto; }
+.card-qty-controls { gap: 2px; }
+.card-qty-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+
+/* Gaveta do pedido: itens, total e envio primeiro */
+.cart-panel .cart-header { padding: 6px 16px; }
+.cart-panel .drawer-handle { margin: 8px auto 2px auto; flex: 0 0 auto; }
+.cart-panel .cart-items { flex: 1 1 auto; min-height: 0; padding: 8px 16px; }
+.cart-panel .cart-item { padding: 8px 0; }
+.cart-panel.opcoes-abertas .cart-items { min-height: 88px; }
+.cart-panel .cart-footer {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.cart-footer > * { flex: 0 0 auto; }
+.cart-footer .cart-total { margin-bottom: 8px; }
+.cart-footer > .cart-opcoes { display: none; }
+.cart-footer > .cart-opcoes.is-open {
+  display: block;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 45vh;
+  max-height: 45dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cart-opcoes-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 12px;
+  margin-bottom: 8px;
+  background: #fff;
+  border: 1px solid var(--cinza-borda);
+  border-radius: 8px;
+  font-family: inherit;
+  color: var(--marrom-escuro);
+  text-align: left;
+  cursor: pointer;
+}
+.cart-opcoes-toggle__titulo { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.cart-opcoes-toggle__resumo { flex: 1; min-width: 0; font-size: 12px; color: #666; line-height: 1.3; }
+.cart-opcoes-toggle.has-opcoes { border-color: var(--caramelo); background: #FFF7EC; }
+.cart-opcoes-toggle.has-opcoes .cart-opcoes-toggle__resumo { color: var(--marrom-escuro); font-weight: 600; }
+.cart-opcoes-toggle[aria-expanded="true"] .cart-opcoes-toggle__seta { transform: rotate(180deg); }
+.cart-opcoes .btn-voice-dictation,
+.cart-opcoes #lbl-check-intervalo { min-height: 44px; }
+.cart-opcoes #check-pedido-intervalo { width: 20px !important; height: 20px !important; }
+
+.cart-bloqueio-motivo {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--amarelo);
+  text-align: center;
+}
+#btn-enviar-pedido.is-bloqueado { background-color: var(--amarelo); box-shadow: none; }
+
+.pdv-sugestoes-upsell { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; overflow-x: auto; }
+.pdv-sugestoes-upsell__label { font-size: 12px; font-weight: 700; color: #666; white-space: nowrap; }
+.pdv-sugestao-btn {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  background: #fff;
+  border: 1px solid var(--cinza-borda);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--marrom-escuro);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Pedidos prontos no topo da aba Mesas */
+.prontos-topo {
+  flex: 0 0 auto;
+  padding: 10px;
+  background: #F4FBF5;
+  border: 2px solid var(--verde-ok);
+  border-radius: 10px;
+}
+.prontos-topo h3 { font-size: 16px; color: var(--verde-ok); }
+.prontos-topo__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 45vh;
+  max-height: 45dvh;
+  margin-top: 8px;
+  overflow-y: auto;
+}
+.pronto-linha { display: flex; align-items: center; gap: 8px; }
+.pronto-linha__info { display: flex; flex: 1; flex-direction: column; min-width: 0; font-size: 13px; }
+.pronto-linha__info span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #555; }
+.pronto-linha .btn-entregar { flex: 0 0 auto; min-height: 44px; padding: 8px 14px; }
+
+/* Disponibilidade de produto */
+.search-wrap { display: flex; align-items: center; gap: 8px; }
+.search-wrap input { flex: 1; min-width: 0; }
+.btn-modo-esgotados {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 12px;
+  background: #fff;
+  border: 1px solid var(--cinza-borda);
+  border-radius: 22px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--marrom-escuro);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.btn-modo-esgotados[aria-pressed="true"] { background: var(--marrom-escuro); color: var(--marfim); }
+.product-card.is-modo-disponibilidade { pointer-events: auto; cursor: default; }
+.product-card.produto-esgotado.is-modo-disponibilidade { opacity: 1; filter: none; }
+.is-modo-disponibilidade .esgotado-stamp { pointer-events: none; }
+.btn-disponibilidade {
+  position: relative;
+  z-index: 11;
+  width: 100%;
+  min-height: 44px;
+  background: #fff;
+  border: 1px solid var(--marrom-medio);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--marrom-escuro);
+  cursor: pointer;
+}
+
+/* Seletor de mesas: código em uma linha e situação visível */
+.mesa-btn-card { min-width: 0; }
+.mesa-btn-card__top { flex-wrap: wrap; gap: 2px 4px; }
+.mesa-btn-card__code { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#modal-selecionar-mesa { z-index: 110; }
+
+@media (min-width: 900px) {
+  .card-qty-controls { gap: 4px; }
+  .card-qty-btn { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
+
+  .cart-panel .cart-header { padding: 16px 20px; }
+  .cart-panel .cart-items { padding: 12px 16px; }
+  .cart-panel .cart-item { padding: 12px 0; }
+  .cart-panel.opcoes-abertas .cart-items { min-height: 0; }
+  .cart-panel .cart-footer { display: block; }
+  #cart-panel .cart-btn { min-width: 40px; min-height: 40px; }
+  #cart-panel .cart-btn.obs-btn { min-width: 0; }
+  .cart-opcoes-toggle { display: none; }
+  .cart-footer > .cart-opcoes,
+  .cart-footer > .cart-opcoes.is-open {
+    display: block;
+    max-height: none;
+    overflow: visible;
+  }
+
+  /* Alvos de desktop como antes da CAF-000165 */
+  .topbar .nav-tab { min-height: 38px; }
+  .cart-opcoes .btn-voice-dictation,
+  .cart-opcoes #lbl-check-intervalo { min-height: 0; }
+  #cart-panel #btn-abrir-cadastro-cliente,
+  #cart-panel .btn-desvincular-cliente { min-height: 32px; }
+}
+
+/* CAF-000154: atalho "Minha escala" na barra superior */
+a.btn-sound-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 4px; text-decoration: none; }

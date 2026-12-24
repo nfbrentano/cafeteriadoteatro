@@ -161,6 +161,17 @@
     }
   }
 
+  // CAF-000140: o pacote de operação só é baixado quando uma tela de operação é aberta
+  const PAGINAS_OPERACAO = /\/(admin|pedidos|cozinha|totem|retirada|minha-escala|display)(\.html)?$/;
+
+  async function pedirPacoteDeOperacao(pathname = window.location.pathname) {
+    if (!PAGINAS_OPERACAO.test(pathname)) return false;
+    const registro = await navigator.serviceWorker?.ready;
+    if (!registro?.active) return false;
+    registro.active.postMessage({ type: 'CACHE_OPERATION' });
+    return true;
+  }
+
   // 4. Registro e Ciclo de Vida do Service Worker
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -169,6 +180,8 @@
       navigator.serviceWorker
         .register('./sw.js')
         .then((registration) => {
+          pedirPacoteDeOperacao().catch(() => {});
+
           // Se já houver um worker aguardando ativação
           if (registration.waiting) {
             showUpdateToast(registration.waiting);
@@ -213,6 +226,7 @@
     initAppVersion,
     renderAppVersionInDom,
     hasActiveCriticalOperation,
-    showUpdateToast
+    showUpdateToast,
+    pedirPacoteDeOperacao
   };
 })();

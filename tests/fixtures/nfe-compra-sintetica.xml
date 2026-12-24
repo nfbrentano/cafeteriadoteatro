@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NF-e SINTÉTICA para testes: empresas, CNPJs, chave e protocolo não existem. -->
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe>
+    <infNFe versao="4.00" Id="NFe43261211222333000181550010000001051123456784">
+    <ide><cUF>43</cUF><mod>55</mod><serie>1</serie><nNF>105</nNF><dhEmi>2026-12-10T09:30:00-03:00</dhEmi><tpNF>1</tpNF><tpAmb>1</tpAmb><finNFe>1</finNFe></ide>
+    <emit><CNPJ>11222333000181</CNPJ><xNome>LATICINIO FICTICIO &amp; CIA LTDA</xNome></emit>
+    <dest><CNPJ>99888777000100</CNPJ><xNome>CAFETERIA DE TESTE</xNome></dest>
+    <det nItem="1"><prod><cProd>P001</cProd><cEAN>SEM GTIN</cEAN><xProd>LEITE INT 1L CX12</xProd><uCom>CX</uCom><qCom>3.0000</qCom><vUnCom>60.0000000000</vUnCom><vProd>180.00</vProd><indTot>1</indTot><rastro><nLote>L1</nLote><qLote>1.000</qLote><dFab>2026-12-01</dFab><dVal>2027-03-01</dVal></rastro><rastro><nLote>L2</nLote><qLote>2.000</qLote><dFab>2026-12-01</dFab><dVal>2027-04-01</dVal></rastro></prod></det>
+    <det nItem="2"><prod><cProd>P002</cProd><cEAN>0000000000017</cEAN><xProd>CAFE GRAOS TORRADO</xProd><uCom>KG</uCom><qCom>5.0000</qCom><vUnCom>48.0000000000</vUnCom><vProd>240.00</vProd><indTot>1</indTot></prod></det>
+    <det nItem="3"><prod><cProd>P003</cProd><cEAN>SEM GTIN</cEAN><xProd>ACUCAR REFINADO</xProd><uCom>KG</uCom><qCom>10.0000</qCom><vUnCom>4.5000000000</vUnCom><vProd>45.00</vProd><indTot>1</indTot></prod></det>
+    <det nItem="4"><prod><cProd>P004</cProd><cEAN>SEM GTIN</cEAN><xProd>COPO PAPEL 180ML</xProd><uCom>UN</uCom><qCom>500.0000</qCom><vUnCom>0.2000000000</vUnCom><vProd>100.00</vProd><indTot>1</indTot></prod></det>
+    <det nItem="5"><prod><cProd>P005</cProd><cEAN>SEM GTIN</cEAN><xProd>GUARDANAPO</xProd><uCom>PCT</uCom><qCom>20.0000</qCom><vUnCom>3.0000000000</vUnCom><vProd>60.00</vProd><indTot>1</indTot></prod></det>
+    <det nItem="6"><prod><cProd>P006</cProd><cEAN>SEM GTIN</cEAN><xProd>CHOCOLATE EM PO</xProd><uCom>KG</uCom><qCom>2.0000</qCom><vUnCom>30.0000000000</vUnCom><vProd>60.00</vProd><indTot>1</indTot></prod></det>
+    <det nItem="7"><prod><cProd>P007</cProd><cEAN>SEM GTIN</cEAN><xProd>CREME DE LEITE</xProd><uCom>UN</uCom><qCom>24.0000</qCom><vUnCom>3.5000000000</vUnCom><vProd>84.00</vProd><indTot>1</indTot></prod></det>
+    <det nItem="8"><prod><cProd>P008</cProd><cEAN>SEM GTIN</cEAN><xProd>LEITE CONDENSADO</xProd><uCom>UN</uCom><qCom>12.0000</qCom><vUnCom>6.0000000000</vUnCom><vProd>72.00</vProd><indTot>1</indTot></prod></det>
+    <det nItem="9"><prod><cProd>P009</cProd><cEAN>SEM GTIN</cEAN><xProd>POLPA MORANGO</xProd><uCom>KG</uCom><qCom>4.0000</qCom><vUnCom>18.0000000000</vUnCom><vProd>72.00</vProd><indTot>1</indTot></prod></det>
+    <det nItem="10"><prod><cProd>P010</cProd><cEAN>SEM GTIN</cEAN><xProd>CANELA EM PO</xProd><uCom>KG</uCom><qCom>1.0000</qCom><vUnCom>40.0000000000</vUnCom><vProd>40.00</vProd><indTot>1</indTot></prod></det>
+    <det nItem="11"><prod><cProd>P011</cProd><cEAN>SEM GTIN</cEAN><xProd>MEXEDOR MADEIRA</xProd><uCom>PCT</uCom><qCom>5.0000</qCom><vUnCom>8.0000000000</vUnCom><vProd>40.00</vProd><indTot>1</indTot></prod></det>
+    <det nItem="12"><prod><cProd>P012</cProd><cEAN>SEM GTIN</cEAN><xProd>SUCO LARANJA 1L</xProd><uCom>L</uCom><qCom>12.0000</qCom><vUnCom>7.0000000000</vUnCom><vProd>84.00</vProd><indTot>1</indTot></prod></det>
+    <det nItem="13"><prod><cProd>P013</cProd><cEAN>SEM GTIN</cEAN><xProd>AGUA MINERAL 500ML</xProd><uCom>UN</uCom><qCom>48.0000</qCom><vUnCom>1.2500000000</vUnCom><vProd>60.00</vProd><indTot>1</indTot></prod></det>
+    <det nItem="14"><prod><cProd>P014</cProd><cEAN>SEM GTIN</cEAN><xProd>PAO DE QUEIJO CONG</xProd><uCom>KG</uCom><qCom>8.0000</qCom><vUnCom>22.0000000000</vUnCom><vProd>176.00</vProd><indTot>1</indTot></prod></det>
+    <det nItem="15"><prod><cProd>P015</cProd><cEAN>SEM GTIN</cEAN><xProd>DETERGENTE NEUTRO</xProd><uCom>UN</uCom><qCom>2.0000</qCom><vUnCom>2.5000000000</vUnCom><vProd>5.00</vProd><indTot>1</indTot></prod></det>
+    <total><ICMSTot><vProd>1318.00</vProd><vNF>1318.00</vNF></ICMSTot></total>
+    <cobr><dup><nDup>001</nDup><dVenc>2026-12-25</dVenc><vDup>659.00</vDup></dup><dup><nDup>002</nDup><dVenc>2027-01-09</dVenc><vDup>659.00</vDup></dup></cobr>
+    </infNFe>
+  </NFe>
+  <protNFe versao="4.00"><infProt><tpAmb>1</tpAmb><chNFe>43261211222333000181550010000001051123456784</chNFe><cStat>100</cStat></infProt></protNFe>
+</nfeProc>

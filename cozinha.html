@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://nyretgvzbnbtiyeioeju.supabase.co https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://nyretgvzbnbtiyeioeju.supabase.co wss://nyretgvzbnbtiyeioeju.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0 https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://nyretgvzbnbtiyeioeju.supabase.co https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://nyretgvzbnbtiyeioeju.supabase.co wss://nyretgvzbnbtiyeioeju.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self'; form-action 'self';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Cozinha & Bar | Cafeteria do Teatro</title>
   <meta name="robots" content="noindex, nofollow">
@@ -11,10 +11,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Cozinha & Bar">
-  <link rel="manifest" href="manifest.json">
+  <link rel="manifest" href="manifest-operacao-kds.json" vite-ignore>
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <link rel="stylesheet" href="css/cozinha.css">
   <link rel="stylesheet" href="css/cozinha-itens-prontos.css">
+  <link rel="stylesheet" href="css/opcoes-produto.css">
   <link rel="icon" type="image/png" href="assets/icons/favicon.png">
 </head>
 <body>
@@ -51,6 +52,9 @@
           <span id="cozinha-status-text">Conectado (Tempo Real)</span>
         </div>
       </div>
+
+      <!-- CAF-000166 (CA19): estado do som visível sem abrir Ferramentas -->
+      <button type="button" id="kds-indicador-mudo" class="kds-indicador-mudo hidden" aria-label="Som mudo. Toque para ativar o som">🔕 Mudo</button>
 
       <!-- CAF-000103 (RF09, CA11): Botão Ferramentas no mobile abre bottom sheet; ferramentas inline em >= 1280px -->
       <button type="button" id="btn-kds-ferramentas" class="btn--icon btn-kds-tools-trigger" aria-label="Ferramentas e Configurações" aria-expanded="false" title="Ferramentas">
@@ -89,15 +93,16 @@
       </select>
 
       <div class="kds-view-switcher" id="kds-view-switcher">
-        <button id="btn-view-board" class="btn-view-tab active" type="button" title="Visão de Pedidos (Colunas)">
+        <button id="btn-view-board" class="btn-view-tab btn-view-desktop active" type="button" title="Visão de Pedidos (Colunas)">
           📋 Pedidos
         </button>
-        <button id="btn-view-producao" class="btn-view-tab" type="button" title="Visão Consolidada de Produção">
+        <button id="btn-view-producao" class="btn-view-tab btn-view-desktop" type="button" title="Visão Consolidada de Produção">
           📊 Produção <span class="tab-badge" id="topbar-badge-producao">0</span>
         </button>
         <button id="btn-filtro-intervalo" class="btn-view-tab btn-view-tab--intervalo" type="button" title="Filtrar Pedidos do Intervalo do Espetáculo">
           🎭 Intervalo <span class="tab-badge" id="topbar-badge-intervalo">0</span>
         </button>
+        <button id="btn-historico-kds" class="btn-view-tab btn-historico-kds" type="button" title="Histórico de Pedidos Concluídos e Entregues (Recall)">🕘 Histórico</button>
       </div>
     </div>
 
@@ -122,12 +127,6 @@
         📊 Produção <span class="tab-badge" id="mcount-producao">0</span>
       </button>
     </nav>
-
-    <!-- TOAST DE CANCELAMENTO -->
-    <div id="cancel-toast" class="cancel-toast hidden">
-      <span id="cancel-toast-msg">⚠️ Um pedido foi cancelado</span>
-      <button id="cancel-toast-close">✕</button>
-    </div>
 
     <!-- GRID DE PEDIDOS (3 COLUNAS) -->
     <main class="pedidos-board" id="pedidos-board">
@@ -157,10 +156,7 @@
       <div class="column" id="col-concluidos">
         <h2 class="column-header">
           <span>🟢 Prontos (Aguardando Entrega)</span>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <button id="btn-historico-kds" class="btn-historico-kds" title="Histórico de Pedidos Concluídos e Entregues (Recall)">🕘 Histórico</button>
-            <span class="count" id="count-concluidos">0</span>
-          </div>
+          <span class="count" id="count-concluidos">0</span>
         </h2>
         <div class="pedidos-list" id="list-concluidos">
           <div class="empty-state">Nenhum pedido pronto no momento.</div>
@@ -184,6 +180,17 @@
         <!-- Renderizado dinamicamente -->
       </div>
     </section>
+
+    <!-- CAF-000166: avisos e "Desfazer" ficam no fluxo, abaixo da fila, sem cobrir nem empurrar os cards -->
+    <div class="kds-dock" id="kds-dock">
+      <div class="kds-avisos" id="kds-avisos-cancelamento" role="alert" aria-live="assertive"></div>
+      <div class="kds-erros" id="kds-erros" role="alert"></div>
+      <div id="cancel-toast" class="cancel-toast hidden" role="status">
+        <span id="cancel-toast-msg"></span>
+        <button type="button" id="cancel-toast-close" aria-label="Fechar aviso">✕</button>
+      </div>
+      <div class="kds-desfazer-lista" id="kds-desfazer" aria-live="polite"></div>
+    </div>
   </div>
 
   <!-- MODAL: CONFIGURAÇÃO DE IMPRESSÃO DESTA TELA (CAF-000028) -->
@@ -313,7 +320,7 @@
             <tr>
               <td><kbd class="key-chip">Backspace</kbd></td>
               <td><strong>Desfazer Ação</strong></td>
-              <td>Reverte a última conclusão ou início (5s)</td>
+              <td>Reverte a última conclusão ou início (até 30s)</td>
             </tr>
             <tr>
               <td><kbd class="key-chip">P</kbd></td>
@@ -355,6 +362,7 @@
         <p class="modal-subtitle" style="margin-bottom: 12px; font-size: 0.9rem; color: #a0aec0;">
           Últimos 20 pedidos finalizados ou entregues hoje. Você pode reimprimir comandas ou desfazer a conclusão.
         </p>
+        <div id="historico-status" class="historico-status hidden" role="status"></div>
         <div id="historico-pedidos-lista" class="historico-pedidos-lista">
           <div class="empty-state">Nenhum pedido finalizado recente encontrado.</div>
         </div>
@@ -375,11 +383,12 @@
   <script type="module" src="js/utils/theater-mode.js"></script>
   <script type="module" src="js/utils/error-reporter.js"></script>
   <script type="module" src="js/utils/alergenicos.js"></script>
+  <script type="module" src="js/utils/opcoes-produto.js"></script>
   <script type="module" src="js/utils/fila-voz.js"></script>
   <script type="module" src="js/utils/kds-regras.js"></script>
   <script type="module" src="js/utils/impressao-trava.js"></script>
   <script src="js/pedido-print.js"></script>
-  <script src="js/cozinha.js"></script>
+  <script type="module" src="js/cozinha.js"></script>
   <script defer src="js/sw-register.js"></script>
 </body>
 </html>

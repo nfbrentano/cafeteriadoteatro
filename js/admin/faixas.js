@@ -112,7 +112,7 @@
           </div>
           ${f.ativo !== false ? '<span class="status-pill status-pill--ativo">Ativa</span>' : '<span class="status-pill status-pill--inativo">Inativa</span>'}
           <div class="cat-item__actions">
-            <button type="button" class="btn btn--icon btn--danger" data-action="admin-delete-faixa" data-id="${f.id}">🗑️</button>
+            <button type="button" class="btn btn--icon btn--danger" aria-label="Excluir faixa ${window.escapeHtml(f.nome)}" data-action="admin-delete-faixa" data-id="${f.id}">🗑️</button>
           </div>
         </div>
       `;

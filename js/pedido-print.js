@@ -42,6 +42,16 @@
     return iframe;
   }
 
+  // CAF-000143: linha curta das opções; o que muda o preparo sai em maiúsculas
+  function linhaOpcoes(item) {
+    return (item.pedido_item_opcoes || [])
+      .slice()
+      .sort((a, b) => (a.ordem || 0) - (b.ordem || 0))
+      .map(o => (o.destaque ? String(o.nome || '').toUpperCase() : o.nome))
+      .filter(Boolean)
+      .join(' · ');
+  }
+
   function formatFormaPagamento(fp) {
     const map = {
       'pix': 'PIX',
@@ -317,11 +327,19 @@
           `;
         }
         
+        if (linhaOpcoes(item)) {
+          html += `
+            <tr>
+              <td colspan="3" class="item-obs" style="font-weight: bold; color: #000; ${cancelStyle}">${window.escapeHtml(linhaOpcoes(item))}</td>
+            </tr>
+          `;
+        }
+
         if (item.pedido_item_adicionais && item.pedido_item_adicionais.length > 0) {
           item.pedido_item_adicionais.forEach(ad => {
             html += `
               <tr>
-                <td colspan="3" class="item-obs" style="color:#555; ${cancelStyle}">+ ${window.escapeHtml(ad.nome_adicional)}</td>
+                <td colspan="3" class="item-obs" style="color:#555; ${cancelStyle}">+ ${window.escapeHtml(ad.nome || ad.nome_adicional)}</td>
               </tr>
             `;
           });
@@ -499,6 +517,7 @@
                 mesaCodigo;
               const res = window.cafeteriaPix.gerarPayloadPix({
                 chave: cfg.chave,
+                tipo: cfg.tipoChave,
                 recebedor: cfg.recebedor,
                 cidade: cfg.cidade,
                 valor: totalGeral,
@@ -912,7 +931,7 @@
       listaItens.forEach(item => {
         const qtd = Math.max(1, parseInt(item.quantidade, 10) || 1);
         const adics = (item.pedido_item_adicionais || [])
-          .map(a => a.nome_adicional || a.nome || '')
+          .map(a => a.nome || a.nome_adicional || '')
           .filter(Boolean);
         const sabores = (item.pedido_item_sabores || [])
           .map(s => '½ ' + (s.nome || ''))
@@ -923,7 +942,7 @@
           unidades.push({
             itemId: item.id,
             nomeProduto: item.nome_produto || 'Item',
-            variacoes: [...sabores, ...adics.map(a => '+ ' + a)].join(', '),
+            variacoes: [linhaOpcoes(item), ...sabores, ...adics.map(a => '+ ' + a)].filter(Boolean).join(', '),
             obs: obs
           });
         }

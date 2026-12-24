@@ -9,7 +9,8 @@ if (!process.env.VITEST_WORKER_ID && !existsSync(distVersionPath)) {
   execFileSync(
     process.execPath,
     [resolve(import.meta.dirname, 'node_modules/vite/bin/vite.js'), 'build'],
-    { cwd: import.meta.dirname, stdio: 'ignore' }
+    // CAF-000140: teste não depende de rede; o JSON-LD usa o último arquivo gerado
+    { cwd: import.meta.dirname, stdio: 'ignore', env: { ...process.env, SEO_OFFLINE: '1' } }
   );
 }
 
@@ -28,10 +29,13 @@ export default defineConfig({
       exclude: [
         'js/libs/**',
         'js/vendor/**',
-        'js/curtain.js',
-        'js/pix-brcode.js'
+        'js/curtain.js'
       ],
       thresholds: {
+        // CAF-000141: monta o QR de cobrança
+        'js/pix-brcode.js': {
+          lines: 90
+        },
         'js/utils/**': {
           lines: 85,
           branches: 65,

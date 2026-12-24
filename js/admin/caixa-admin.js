@@ -4,6 +4,8 @@
  * Suporta conferência cega, contagem por cédulas/moedas, cálculo estrito no banco e histórico auditável.
  */
 
+import { calcularDiferencaCaixaCego } from '../utils/caixa-calculos.js';
+
 export const CEDULAS_MOEDAS = [
   { valor: 200, label: 'R$ 200' },
   { valor: 100, label: 'R$ 100' },
@@ -106,7 +108,7 @@ export function normalizarTotaisResponse(data, caixaFallback) {
   const dinheiroEsperado =
     data?.dinheiro_esperado !== undefined && data?.dinheiro_esperado !== null
       ? Number(data.dinheiro_esperado)
-      : Math.round((fundo + suprimentos - sangrias + mapaVendas.dinheiro) * 100) / 100;
+      : calcularDiferencaCaixaCego(fundo, mapaVendas.dinheiro, suprimentos, sangrias, 0).saldoEsperado;
 
   return {
     modoCego,
@@ -429,7 +431,9 @@ window.initAdminCaixa = async function () {
     }
 
     const btnSalvar = document.getElementById('btn-salvar-movimento');
+    if (btnSalvar.disabled) return;
     btnSalvar.disabled = true;
+    btnSalvar.textContent = 'Salvando...';
 
     try {
       const userRes = await supabase.auth.getUser();
@@ -455,6 +459,7 @@ window.initAdminCaixa = async function () {
       admin.toast('Erro', err.message || 'Erro ao registrar movimento', 'error');
     } finally {
       btnSalvar.disabled = false;
+      btnSalvar.textContent = 'Salvar';
     }
   });
 
@@ -623,7 +628,7 @@ window.initAdminCaixa = async function () {
               return;
             }
             const val = parseFloat(input.value) || 0;
-            const dif = Math.round((val - esperado) * 100) / 100;
+            const dif = calcularDiferencaCaixaCego(esperado, 0, 0, 0, val).diferenca;
             tdDif.textContent = `${dif > 0 ? '+' : ''}${fmt(dif)}`;
             tdDif.style.color =
               dif < 0 ? 'var(--danger)' : dif > 0 ? 'var(--success)' : 'inherit';
@@ -693,6 +698,8 @@ window.initAdminCaixa = async function () {
     document.getElementById('fechar-caixa-footer-resultado').style.display = 'flex';
     document.getElementById('modal-fechar-caixa-title').textContent =
       'Resultado da Conferência de Caixa';
+    // Fechamento já gravado: fechar a janela não pergunta sobre descarte
+    admin.marcarFormularioLimpo?.('modal-fechar-caixa-overlay');
 
     const banner = document.getElementById('fechar-caixa-resultado-banner');
     const tbody = document.getElementById('fechar-caixa-resultado-tbody');
@@ -845,7 +852,7 @@ window.initAdminCaixa = async function () {
               <td>
                 ${
                   !isAberto
-                    ? `<button type="button" class="btn btn--ghost" style="padding:4px 8px; font-size:12px;" data-action="admin-imprimir-caixa-historico" data-idx="${idx}">🖨️</button>`
+                    ? `<button type="button" class="btn btn--ghost" style="padding:4px 8px; font-size:12px;" aria-label="Imprimir fechamento de ${new Date(cx.aberto_em).toLocaleDateString('pt-BR')}" data-action="admin-imprimir-caixa-historico" data-idx="${idx}">🖨️</button>`
                     : ''
                 }
                 ${
@@ -879,7 +886,7 @@ window.initAdminCaixa = async function () {
     }
 
     try {
-      const { data, error } = await supabase.rpc('reabrir_caixa', {
+      const { error } = await supabase.rpc('reabrir_caixa', {
         p_caixa_id: caixaId,
         p_motivo: motivo.trim()
       });
@@ -992,11 +999,4 @@ window.initAdminCaixa.normalizarTotaisResponse = normalizarTotaisResponse;
 
 if (typeof globalThis !== 'undefined') {
   globalThis.initAdminCaixa = window.initAdminCaixa;
-}
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {
-    initAdminCaixa: window.initAdminCaixa,
-    CEDULAS_MOEDAS,
-    normalizarTotaisResponse
-  };
 }

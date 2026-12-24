@@ -1,7 +1,8 @@
 import { resolve, basename } from 'path';
 import { defineConfig } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
-import { generatePrecache } from './scripts/sw-precache-generator.js';
+import { generatePrecache, pruneUnreferencedSources } from './scripts/sw-precache-generator.js';
+import { seoJsonLdPlugin } from './scripts/seo-jsonld.mjs';
 import { expandHtmlPartials } from './scripts/html-partials.mjs';
 
 function htmlPartialsPlugin() {
@@ -23,8 +24,11 @@ function swPrecachePlugin() {
     enforce: 'post',
     closeBundle: async () => {
       const distDir = resolve(import.meta.dirname, 'dist');
+      const removidos = pruneUnreferencedSources(distDir);
+      console.log(`[SW Precache] ${removidos.length} fontes sem referência removidas de dist/`);
       const res = await generatePrecache(distDir);
-      console.log(`[SW Precache] Gerado com sucesso: versão ${res.version}, ${res.assetsCount} arquivos (${(res.totalSizeBytes / (1024 * 1024)).toFixed(2)} MB)`);
+      const mb = (bytes) => (bytes / (1024 * 1024)).toFixed(2);
+      console.log(`[SW Precache] Gerado com sucesso: versão ${res.version}, ${res.assetsCount} arquivos (público ${mb(res.publicSizeBytes)} MB, total ${mb(res.totalSizeBytes)} MB)`);
     }
   };
 }
@@ -95,20 +99,25 @@ export default defineConfig({
         pedidos: resolve(import.meta.dirname, 'pedidos.html'),
         cozinha: resolve(import.meta.dirname, 'cozinha.html'),
         retirada: resolve(import.meta.dirname, 'retirada.html'),
+        display: resolve(import.meta.dirname, 'display.html'),
         totem: resolve(import.meta.dirname, 'totem.html'),
         avaliar: resolve(import.meta.dirname, 'avaliar.html'),
+        privacidade: resolve(import.meta.dirname, 'privacidade.html'),
+        minhaEscala: resolve(import.meta.dirname, 'minha-escala.html'),
         notfound: resolve(import.meta.dirname, '404.html')
       }
     }
   },
   plugins: [
     htmlPartialsPlugin(),
+    seoJsonLdPlugin({ rootDir: import.meta.dirname }),
     inlineCssPlugin(),
     viteStaticCopy({
       targets: [
         { src: 'CNAME', dest: '' },
         { src: 'sw.js', dest: '' },
         { src: 'manifest.json', dest: '' },
+        { src: 'manifest-operacao-*.json', dest: '' },
         { src: 'robots.txt', dest: '' },
         { src: 'sitemap.xml', dest: '' },
         { src: ['assets/audio', 'assets/icons', 'assets/images'], dest: '' },

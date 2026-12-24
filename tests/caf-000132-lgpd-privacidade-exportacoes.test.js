@@ -359,7 +359,7 @@ describe('CAF-000132: LGPD, Consent Mode, Privacidade e Escape CSV', () => {
       `;
 
       const toastMock = vi.fn();
-      window.admin = {
+      window.cafeteriaAdmin = {
         toast: toastMock,
         session: { user: { role: 'barista' } } // Papel não-admin
       };
@@ -385,7 +385,7 @@ describe('CAF-000132: LGPD, Consent Mode, Privacidade e Escape CSV', () => {
       `;
 
       const toastMock = vi.fn();
-      window.admin = {
+      window.cafeteriaAdmin = {
         toast: toastMock,
         session: undefined // Sessão ausente
       };

@@ -2,6 +2,8 @@
  * js/admin/financeiro-admin.js
  * Módulo de Gestão Financeira, Contas a Pagar, Fornecedores, Fluxo de Caixa e DRE Gerencial (CAF-000035)
  */
+import { escapeCSV } from '../utils/csv-export.js';
+
 (function() {
   'use strict';
 
@@ -54,8 +56,6 @@
   // Modal Despesa
   const modalDespesaOverlay = document.getElementById('modal-despesa-overlay');
   const modalDespesaTitle = document.getElementById('modal-despesa-title');
-  const modalDespesaClose = document.getElementById('modal-despesa-close');
-  const btnCancelarDespesa = document.getElementById('btn-cancelar-despesa');
   const formDespesa = document.getElementById('form-despesa');
   const formDespesaId = document.getElementById('form-despesa-id');
   const formDespesaDescricao = document.getElementById('form-despesa-descricao');
@@ -75,8 +75,6 @@
 
   // Modal Baixar Despesa
   const modalBaixarOverlay = document.getElementById('modal-baixar-despesa-overlay');
-  const modalBaixarClose = document.getElementById('modal-baixar-close');
-  const btnCancelarBaixar = document.getElementById('btn-cancelar-baixar');
   const formBaixar = document.getElementById('form-baixar-despesa');
   const formBaixarId = document.getElementById('form-baixar-id');
   const baixarInfoDescricao = document.getElementById('baixar-info-descricao');
@@ -91,8 +89,6 @@
 
   // Modal Fornecedores
   const modalFornecedoresOverlay = document.getElementById('modal-fornecedores-overlay');
-  const modalFornecedoresClose = document.getElementById('modal-fornecedores-close');
-  const btnConcluirFornecedores = document.getElementById('btn-concluir-fornecedores');
   const formNovoFornecedor = document.getElementById('form-novo-fornecedor');
   const formFornecedorNome = document.getElementById('form-fornecedor-nome');
   const formFornecedorTelefone = document.getElementById('form-fornecedor-telefone');
@@ -111,7 +107,6 @@
   const tbodyFluxoCaixa = document.getElementById('tbody-fluxo-caixa');
 
   // Meta Diária Elements (CAF-000113)
-  const metaDiariaBanner = document.getElementById('financeiro-meta-diaria-banner');
   const metaDiariaBadge = document.getElementById('meta-diaria-badge');
   const metaDiariaProgressoTexto = document.getElementById('meta-diaria-progresso-texto');
   const metaDiariaBarra = document.getElementById('meta-diaria-barra');
@@ -119,8 +114,6 @@
   const metaDiariaPorcentagemLabel = document.getElementById('meta-diaria-porcentagem-label');
   const btnConfigurarMetas = document.getElementById('btn-configurar-metas');
   const modalMetasOverlay = document.getElementById('modal-metas-overlay');
-  const modalMetasClose = document.getElementById('modal-metas-close');
-  const btnCancelarMetas = document.getElementById('btn-cancelar-metas');
   const formMetas = document.getElementById('form-metas');
   const inputMetaNormal = document.getElementById('input-meta-normal');
   const inputMetaEspetaculo = document.getElementById('input-meta-espetaculo');
@@ -203,14 +196,29 @@
     return Math.round(diffMs / (1000 * 60 * 60 * 24));
   }
 
+  function ui() {
+    return window.cafeteriaAdmin;
+  }
+
   function showToast(msg, tipo = 'info') {
-    if (window.cafeteriaAdmin && typeof window.cafeteriaAdmin.showToast === 'function') {
-      window.cafeteriaAdmin.showToast(msg, tipo);
-    } else if (typeof window.showToast === 'function') {
-      window.showToast(msg, tipo);
-    } else {
-      console.log(`[${tipo.toUpperCase()}] ${msg}`);
-    }
+    const titulos = { success: 'Sucesso', error: 'Erro', warning: 'Atenção', info: 'Informação' };
+    ui()?.toast?.(titulos[tipo] || 'Aviso', msg, tipo);
+  }
+
+  function abrirOverlay(overlay) {
+    if (ui()?.openModal) ui().openModal(overlay.id);
+    else overlay.classList.add('open');
+  }
+
+  function fecharOverlay(overlay) {
+    if (!overlay) return;
+    if (ui()?.closeModal) ui().closeModal(overlay.id);
+    else overlay.classList.remove('open');
+  }
+
+  function comBotaoOcupado(botaoId, tarefa) {
+    const botao = document.getElementById(botaoId);
+    return ui()?.comBotaoOcupado ? ui().comBotaoOcupado(botao, tarefa) : tarefa();
   }
 
   // --- Sub-abas Navigation ---
@@ -299,14 +307,7 @@
     if (btnExportarDRECSV) btnExportarDRECSV.addEventListener('click', exportarCSVDRE);
     if (btnRecarregarRecebiveis) btnRecarregarRecebiveis.addEventListener('click', carregarRecebiveis);
     if (btnConfigurarMetas) btnConfigurarMetas.addEventListener('click', abrirModalMetas);
-    if (modalMetasClose) modalMetasClose.addEventListener('click', fecharModalMetas);
-    if (btnCancelarMetas) btnCancelarMetas.addEventListener('click', fecharModalMetas);
     if (formMetas) formMetas.addEventListener('submit', salvarMetas);
-    if (modalMetasOverlay) {
-      modalMetasOverlay.addEventListener('click', e => {
-        if (e.target === modalMetasOverlay) fecharModalMetas();
-      });
-    }
 
     // Filtros Contas
     if (filterStatus) filterStatus.addEventListener('change', renderTabelaDespesas);
@@ -321,13 +322,6 @@
     if (btnExportarCSV) btnExportarCSV.addEventListener('click', exportarCSVDespesas);
 
     // Modal Despesa
-    if (modalDespesaClose) modalDespesaClose.addEventListener('click', fecharModalDespesa);
-    if (btnCancelarDespesa) btnCancelarDespesa.addEventListener('click', fecharModalDespesa);
-    if (modalDespesaOverlay) {
-      modalDespesaOverlay.addEventListener('click', e => {
-        if (e.target === modalDespesaOverlay) fecharModalDespesa();
-      });
-    }
     if (formDespesaJaPaga) {
       formDespesaJaPaga.addEventListener('change', () => {
         boxDespesaPagamentoDetalhes.style.display = formDespesaJaPaga.checked ? 'block' : 'none';
@@ -339,23 +333,9 @@
     if (formDespesa) formDespesa.addEventListener('submit', salvarDespesa);
 
     // Modal Baixar Despesa
-    if (modalBaixarClose) modalBaixarClose.addEventListener('click', fecharModalBaixar);
-    if (btnCancelarBaixar) btnCancelarBaixar.addEventListener('click', fecharModalBaixar);
-    if (modalBaixarOverlay) {
-      modalBaixarOverlay.addEventListener('click', e => {
-        if (e.target === modalBaixarOverlay) fecharModalBaixar();
-      });
-    }
     if (formBaixar) formBaixar.addEventListener('submit', confirmarBaixaDespesa);
 
     // Modal Fornecedores
-    if (modalFornecedoresClose) modalFornecedoresClose.addEventListener('click', fecharModalFornecedores);
-    if (btnConcluirFornecedores) btnConcluirFornecedores.addEventListener('click', fecharModalFornecedores);
-    if (modalFornecedoresOverlay) {
-      modalFornecedoresOverlay.addEventListener('click', e => {
-        if (e.target === modalFornecedoresOverlay) fecharModalFornecedores();
-      });
-    }
     if (formNovoFornecedor) formNovoFornecedor.addEventListener('submit', salvarNovoFornecedor);
 
     // Fluxo & Resultado
@@ -394,7 +374,7 @@
 
       if (formDespesaFornecedor) {
         formDespesaFornecedor.innerHTML = '<option value="">Sem fornecedor vinculado</option>' +
-          fornecedoresCache.map(f => `<option value="${f.id}">${f.nome} ${f.cnpj_cpf ? `(${f.cnpj_cpf})` : ''}</option>`).join('');
+          fornecedoresCache.map(f => `<option value="${f.id}">${window.escapeHtml(f.nome)} ${f.documento ? `(${window.escapeHtml(f.documento)})` : ''}</option>`).join('');
       }
       renderTabelaFornecedores();
     } catch (err) {
@@ -579,7 +559,7 @@
 
       // Fornecedor
       const fornNome = d.fornecedor?.nome
-        ? `<span title="${d.fornecedor.telefone ? 'Tel: ' + d.fornecedor.telefone : ''}">${d.fornecedor.nome}</span>`
+        ? `<span title="${d.fornecedor.telefone ? 'Tel: ' + window.escapeHtml(d.fornecedor.telefone) : ''}">${window.escapeHtml(d.fornecedor.nome)}</span>`
         : `<span style="color:#94a3b8;">--</span>`;
 
       // Categoria com ícone
@@ -587,16 +567,16 @@
 
       // Doc / NF
       const docHtml = (d.documento || d.documento_numero)
-        ? `<div style="font-size:11px; color:#64748b;">Doc: ${d.documento || d.documento_numero}</div>`
+        ? `<div style="font-size:11px; color:#64748b;">Doc: ${window.escapeHtml(d.documento || d.documento_numero)}</div>`
         : '';
 
       // Ações
       const btnPagar = !isPaga
-        ? `<button class="btn btn--primary btn-sm btn-pagar-despesa" data-id="${d.id}" style="padding:4px 8px; font-size:11px;">💵 Pagar</button>`
+        ? `<button aria-label="Pagar ${window.escapeHtml(d.descricao)}" class="btn btn--primary btn-sm btn-pagar-despesa" data-id="${d.id}" style="padding:4px 8px; font-size:11px;">💵 Pagar</button>`
         : '';
 
-      const btnEditar = `<button class="btn btn--ghost btn-sm btn-editar-despesa" data-id="${d.id}" title="Editar despesa" style="padding:4px 8px; font-size:12px;">✏️</button>`;
-      const btnExcluir = `<button class="btn btn--ghost btn-sm btn-excluir-despesa" data-id="${d.id}" title="Excluir despesa" style="padding:4px 8px; font-size:12px; color:#dc2626;">🗑️</button>`;
+      const btnEditar = `<button aria-label="Editar ${window.escapeHtml(d.descricao)}" class="btn btn--ghost btn-sm btn-editar-despesa" data-id="${d.id}" title="Editar despesa" style="padding:4px 8px; font-size:12px;">✏️</button>`;
+      const btnExcluir = `<button aria-label="Excluir ${window.escapeHtml(d.descricao)}" class="btn btn--ghost btn-sm btn-excluir-despesa" data-id="${d.id}" title="Excluir despesa" style="padding:4px 8px; font-size:12px; color:#dc2626;">🗑️</button>`;
 
       return `
         <tr style="border-bottom:1px solid #f1f5f9; ${isPaga ? 'background:#fafafa;' : ''}">
@@ -604,7 +584,7 @@
             ${formatarData(d.vencimento)}
           </td>
           <td style="padding:10px 12px;">
-            <div style="font-weight:600; color:#1e293b; font-size:13px;">${d.descricao}</div>
+            <div style="font-weight:600; color:#1e293b; font-size:13px;">${window.escapeHtml(d.descricao)}</div>
             ${docHtml}
           </td>
           <td style="padding:10px 12px; font-size:12px; color:#475569;">${catNome}</td>
@@ -686,12 +666,12 @@
       }
     }
 
-    modalDespesaOverlay.classList.add('open');
+    abrirOverlay(modalDespesaOverlay);
     if (formDespesaDescricao) formDespesaDescricao.focus();
   }
 
   function fecharModalDespesa() {
-    if (modalDespesaOverlay) modalDespesaOverlay.classList.remove('open');
+    fecharOverlay(modalDespesaOverlay);
   }
 
   async function salvarDespesa(e) {
@@ -702,12 +682,18 @@
     const vencimento = formDespesaVencimento.value;
     const categoria_id = formDespesaCategoria.value;
     const fornecedor_id = formDespesaFornecedor.value || null;
-    const tipo = formDespesaTipo.value;
     const recorrencia = formDespesaRecorrencia.value === 'mensal' ? 'mensal' : 'nenhuma';
     const documento = formDespesaDoc.value.trim() || null;
     const observacoes = formDespesaObs.value.trim() || null;
 
-    if (!descricao || isNaN(valor) || valor <= 0 || !vencimento || !categoria_id) {
+    const camposValidos = ui()?.validarCampos?.([
+      { id: 'form-despesa-descricao', valido: !!descricao, mensagem: 'Informe a descrição da despesa.' },
+      { id: 'form-despesa-valor', valido: valor > 0, mensagem: 'Informe um valor maior que zero.' },
+      { id: 'form-despesa-vencimento', valido: !!vencimento, mensagem: 'Informe a data de vencimento.' },
+      { id: 'form-despesa-categoria', valido: !!categoria_id, mensagem: 'Selecione uma categoria.' }
+    ]) ?? true;
+
+    if (!camposValidos || !descricao || isNaN(valor) || valor <= 0 || !vencimento || !categoria_id) {
       showToast('Preencha os campos obrigatórios corretamente.', 'warning');
       return;
     }
@@ -730,32 +716,34 @@
       payload.forma_pagamento = formDespesaFormaPagamento.value || 'pix';
     }
 
-    try {
-      const db = window.cafeteriaDB?.financeiro?.despesas;
-      if (!db) throw new Error('Módulo de banco indisponível');
+    await comBotaoOcupado('btn-salvar-despesa', async () => {
+      try {
+        const db = window.cafeteriaDB?.financeiro?.despesas;
+        if (!db) throw new Error('Módulo de banco indisponível');
 
-      if (id) {
-        await db.update(id, payload);
-        showToast('Despesa atualizada com sucesso!', 'success');
-      } else {
-        await db.create(payload);
-        showToast('Despesa cadastrada com sucesso!', 'success');
+        if (id) {
+          await db.update(id, payload);
+          showToast('Despesa atualizada com sucesso!', 'success');
+        } else {
+          await db.create(payload);
+          showToast('Despesa cadastrada com sucesso!', 'success');
+        }
+
+        fecharModalDespesa();
+        await carregarDespesas();
+        await carregarResumoKPIs();
+      } catch (err) {
+        console.error('Erro ao salvar despesa:', err);
+        showToast('Erro ao salvar despesa: ' + (err.message || 'Verifique se você tem permissão de administrador.'), 'error');
       }
-
-      fecharModalDespesa();
-      await carregarDespesas();
-      await carregarResumoKPIs();
-    } catch (err) {
-      console.error('Erro ao salvar despesa:', err);
-      showToast('Erro ao salvar despesa: ' + (err.message || 'Verifique se você tem permissão de administrador.'), 'error');
-    }
+    });
   }
 
   async function excluirDespesa(id) {
     const despesa = despesasCache.find(d => d.id === id);
     if (!despesa) return;
 
-    const conf = await (window.cafeteriaAdmin?.confirm || window.admin?.confirm)({
+    const conf = await window.cafeteriaAdmin.confirm({
       title: 'Excluir despesa?',
       msg: `Deseja realmente excluir a despesa "${despesa.descricao}" no valor de ${formatarMoeda(despesa.valor)}?`,
       okLabel: 'Excluir'
@@ -795,12 +783,12 @@
       baixarBoxRecorrencia.style.display = despesa.recorrencia === 'mensal' ? 'block' : 'none';
     }
 
-    modalBaixarOverlay.classList.add('open');
+    abrirOverlay(modalBaixarOverlay);
     if (formBaixarValor) formBaixarValor.focus();
   }
 
   function fecharModalBaixar() {
-    if (modalBaixarOverlay) modalBaixarOverlay.classList.remove('open');
+    fecharOverlay(modalBaixarOverlay);
   }
 
   async function confirmarBaixaDespesa(e) {
@@ -817,43 +805,41 @@
       return;
     }
 
-    try {
-      const db = window.cafeteriaDB?.financeiro?.despesas;
-      if (!db) return;
+    await comBotaoOcupado('btn-confirmar-baixar', async () => {
+      try {
+        const db = window.cafeteriaDB?.financeiro?.despesas;
+        if (!db) return;
 
-      const res = await db.baixar(id, {
-        valor_pago,
-        pago_em,
-        forma_pagamento,
-        comprovante,
-        obs
-      });
+        const res = await db.baixar(id, {
+          valor_pago,
+          pago_em,
+          forma_pagamento,
+          comprovante,
+          obs
+        });
 
-      if (res && res.recorrencia_criada) {
-        showToast(`Pagamento registrado! Despesa do próximo mês gerada automaticamente (${formatarData(res.novo_vencimento)}).`, 'success');
-      } else {
-        showToast('Pagamento registrado com sucesso!', 'success');
+        if (res && res.recorrencia_criada) {
+          showToast(`Pagamento registrado! Despesa do próximo mês gerada automaticamente (${formatarData(res.novo_vencimento)}).`, 'success');
+        } else {
+          showToast('Pagamento registrado com sucesso!', 'success');
+        }
+
+        fecharModalBaixar();
+        await carregarDespesas();
+        await carregarResumoKPIs();
+      } catch (err) {
+        console.error('Erro ao baixar despesa:', err);
+        showToast('Erro ao confirmar baixa: ' + (err.message || err), 'error');
       }
-
-      fecharModalBaixar();
-      await carregarDespesas();
-      await carregarResumoKPIs();
-    } catch (err) {
-      console.error('Erro ao baixar despesa:', err);
-      showToast('Erro ao confirmar baixa: ' + (err.message || err), 'error');
-    }
+    });
   }
 
   // --- Modal Gestão de Fornecedores ---
   function abrirModalFornecedores() {
     if (!modalFornecedoresOverlay) return;
     renderTabelaFornecedores();
-    modalFornecedoresOverlay.classList.add('open');
+    abrirOverlay(modalFornecedoresOverlay);
     if (formFornecedorNome) formFornecedorNome.focus();
-  }
-
-  function fecharModalFornecedores() {
-    if (modalFornecedoresOverlay) modalFornecedoresOverlay.classList.remove('open');
   }
 
   function renderTabelaFornecedores() {
@@ -866,18 +852,18 @@
 
     tbodyFornecedores.innerHTML = fornecedoresCache.map(f => {
       const contato = [f.telefone, f.email].filter(Boolean).join(' • ') || '--';
-      const docs = [f.cnpj_cpf ? `Doc: ${f.cnpj_cpf}` : '', f.chave_pix ? `PIX: ${f.chave_pix}` : ''].filter(Boolean).join(' | ') || '--';
+      const docs = [f.documento ? `Doc: ${window.escapeHtml(f.documento)}` : '', f.chave_pix ? `PIX: ${f.chave_pix}` : ''].filter(Boolean).join(' | ') || '--';
 
       return `
         <tr style="border-bottom:1px solid #f1f5f9;">
           <td style="padding:8px 12px; font-weight:600; color:#1e293b;">
-            ${f.nome}
+            ${window.escapeHtml(f.nome)}
             ${f.categoria ? `<div style="font-size:11px; color:#64748b; font-weight:normal;">${f.categoria}</div>` : ''}
           </td>
           <td style="padding:8px 12px; font-size:12px; color:#475569;">${contato}</td>
           <td style="padding:8px 12px; font-size:12px; color:#475569;">${docs}</td>
           <td style="padding:8px 12px; text-align:center;">
-            <button class="btn btn--ghost btn-sm btn-excluir-fornecedor" data-id="${f.id}" title="Excluir fornecedor" style="padding:3px 6px; font-size:11px; color:#dc2626;">🗑️</button>
+            <button aria-label="Excluir fornecedor ${window.escapeHtml(f.nome)}" class="btn btn--ghost btn-sm btn-excluir-fornecedor" data-id="${f.id}" title="Excluir fornecedor" style="padding:3px 6px; font-size:11px; color:#dc2626;">🗑️</button>
           </td>
         </tr>
       `;
@@ -888,7 +874,7 @@
         const id = btn.getAttribute('data-id');
         const forn = fornecedoresCache.find(f => f.id === id);
         if (!forn) return;
-        const ok = await (window.cafeteriaAdmin?.confirm || window.admin?.confirm)({
+        const ok = await window.cafeteriaAdmin.confirm({
           title: 'Remover fornecedor?',
           msg: `Deseja remover o fornecedor "${forn.nome}"?`,
           okLabel: 'Remover'
@@ -919,25 +905,27 @@
       return;
     }
 
-    try {
-      const db = window.cafeteriaDB?.financeiro?.fornecedores;
-      if (!db) return;
+    await comBotaoOcupado('btn-salvar-fornecedor', async () => {
+      try {
+        const db = window.cafeteriaDB?.financeiro?.fornecedores;
+        if (!db) return;
 
-      await db.create({
-        nome,
-        telefone,
-        cnpj_cpf,
-        chave_pix,
-        categoria
-      });
+        await db.create({
+          nome,
+          telefone,
+          documento: cnpj_cpf,
+          chave_pix,
+          categoria
+        });
 
-      showToast(`Fornecedor "${nome}" cadastrado!`, 'success');
-      formNovoFornecedor.reset();
-      await carregarFornecedores();
-    } catch (err) {
-      console.error('Erro ao cadastrar fornecedor:', err);
-      showToast('Erro ao cadastrar fornecedor: ' + err.message, 'error');
-    }
+        showToast(`Fornecedor "${nome}" cadastrado!`, 'success');
+        formNovoFornecedor.reset();
+        await carregarFornecedores();
+      } catch (err) {
+        console.error('Erro ao cadastrar fornecedor:', err);
+        showToast('Erro ao cadastrar fornecedor: ' + err.message, 'error');
+      }
+    });
   }
 
   // --- Sub-aba 2: Fluxo de Caixa Diário ---
@@ -1183,6 +1171,7 @@
   }
 
   // --- Exportar DRE CSV (CAF-000113) ---
+  const TITULO_DETALHE_DRE = '--- Detalhamento por Categoria ---';
   function exportarCSVDRE() {
     if (!dreCacheAtual) {
       showToast('Calcule o DRE antes de exportar.', 'warning');
@@ -1207,7 +1196,7 @@
     ];
 
     if (Array.isArray(d.despesas_categorias) && d.despesas_categorias.length > 0) {
-      linhas.push(['--- Detalhamento por Categoria ---', '', '']);
+      linhas.push([TITULO_DETALHE_DRE, '', '']);
       d.despesas_categorias.forEach(cat => {
         linhas.push([
           `   [${cat.tipo === 'fixa' ? 'Fixa' : 'Variável'}] ${cat.categoria}`,
@@ -1223,7 +1212,10 @@
       `${(Number(d.resultado_liquido_pct) || 0).toFixed(1).replace('.', ',')}%`
     ]);
 
-    const csvContent = linhas.map(l => l.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    // O título da seção é texto fixo: não passa pela proteção contra fórmulas
+    const csvContent = linhas.map(l => l.map(c => (
+      c === TITULO_DETALHE_DRE ? `"${c}"` : escapeCSV(c, ';', { sempreAspas: true })
+    )).join(';')).join('\r\n');
     const nomeArquivo = `dre_gerencial_${mesYM}.csv`;
 
     if (window.cafeteriaAdmin && typeof window.cafeteriaAdmin.downloadCSV === 'function') {
@@ -1355,11 +1347,11 @@
 
     if (inputMetaNormal) inputMetaNormal.value = metaConfigCache.normal || 1500;
     if (inputMetaEspetaculo) inputMetaEspetaculo.value = metaConfigCache.espetaculo || 3000;
-    modalMetasOverlay.style.display = 'flex';
+    abrirOverlay(modalMetasOverlay);
   }
 
   function fecharModalMetas() {
-    if (modalMetasOverlay) modalMetasOverlay.style.display = 'none';
+    fecharOverlay(modalMetasOverlay);
   }
 
   async function salvarMetas(e) {
@@ -1367,26 +1359,30 @@
     const valNormal = parseFloat(inputMetaNormal?.value) || 1500;
     const valEspetaculo = parseFloat(inputMetaEspetaculo?.value) || 3000;
 
-    try {
-      if (window.cafeteriaSupabase) {
-        await Promise.all([
-          window.cafeteriaSupabase
-            .from('configuracoes_sistema')
-            .upsert({ chave: 'meta_faturamento_dia_normal', valor: valNormal, updated_at: new Date().toISOString() }),
-          window.cafeteriaSupabase
-            .from('configuracoes_sistema')
-            .upsert({ chave: 'meta_faturamento_dia_espetaculo', valor: valEspetaculo, updated_at: new Date().toISOString() })
-        ]);
+    await comBotaoOcupado('btn-salvar-metas', async () => {
+      try {
+        if (window.cafeteriaSupabase) {
+          const respostas = await Promise.all([
+            window.cafeteriaSupabase
+              .from('configuracoes_sistema')
+              .upsert({ chave: 'meta_faturamento_dia_normal', valor: valNormal, updated_at: new Date().toISOString() }),
+            window.cafeteriaSupabase
+              .from('configuracoes_sistema')
+              .upsert({ chave: 'meta_faturamento_dia_espetaculo', valor: valEspetaculo, updated_at: new Date().toISOString() })
+          ]);
+          const recusada = respostas.find(r => r?.error);
+          if (recusada) throw recusada.error;
+        }
+        metaConfigCache.normal = valNormal;
+        metaConfigCache.espetaculo = valEspetaculo;
+        fecharModalMetas();
+        await carregarMetaDiaria();
+        showToast('Metas atualizadas com sucesso!', 'success');
+      } catch (err) {
+        console.error('Erro ao salvar metas:', err);
+        showToast('Erro ao salvar metas.', 'error');
       }
-      metaConfigCache.normal = valNormal;
-      metaConfigCache.espetaculo = valEspetaculo;
-      fecharModalMetas();
-      await carregarMetaDiaria();
-      showToast('Metas atualizadas com sucesso!', 'success');
-    } catch (err) {
-      console.error('Erro ao salvar metas:', err);
-      showToast('Erro ao salvar metas.', 'error');
-    }
+    });
   }
 
   // --- Exportar CSV ---
@@ -1420,9 +1416,9 @@
 
       return [
         d.vencimento || '',
-        `"${(d.descricao || '').replace(/"/g, '""')}"`,
-        `"${(d.categoria?.nome || '').replace(/"/g, '""')}"`,
-        `"${(d.fornecedor?.nome || '').replace(/"/g, '""')}"`,
+        escapeCSV(d.descricao || '', ';', { sempreAspas: true }),
+        escapeCSV(d.categoria?.nome || '', ';', { sempreAspas: true }),
+        escapeCSV(d.fornecedor?.nome || '', ';', { sempreAspas: true }),
         d.tipo || '',
         d.recorrencia || '',
         (Number(d.valor) || 0).toFixed(2).replace('.', ','),
@@ -1430,8 +1426,8 @@
         d.pago_em || '',
         d.valor_pago ? (Number(d.valor_pago) || 0).toFixed(2).replace('.', ',') : '',
         d.forma_pagamento || '',
-        `"${(d.documento || d.documento_numero || '').replace(/"/g, '""')}"`,
-        `"${(d.observacoes || '').replace(/"/g, '""')}"`
+        escapeCSV(d.documento || d.documento_numero || '', ';', { sempreAspas: true }),
+        escapeCSV(d.observacoes || '', ';', { sempreAspas: true })
       ];
     });
 
@@ -1467,11 +1463,5 @@
   if (typeof globalThis !== 'undefined') {
     globalThis.initAdminFinanceiro = window.initAdminFinanceiro;
     globalThis.cafeteriaFinanceiroAdmin = window.cafeteriaFinanceiroAdmin;
-  }
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = {
-      initAdminFinanceiro: window.initAdminFinanceiro,
-      cafeteriaFinanceiroAdmin: window.cafeteriaFinanceiroAdmin
-    };
   }
 })();

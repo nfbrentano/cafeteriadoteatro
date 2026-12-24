@@ -5,15 +5,22 @@
 (function () {
   'use strict';
 
-  async function loadHomeData() {
+  // CAF-000139: cada tabela da home recarrega só o bloco que a exibe
+  const TABELAS_HOME = ['hero_home', 'business_hours', 'promotions', 'site_settings'];
+
+  async function loadHomeData(tabelas = TABELAS_HOME) {
     if (!window.cafeteriaDB) return;
+    const recarga = tabelas !== TABELAS_HOME;
+    const ler = (tabela, consulta, seFalhar) => (tabelas.includes(tabela)
+      ? consulta().catch(() => (recarga ? null : seFalhar))
+      : Promise.resolve(null));
 
     try {
       const [hero, hours, promos, settings] = await Promise.all([
-        window.cafeteriaDB.hero.get().catch(() => null),
-        window.cafeteriaDB.hours.get().catch(() => null),
-        window.cafeteriaDB.promotions.all().catch(() => []),
-        window.cafeteriaDB.settings.all().catch(() => ({}))
+        ler('hero_home', () => window.cafeteriaDB.hero.get({ fresco: recarga }), null),
+        ler('business_hours', () => window.cafeteriaDB.hours.get(), null),
+        ler('promotions', () => window.cafeteriaDB.promotions.all(), []),
+        ler('site_settings', () => window.cafeteriaDB.settings.all({ fresco: recarga }), {})
       ]);
 
       if (hero) renderHero(hero);
@@ -32,21 +39,23 @@
 
     
     // 1. Aplica o blur placeholder imediatamente se existir
-    if (hero.blur_data_url) {
-      document.documentElement.style.setProperty('--hero-blur-bg', `url(${hero.blur_data_url})`);
+    const blur = window.cafeteriaUrl?.css(hero.blur_data_url);
+    if (blur) {
+      document.documentElement.style.setProperty('--hero-blur-bg', blur);
     }
 
-    if (hero.image_url) {
+    const imagemHero = window.cafeteriaUrl?.imagem(hero.image_url);
+    if (imagemHero) {
       // 2. Precarrega a imagem HD em background
       const imgHD = new Image();
       imgHD.onload = () => {
-        document.documentElement.style.setProperty('--dynamic-hero-bg', `url(${hero.image_url})`);
+        document.documentElement.style.setProperty('--dynamic-hero-bg', window.cafeteriaUrl.css(imagemHero));
         bg.classList.add('loaded');
       };
       imgHD.onerror = () => {
         bg.classList.add('loaded');
       };
-      imgHD.src = hero.image_url;
+      imgHD.src = imagemHero;
       
       bg.setAttribute('aria-label', hero.image_alt || 'Interior da Cafeteria do Teatro');
     }
@@ -61,16 +70,17 @@
 
     if (s.sobre_titulo && sobreT) sobreT.textContent = s.sobre_titulo;
     if (s.sobre_texto && sobreX)  {
-      sobreX.innerHTML = s.sobre_texto.split('\n').filter(p => p.trim() !== '').map(p => `<p>${p.trim()}</p>`).join('');
+      sobreX.innerHTML = s.sobre_texto.split('\n').filter(p => p.trim() !== '').map(p => `<p>${window.escapeHtml(p.trim())}</p>`).join('');
     }
     if (s.exp_subtitulo && expS) expS.textContent = s.exp_subtitulo;
     if (s.galeria_subtitulo && galS) galS.textContent = s.galeria_subtitulo;
 
-    if (s.sobre_imagem_url) {
+    const imagemSobre = window.cafeteriaUrl?.imagem(s.sobre_imagem_url);
+    if (imagemSobre) {
       const sobreImg = document.getElementById('dyn-sobre-img');
       if (sobreImg) {
-        sobreImg.src = s.sobre_imagem_url;
-        document.documentElement.style.setProperty('--dynamic-sobre-bg', `url(${s.sobre_imagem_url})`);
+        sobreImg.src = imagemSobre;
+        document.documentElement.style.setProperty('--dynamic-sobre-bg', window.cafeteriaUrl.css(imagemSobre));
       }
     }
 
@@ -204,14 +214,15 @@
     const badge = p.badge_text || p.badge || 'PROMO';
     const titulo = p.title || p.titulo || '';
     const descricao = p.description || p.descricao || '';
-    const link = p.link || '';
+    const link = window.cafeteriaUrl?.segura(p.link) || '';
+    const esc = window.escapeHtml;
 
     bar.innerHTML = `
       <div class="promo-bar">
         <div class="container promo-bar__inner">
-          <span class="promo-bar__badge">${badge}</span>
-          <span class="promo-bar__text">${titulo ? `${titulo}: ` : ''}<strong>${descricao}</strong></span>
-          ${link ? `<a href="${link}" class="promo-bar__link">Ver mais →</a>` : ''}
+          <span class="promo-bar__badge">${esc(badge)}</span>
+          <span class="promo-bar__text">${titulo ? `${esc(titulo)}: ` : ''}<strong>${esc(descricao)}</strong></span>
+          ${link ? `<a href="${esc(link)}" class="promo-bar__link">Ver mais →</a>` : ''}
         </div>
       </div>
     `;
@@ -220,9 +231,7 @@
   // --- Realtime & Start ---
   document.addEventListener('DOMContentLoaded', () => {
     loadHomeData();
-    if (window.cafeteriaDB && typeof window.cafeteriaDB.subscribeToChanges === 'function') {
-      window.cafeteriaDB.subscribeToChanges(() => loadHomeData());
-    }
+    window.cafeteriaDB?.aoMudarCatalogo?.(TABELAS_HOME, tabelas => loadHomeData(tabelas));
 
     const mapLoadBtn = document.getElementById('chegar-map-load-btn');
     if (mapLoadBtn) {

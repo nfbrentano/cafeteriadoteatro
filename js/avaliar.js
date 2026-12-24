@@ -67,18 +67,60 @@
     }
   }
 
+  function anunciar(mensagem) {
+    const el = document.getElementById('eval-anuncio');
+    if (el) el.textContent = mensagem;
+  }
+
+  // CAF-000169 (RF06): grupo de estrelas como radiogroup, com seleção anunciada e setas do teclado
   function bindStarGroup(container, onSelect) {
     const buttons = Array.from(container.querySelectorAll('.star-btn'));
-    buttons.forEach(btn => {
+    const marcar = (val) => {
+      buttons.forEach(b => {
+        const bVal = parseInt(b.dataset.val, 10) || 0;
+        b.classList.toggle('active', bVal <= val);
+        b.setAttribute('aria-checked', String(bVal === val));
+        b.tabIndex = bVal === val ? 0 : -1;
+      });
+    };
+    buttons.forEach((btn, i) => {
+      btn.tabIndex = i === 0 ? 0 : -1;
       btn.addEventListener('click', () => {
         const val = parseInt(btn.dataset.val, 10) || 0;
-        buttons.forEach(b => {
-          const bVal = parseInt(b.dataset.val, 10) || 0;
-          b.classList.toggle('active', bVal <= val);
-        });
+        marcar(val);
+        anunciar(`${val} ${val === 1 ? 'estrela selecionada' : 'estrelas selecionadas'}`);
         onSelect(val);
       });
+      btn.addEventListener('keydown', (e) => {
+        const passo = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+        if (!passo) return;
+        e.preventDefault();
+        const alvo = buttons[(i + passo + buttons.length) % buttons.length];
+        alvo.focus();
+        alvo.click();
+      });
     });
+  }
+
+  function mostrarErroCampo(id, mensagem, controle) {
+    const erro = document.getElementById(id);
+    if (!erro) return;
+    erro.textContent = mensagem;
+    erro.classList.remove('hidden');
+    controle?.setAttribute('aria-invalid', 'true');
+    controle?.setAttribute('aria-describedby', id);
+  }
+
+  function limparErroCampo(id, controle) {
+    document.getElementById(id)?.classList.add('hidden');
+    controle?.removeAttribute('aria-invalid');
+    controle?.removeAttribute('aria-describedby');
+  }
+
+  function focarCampo(el) {
+    if (!el) return;
+    el.focus();
+    el.scrollIntoView?.({ block: 'center' });
   }
 
   function renderOrderItems(itens) {
@@ -99,12 +141,16 @@
 
       const starsWrap = document.createElement('div');
       starsWrap.className = 'stars stars--sm';
+      starsWrap.setAttribute('role', 'radiogroup');
+      starsWrap.setAttribute('aria-label', `Nota para ${item.nome_produto || 'o item'}`);
       for (let i = 1; i <= 5; i++) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'star-btn';
         b.dataset.val = String(i);
         b.textContent = '★';
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', 'false');
         b.setAttribute('aria-label', `${i} estrelas para ${item.nome_produto}`);
         starsWrap.appendChild(b);
       }
@@ -141,9 +187,17 @@
       const target = group.dataset.target;
       bindStarGroup(group, (val) => {
         state[target] = val;
+        limparErroCampo(`erro-${target}`, group);
         hideError();
         checkLowScoreVisibility();
       });
+    });
+
+    els.aceitaContato?.addEventListener('change', () => {
+      if (els.aceitaContato.checked) limparErroCampo('erro-aceita-contato', els.aceitaContato);
+    });
+    els.telefone?.addEventListener('input', () => {
+      if (!els.telefone.value.trim()) limparErroCampo('erro-aceita-contato', els.aceitaContato);
     });
 
     // Contador de caracteres
@@ -153,7 +207,7 @@
       });
     }
 
-    const sb = window.cafeteriaSupabase || window.supabaseClient;
+    const sb = window.getSupabase();
     if (!sb) {
       showMessage('⚠️', 'Serviço indisponível', 'Não foi possível conectar ao servidor no momento. Tente novamente em instantes.');
       return;
@@ -166,9 +220,10 @@
         return;
       }
 
-      if (data.google_review_url) {
-        state.googleUrl = data.google_review_url;
-        if (els.googleBtn) els.googleBtn.href = data.google_review_url;
+      const urlGoogle = window.cafeteriaUrl?.segura(data.google_review_url);
+      if (urlGoogle) {
+        state.googleUrl = urlGoogle;
+        if (els.googleBtn) els.googleBtn.href = urlGoogle;
       }
 
       // Exibe badge do pedido
@@ -203,15 +258,22 @@
       e.preventDefault();
       hideError();
 
-      if (state.nota_produto < 1 || state.nota_atendimento < 1) {
-        showError('Por favor, selecione de 1 a 5 estrelas para os Produtos e para o Atendimento.');
+      const faltando = [['nota_produto', 'os Produtos'], ['nota_atendimento', 'o Atendimento']]
+        .filter(([campo]) => state[campo] < 1);
+      if (faltando.length > 0) {
+        faltando.forEach(([campo, nome]) => {
+          mostrarErroCampo(`erro-${campo}`, `Selecione de 1 a 5 estrelas para ${nome}.`,
+            els.form.querySelector(`.stars[data-target="${campo}"]`));
+        });
+        focarCampo(els.form.querySelector(`.stars[data-target="${faltando[0][0]}"] .star-btn[tabindex="0"]`));
         return;
       }
 
       const telefoneVal = (els.telefone?.value || '').trim();
       const aceitaVal = Boolean(els.aceitaContato?.checked);
       if (telefoneVal && !aceitaVal && !els.lowScoreBox.classList.contains('hidden')) {
-        showError('Para que possamos entrar em contato pelo telefone informado, marque a caixa de autorização.');
+        mostrarErroCampo('erro-aceita-contato', 'Para entrarmos em contato pelo telefone informado, marque a autorização.', els.aceitaContato);
+        focarCampo(els.aceitaContato);
         return;
       }
 
@@ -228,7 +290,7 @@
           itens: Object.values(state.notas_itens)
         };
 
-        const sb = window.cafeteriaSupabase || window.supabaseClient;
+        const sb = window.getSupabase();
         if (!sb) {
           throw new Error('Cliente Supabase não inicializado');
         }

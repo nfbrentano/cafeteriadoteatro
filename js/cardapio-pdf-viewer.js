@@ -12,7 +12,8 @@
     FLIP_DURATION: 600,
     MOBILE_BREAKPOINT: 768,
     AUTO_HIDE_DELAY: 3000,
-    SWIPE_THRESHOLD: 40
+    SWIPE_THRESHOLD: 40,
+    LIB_TIMEOUT_MS: 15000
   };
 
   let pdfDoc       = null;
@@ -395,14 +396,53 @@
     rendering = false;
   }
 
+  /* ── Bibliotecas sob demanda (CAF-000140 / RF05) ────────── */
+  const bibliotecasPendentes = {};
+
+  // As tags, com versão exata e SRI, ficam declaradas no <template id="pdf-libs"> da página
+  function carregarBiblioteca(nome, pronta) {
+    if (pronta()) return Promise.resolve();
+    const modelo = $('pdf-libs')?.content?.querySelector(`[data-lib="${nome}"]`);
+    if (!modelo) return Promise.resolve();
+    if (bibliotecasPendentes[nome]) return bibliotecasPendentes[nome];
+
+    bibliotecasPendentes[nome] = new Promise((resolve) => {
+      const tag = document.importNode(modelo, true);
+      const terminar = () => {
+        clearTimeout(limite);
+        delete bibliotecasPendentes[nome];
+        if (!pronta()) tag.remove(); // "Tentar novamente" pede o arquivo de novo
+        resolve();
+      };
+      const limite = setTimeout(terminar, CFG.LIB_TIMEOUT_MS);
+      tag.onload = terminar;
+      tag.onerror = terminar;
+      document.head.appendChild(tag);
+    });
+    return bibliotecasPendentes[nome];
+  }
+
+  // Sem o StPageFlip vale o modo de página única; sem o PDF.js, a tela de erro com o link direto
+  function carregarBibliotecas() {
+    return Promise.all([
+      carregarBiblioteca('pdfjs', () => !!window.pdfjsLib),
+      carregarBiblioteca('page-flip', () => !!(window.St || window.PageFlip))
+    ]);
+  }
+
   async function loadPDF(url) {
     showState('loading');
     pdfUrl = url;
+    const linkDireto = $('pdf-btn-open-err');
+    const urlSegura = window.cafeteriaUrl?.segura(url);
+    if (linkDireto && urlSegura) linkDireto.href = urlSegura;
     try {
+      await carregarBibliotecas();
       const pdfjs = window.pdfjsLib;
-      if (!pdfjs) return;
+      if (!pdfjs) { showState('error'); return; }
       pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
-      pdfDoc = await pdfjs.getDocument({ url, withCredentials: false }).promise;
+      // CAF-000142: a CSP não tem 'unsafe-eval'; desligado, o pdf.js nem tenta (e não registra violação)
+      pdfDoc = await pdfjs.getDocument({ url, withCredentials: false, isEvalSupported: false }).promise;
       totalPages = pdfDoc.numPages;
       refreshViewer();
     } catch { showState('error'); }
@@ -422,11 +462,39 @@
         if (catNav) catNav.style.display = 'block';
         return;
       }
+      // CAF-000169 (RF02): quem pode pedir fica com a lista de itens; o PDF vira consulta
+      // Se a verificação do pedido travar, o PDF não fica esperando para sempre
+      const podePedir = window.cafeteriaModoPedido
+        ? await Promise.race([window.cafeteriaModoPedido, new Promise((resolve) => setTimeout(() => resolve(false), 8000))])
+        : false;
+      if (podePedir) {
+        oferecerPdfComoConsulta(section, meta.pdfUrl);
+        return;
+      }
       window.cafeteriaPdfActive = true;
       if (rootMenu) rootMenu.style.display = 'none';
       if (catNav) catNav.style.display = 'none';
       await loadPDF(meta.pdfUrl);
     } catch { showState('error'); }
+  }
+
+  function oferecerPdfComoConsulta(section, url) {
+    if ($('btn-ver-cardapio-pdf')) return;
+    section.style.display = 'none';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'container cardapio-pdf-opcao';
+    wrap.innerHTML = '<button type="button" class="btn btn--outline-dark" id="btn-ver-cardapio-pdf" aria-expanded="false" aria-controls="cardapio-digital">📄 Ver cardápio em PDF</button>';
+    section.parentNode.insertBefore(wrap, section);
+
+    const btn = wrap.querySelector('button');
+    btn.addEventListener('click', async () => {
+      const abrir = section.style.display === 'none';
+      section.style.display = abrir ? '' : 'none';
+      btn.setAttribute('aria-expanded', String(abrir));
+      btn.textContent = abrir ? '✕ Fechar o PDF' : '📄 Ver cardápio em PDF';
+      if (abrir && !pdfDoc) await loadPDF(url);
+    });
   }
 
   /* ── Eventos ────────────────────────────────────────────── */
@@ -481,12 +549,7 @@
     setupSwipeGestures();
 
     // Bootstrap
-    let attempts = 0;
-    const tryInit = () => {
-      if (window.pdfjsLib || attempts++ > 20) init();
-      else setTimeout(tryInit, 300);
-    };
-    tryInit();
+    init();
 
     // Resize
     let timer;

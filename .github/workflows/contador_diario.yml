@@ -1,4 +1,4 @@
-name: Consolidar Contador Diário e Acessos
+name: Consolidar Contador Diário e Expurgar Dados Antigos
 
 on:
   schedule:
@@ -10,36 +10,44 @@ permissions: {}
 
 jobs:
   consolidar-acessos:
-    name: Consolidar Acessos do Dia Anterior
+    name: Consolidar Acessos e Expurgar Dados Antigos
     runs-on: ubuntu-latest
     steps:
-      - name: Executar rotina no Supabase via REST API
+      - name: Executar rotinas no Supabase via REST API
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || vars.SUPABASE_ANON_KEY }}
+          # CAF-000141: a chave service role vem só de secret (nunca de vars)
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "❌ SUPABASE_URL e SUPABASE_ANON_KEY devem estar configurados em Variables/Secrets do repositório."
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "❌ SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY devem estar configurados."
+            echo "Crie o secret SUPABASE_SERVICE_ROLE_KEY em Settings > Secrets and variables > Actions. A chave anon não é usada."
             exit 1
           fi
 
-          echo "Disparando consolidacao do contador no Supabase..."
-          RESPONSE=$(curl -s -w "\nHTTP_STATUS:%{http_code}" -X POST \
-            "${SUPABASE_URL%/}/rest/v1/rpc/consolidar_contador_dia_anterior" \
-            -H "apikey: ${SUPABASE_ANON_KEY}" \
-            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
-            -H "Content-Type: application/json" \
-            -d '{}')
+          chamar_rpc() {
+            echo "Chamando a rotina $1 no Supabase..."
+            RESPONSE=$(curl -s -w "\nHTTP_STATUS:%{http_code}" -X POST \
+              "${SUPABASE_URL%/}/rest/v1/rpc/$1" \
+              -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+              -H "Content-Type: application/json" \
+              -d '{}')
 
-          HTTP_BODY=$(echo "$RESPONSE" | sed -e '$d')
-          HTTP_STATUS=$(echo "$RESPONSE" | tail -n1 | cut -d':' -f2)
+            HTTP_BODY=$(echo "$RESPONSE" | sed -e '$d')
+            HTTP_STATUS=$(echo "$RESPONSE" | tail -n1 | cut -d':' -f2)
 
-          echo "Status retornado: $HTTP_STATUS"
-          echo "Resposta: $HTTP_BODY"
+            echo "Status retornado: $HTTP_STATUS"
+            echo "Resposta: $HTTP_BODY"
 
-          if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
-            echo "✅ Rotina executada com sucesso e contador atualizado!"
-          else
-            echo "❌ Erro ao executar a rotina no Supabase."
-            exit 1
-          fi
+            if [ "$HTTP_STATUS" -ge 200 ] && [ "$HTTP_STATUS" -lt 300 ]; then
+              echo "✅ Rotina $1 executada com sucesso."
+            else
+              echo "❌ Erro ao executar a rotina $1 no Supabase."
+              exit 1
+            fi
+          }
+
+          # A ordem importa: o expurgo só apaga acessos de dias já consolidados
+          chamar_rpc consolidar_contador_dia_anterior
+          chamar_rpc expurgar_dados_antigos

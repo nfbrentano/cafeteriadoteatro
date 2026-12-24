@@ -14,17 +14,21 @@
     }
   }
 
+  // CAF-000142: o cache guarda dado do banco, então passa pelo mesmo validador
+  function aplicarFundo(propriedade, url) {
+    const valor = window.cafeteriaUrl?.css(url);
+    if (valor) document.documentElement.style.setProperty(propriedade, valor);
+  }
+
   // 1. Hero Image
   const h = getCached('cafeteria_hero_cache');
   if (h) {
-    if (h.blur_data_url) document.documentElement.style.setProperty('--hero-blur-bg', 'url(' + h.blur_data_url + ')');
-    if (h.image_url) document.documentElement.style.setProperty('--dynamic-hero-bg', 'url(' + h.image_url + ')');
+    aplicarFundo('--hero-blur-bg', h.blur_data_url);
+    aplicarFundo('--dynamic-hero-bg', h.image_url);
   }
 
   // 2. Sobre Image
   const s = getCached('cafeteria_settings_cache');
-  if (s && s.sobre_imagem_url) {
-    document.documentElement.style.setProperty('--dynamic-sobre-bg', 'url(' + s.sobre_imagem_url + ')');
-  }
+  if (s) aplicarFundo('--dynamic-sobre-bg', s.sobre_imagem_url);
 })();
 

@@ -3,13 +3,16 @@
   "short_name": "Café Teatro",
   "description": "Café, cultura e encontros no coração do Teatro da Univates.",
   "id": "/index.html",
-  "start_url": "./index.html",
-  "scope": "./",
+  "start_url": "/index.html",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#1C1008",
   "theme_color": "#1C1008",
   "orientation": "portrait-primary",
-  "categories": ["food", "lifestyle"],
+  "categories": [
+    "food",
+    "lifestyle"
+  ],
   "lang": "pt-BR",
   "icons": [
     {
@@ -24,22 +27,5 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
-  ],
-  "shortcuts": [
-    {
-      "name": "PDV Barista / Pedidos",
-      "short_name": "PDV Pedidos",
-      "description": "Lançamento e chamada de pedidos no balcão e mesas",
-      "url": "./pedidos.html",
-      "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }]
-    },
-    {
-      "name": "Cozinha & Bar",
-      "short_name": "Cozinha & Bar",
-      "description": "Painel de preparo e chamada de comandas da cozinha",
-      "url": "./cozinha.html",
-      "icons": [{ "src": "/assets/icons/icon-192.png", "sizes": "192x192" }]
-    }
   ]
 }
-

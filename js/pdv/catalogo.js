@@ -3,6 +3,7 @@
    ========================================================= */
 
 import { estadoPDV, escapeHtml } from './estado.js';
+import { carregarGrupos, gruposDoProduto } from '../utils/opcoes-produto.js';
 
 const TERMOS_RAPIDOS = [
   'expresso', 'espresso', 'cappuccino', 'pão de queijo', 'pao de queijo',
@@ -18,7 +19,7 @@ function isProdutoRapido(p) {
 }
 
 export function registrarCatalogoPDV() {
-  const { productSearch, categoriesTabs, productsGrid } = estadoPDV.refs;
+  const { productSearch, categoriesTabs, productsGrid, btnModoEsgotados } = estadoPDV.refs;
   const showToast = (...args) => (window.showToast || estadoPDV.fn.showToast)?.(...args);
 
   async function loadPromocoes() {
@@ -39,7 +40,21 @@ export function registrarCatalogoPDV() {
     }
   }
 
+  // CAF-000143: grupos de opções, com cópia local para o balcão sem rede
+  async function loadGruposOpcoes(produtoId = null) {
+    const lidos = await carregarGrupos(window.cafeteriaSupabase, produtoId);
+    if (lidos) {
+      estadoPDV.allGruposOpcoes = produtoId
+        ? (estadoPDV.allGruposOpcoes || []).filter(g => String(g.produto_id) !== String(produtoId)).concat(lidos)
+        : lidos;
+      localStorage.setItem('cafeteria_cache_pdv_opcoes', JSON.stringify(estadoPDV.allGruposOpcoes));
+    } else if (!estadoPDV.allGruposOpcoes?.length) {
+      try { estadoPDV.allGruposOpcoes = JSON.parse(localStorage.getItem('cafeteria_cache_pdv_opcoes') || '[]'); } catch {}
+    }
+  }
+
   async function loadAdicionais() {
+    await loadGruposOpcoes();
     try {
       const [{ data, error: errAdic }, { data: vinculosData, error: errVinc }] = await Promise.all([
         window.cafeteriaSupabase
@@ -173,7 +188,24 @@ export function registrarCatalogoPDV() {
     renderProducts();
   }
 
+  // Mesma regra da RPC toggle_produto_disponivel: exigir_cargo('barista', 'admin')
+  function podeAlterarDisponibilidade() {
+    const usuario = estadoPDV.currentUser;
+    if (!usuario) return false;
+    return Boolean(usuario.is_admin) || ['barista', 'admin'].includes(usuario.perfil?.role);
+  }
+
+  function atualizarBotaoModoEsgotados() {
+    const permitido = podeAlterarDisponibilidade();
+    if (!permitido) estadoPDV.modoEsgotados = false;
+    if (!btnModoEsgotados) return;
+    btnModoEsgotados.classList.toggle('hidden', !permitido);
+    btnModoEsgotados.setAttribute('aria-pressed', estadoPDV.modoEsgotados ? 'true' : 'false');
+    btnModoEsgotados.textContent = estadoPDV.modoEsgotados ? '✓ Concluir' : '🚫 Esgotados';
+  }
+
   async function showEsgotadoMenu(produto) {
+    if (!podeAlterarDisponibilidade()) return;
     const isEsgotado = produto.disponivel === false;
     const msg = isEsgotado
       ? `Deseja marcar "${produto.nome}" como DISPONÍVEL para pedidos?`
@@ -207,6 +239,7 @@ export function registrarCatalogoPDV() {
   function renderProducts() {
     if (!productsGrid) return;
     productsGrid.innerHTML = '';
+    atualizarBotaoModoEsgotados();
 
     const { allProducts, activePromos, currentCategory, searchQuery, cart } = estadoPDV;
     let filtered = allProducts;
@@ -240,7 +273,8 @@ export function registrarCatalogoPDV() {
 
     filtered.forEach(p => {
       const card = document.createElement('div');
-      const isSimples = !p.permite_adicionais && p.tipo_montagem !== 'meio_a_meio';
+      const isSimples = !p.permite_adicionais && p.tipo_montagem !== 'meio_a_meio'
+        && gruposDoProduto(estadoPDV.allGruposOpcoes, p).length === 0;
 
       const cartItemIndex = cart.findIndex(item =>
         item.produto.id === p.id &&
@@ -276,8 +310,13 @@ export function registrarCatalogoPDV() {
       const promoBadgeHtml = isPromo ? `<span style="background:#e74c3c; color:#fff; font-size:10px; padding:2px 6px; border-radius:4px; margin-left:8px; vertical-align:middle;">PROMO</span>` : '';
       const stampHtml = p.disponivel === false ? `<div class="esgotado-stamp">ESGOTADO</div>` : '';
 
+      const modoDisponibilidade = estadoPDV.modoEsgotados;
+      if (modoDisponibilidade) card.className += ' is-modo-disponibilidade';
+
       let actionBadgeHtml = '';
-      if (p.disponivel !== false) {
+      if (modoDisponibilidade) {
+        actionBadgeHtml = `<button type="button" class="btn-disponibilidade">${p.disponivel === false ? 'Reativar' : 'Marcar esgotado'}</button>`;
+      } else if (p.disponivel !== false) {
         if (isSimples && cartItemIndex !== -1) {
           actionBadgeHtml = `
             <div class="card-qty-controls">
@@ -311,6 +350,14 @@ export function registrarCatalogoPDV() {
         ${stampHtml}
       `;
 
+      const btnDisponibilidade = card.querySelector('.btn-disponibilidade');
+      if (btnDisponibilidade) {
+        btnDisponibilidade.onclick = (e) => {
+          e.stopPropagation();
+          showEsgotadoMenu(p);
+        };
+      }
+
       const btnMinus = card.querySelector('.card-qty-btn.minus');
       const btnPlus = card.querySelector('.card-qty-btn.plus');
 
@@ -336,9 +383,18 @@ export function registrarCatalogoPDV() {
         };
       }
 
+      // Toque longo não pode virar "adicionar ao carrinho" quando o dedo sai
+      let toqueLongo = false;
+
       card.onclick = () => {
+        if (toqueLongo) {
+          toqueLongo = false;
+          return;
+        }
+        if (estadoPDV.modoEsgotados) return;
         if (p.disponivel === false) return;
-        if (isSimples) {
+        // Os grupos podem ter chegado depois de o cartão ser desenhado
+        if (isSimples && gruposDoProduto(estadoPDV.allGruposOpcoes, p).length === 0) {
           if (typeof navigator !== 'undefined' && navigator.vibrate) {
             try { navigator.vibrate(15); } catch (_) {}
           }
@@ -362,7 +418,10 @@ export function registrarCatalogoPDV() {
       let pressTimer;
       const startPress = (e) => {
         if (e.button && e.button !== 0) return;
+        toqueLongo = false;
+        if (e.target?.closest?.('button')) return;
         pressTimer = setTimeout(() => {
+          toqueLongo = true;
           showEsgotadoMenu(p);
         }, 800);
       };
@@ -375,6 +434,7 @@ export function registrarCatalogoPDV() {
       card.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         cancelPress();
+        toqueLongo = true;
         showEsgotadoMenu(p);
       });
 
@@ -395,6 +455,12 @@ export function registrarCatalogoPDV() {
       renderProducts();
     });
   }
+
+  btnModoEsgotados?.addEventListener('click', () => {
+    if (!podeAlterarDisponibilidade()) return;
+    estadoPDV.modoEsgotados = !estadoPDV.modoEsgotados;
+    renderProducts();
+  });
 
   async function loadSugestoesRegras() {
     try {
@@ -419,6 +485,8 @@ export function registrarCatalogoPDV() {
   estadoPDV.fn.renderCategories = renderCategories;
   estadoPDV.fn.setCategory = setCategory;
   estadoPDV.fn.showEsgotadoMenu = showEsgotadoMenu;
+  estadoPDV.fn.podeAlterarDisponibilidade = podeAlterarDisponibilidade;
   estadoPDV.fn.renderProducts = renderProducts;
   estadoPDV.fn.syncProductCardsWithCart = syncProductCardsWithCart;
+  estadoPDV.fn.loadGruposOpcoes = loadGruposOpcoes;
 }

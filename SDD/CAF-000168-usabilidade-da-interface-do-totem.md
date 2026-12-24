@@ -1,6 +1,6 @@
 # [UI] Usabilidade da interface do Totem: pagamento, preço, carrinho e troca de cliente
 
-> **Status:** Rascunho
+> **Status:** Em revisão
 > **Autor:** Natanael Brentano · **Revisor:** — · **Criada em:** 2026-12-23 · **Atualizada em:** 2026-12-23
 
 ## Detalhes da Atividade
@@ -62,41 +62,41 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado um pedido com Pix pendente, quando passam 15 s sem toque, então a tela continua exibindo senha, QR e contagem regressiva visível e decrescente.
-- [ ] **CA02:** Dado a tela do Pix, quando passam 90 s sem toque, então o Totem fecha a tela e volta ao descanso; se antes disso o cliente toca "Preciso de mais tempo", ganha mais 60 s, sem passar da validade da cobrança, e "Concluir" fecha na hora.
-- [ ] **CA03:** Dado a tela do Pix, quando o pagamento é confirmado, então aparece a confirmação, o texto deixa de mandar pagar no caixa e a tela fecha em 10 s.
-- [ ] **CA04:** Dado um pedido em dinheiro ou cartão, quando a senha aparece, então não há QR, o texto manda pagar no caixa e a tela fecha em 15 s, como hoje (caso negativo).
+- [x] **CA01:** Dado um pedido com Pix pendente, quando passam 15 s sem toque, então a tela continua exibindo senha, QR e contagem regressiva visível e decrescente.
+- [x] **CA02:** Dado a tela do Pix, quando passam 90 s sem toque, então o Totem fecha a tela e volta ao descanso; se antes disso o cliente toca "Preciso de mais tempo", ganha mais 60 s, sem passar da validade da cobrança, e "Concluir" fecha na hora.
+- [x] **CA03:** Dado a tela do Pix, quando o pagamento é confirmado, então aparece a confirmação, o texto deixa de mandar pagar no caixa e a tela fecha em 10 s.
+- [x] **CA04:** Dado um pedido em dinheiro ou cartão, quando a senha aparece, então não há QR, o texto manda pagar no caixa e a tela fecha em 15 s, como hoje (caso negativo).
 - [ ] **CA05:** Dado 1280×800 com "Texto maior" e Pix pendente, quando a tela da senha abre, então senha, QR e botões são visíveis ou alcançáveis por rolagem.
-- [ ] **CA06:** Dado um pedido gravado e uma cobrança Pix que demora 4,5 s, quando o servidor confirma o pedido, então a senha aparece em até 300 ms com "Gerando QR Code…", e o cardápio não recebe toques.
-- [ ] **CA07:** Dado o checkout preenchido, quando o cliente toca duas vezes seguidas em "Confirmar", então há uma única chamada e um único pedido (caso negativo).
-- [ ] **CA08:** Dado um envio cujo retorno se perdeu, quando o cliente tenta de novo sem mudar o carrinho, então vai a mesma chave de idempotência e o servidor devolve o mesmo pedido; se o carrinho mudou, a chave é nova.
-- [ ] **CA09:** Dado um café de R$ 10,00 com 20% de promoção, quando o cliente o adiciona, então o card mostra R$ 10,00 riscado e R$ 8,00, e barra, "Meu pedido", checkout e tela da senha mostram R$ 8,00.
-- [ ] **CA10:** Dado uma promoção de segunda unidade ou "leve X pague Y", quando a quantidade atinge a condição, então aparece a linha de desconto e o total é igual ao gravado; abaixo da condição, não há desconto.
-- [ ] **CA11:** Dado que a simulação de promoções falha, quando o cliente abre o checkout, então vê o total sem desconto com o aviso "Promoções são aplicadas ao confirmar", consegue enviar e nunca vê total menor que o cobrado.
+- [x] **CA06:** Dado um pedido gravado e uma cobrança Pix que demora 4,5 s, quando o servidor confirma o pedido, então a senha aparece em até 300 ms com "Gerando QR Code…", e o cardápio não recebe toques.
+- [x] **CA07:** Dado o checkout preenchido, quando o cliente toca duas vezes seguidas em "Confirmar", então há uma única chamada e um único pedido (caso negativo).
+- [x] **CA08:** Dado um envio cujo retorno se perdeu, quando o cliente tenta de novo sem mudar o carrinho, então vai a mesma chave de idempotência e o servidor devolve o mesmo pedido; se o carrinho mudou, a chave é nova.
+- [x] **CA09:** Dado um café de R$ 10,00 com 20% de promoção, quando o cliente o adiciona, então o card mostra R$ 10,00 riscado e R$ 8,00, e barra, "Meu pedido", checkout e tela da senha mostram R$ 8,00.
+- [x] **CA10:** Dado uma promoção de segunda unidade ou "leve X pague Y", quando a quantidade atinge a condição, então aparece a linha de desconto e o total é igual ao gravado; abaixo da condição, não há desconto.
+- [x] **CA11:** Dado que a simulação de promoções falha, quando o cliente abre o checkout, então vê o total sem desconto com o aviso "Promoções são aplicadas ao confirmar", consegue enviar e nunca vê total menor que o cobrado.
 - [ ] **CA12:** Dado 3 itens em 800×1280, quando o checkout abre, então itens e total aparecem sem rolagem e o teclado não abre sozinho.
-- [ ] **CA13:** Dado o nome vazio ou com 1 letra, quando o cliente toca "Confirmar", então aparece abaixo do campo "Digite seu primeiro nome", o campo é rolado para a tela e focado, e nenhuma chamada é feita; a mensagem some quando o nome fica válido.
-- [ ] **CA14:** Dado o cashback ativo, quando o checkout abre, então nenhum texto pede WhatsApp ou outro dado sem campo.
-- [ ] **CA15:** Dado um carrinho com itens, quando passam 60 s sem toque, então aparece "Você ainda está aí?" com contagem de 30 s e os botões "Continuar pedido" e "Começar do zero"; "Continuar" mantém carrinho, nome e modal aberto.
-- [ ] **CA16:** Dado esse aviso, quando ninguém responde em 30 s, então o Totem vai para o descanso e o próximo cliente encontra carrinho, nome, cupom, busca e reserva vazios, "Comer Aqui", PIX, a primeira categoria e a acessibilidade desligada.
-- [ ] **CA17:** Dado um cliente que escolheu "Para Viagem", "Dinheiro" e um cupom, quando o atendimento termina por qualquer caminho (tela da senha, "Recomeçar" ou inatividade), então nada disso aparece no atendimento seguinte.
-- [ ] **CA18:** Dado um carrinho com itens, quando o cliente toca "Recomeçar", então vê uma confirmação; "Voltar" mantém tudo (caso negativo) e "Sim, apagar" limpa.
-- [ ] **CA19:** Dado o carrinho vazio, quando passam 60 s sem toque, então o descanso aparece direto, sem o aviso.
-- [ ] **CA20:** Dado itens no carrinho, quando o cliente toca no resumo inferior ("Ver meu pedido"), então abre "Meu pedido" com itens e total, sem passar por sugestões.
-- [ ] **CA21:** Dado "Meu pedido", quando o cliente usa − e +, então quantidade (1 a 20) e total mudam na hora, com − desabilitado em 1; ao remover, "Desfazer" fica disponível por 5 s e restaura o item com as mesmas escolhas.
+- [x] **CA13:** Dado o nome vazio ou com 1 letra, quando o cliente toca "Confirmar", então aparece abaixo do campo "Digite seu primeiro nome", o campo é rolado para a tela e focado, e nenhuma chamada é feita; a mensagem some quando o nome fica válido.
+- [x] **CA14:** Dado o cashback ativo, quando o checkout abre, então nenhum texto pede WhatsApp ou outro dado sem campo.
+- [x] **CA15:** Dado um carrinho com itens, quando passam 60 s sem toque, então aparece "Você ainda está aí?" com contagem de 30 s e os botões "Continuar pedido" e "Começar do zero"; "Continuar" mantém carrinho, nome e modal aberto.
+- [x] **CA16:** Dado esse aviso, quando ninguém responde em 30 s, então o Totem vai para o descanso e o próximo cliente encontra carrinho, nome, cupom, busca e reserva vazios, "Comer Aqui", PIX, a primeira categoria e a acessibilidade desligada.
+- [x] **CA17:** Dado um cliente que escolheu "Para Viagem", "Dinheiro" e um cupom, quando o atendimento termina por qualquer caminho (tela da senha, "Recomeçar" ou inatividade), então nada disso aparece no atendimento seguinte.
+- [x] **CA18:** Dado um carrinho com itens, quando o cliente toca "Recomeçar", então vê uma confirmação; "Voltar" mantém tudo (caso negativo) e "Sim, apagar" limpa.
+- [x] **CA19:** Dado o carrinho vazio, quando passam 60 s sem toque, então o descanso aparece direto, sem o aviso.
+- [x] **CA20:** Dado itens no carrinho, quando o cliente toca no resumo inferior ("Ver meu pedido"), então abre "Meu pedido" com itens e total, sem passar por sugestões.
+- [x] **CA21:** Dado "Meu pedido", quando o cliente usa − e +, então quantidade (1 a 20) e total mudam na hora, com − desabilitado em 1; ao remover, "Desfazer" fica disponível por 5 s e restaura o item com as mesmas escolhas.
 - [ ] **CA22:** Dado o cardápio, quando um item é adicionado, então aparece por 3 s "1x [produto] adicionado", sem cobrir "Finalizar Pedido".
-- [ ] **CA23:** Dado um item de R$ 10,00 e um adicional de R$ 3,00, quando o cliente marca o adicional e pede 2, então o botão mostra "Adicionar · R$ 26,00".
-- [ ] **CA24:** Dado um item meio a meio, quando o modal abre, então nenhum sabor está escolhido e "Adicionar" fica desabilitado, com a indicação do que falta, até haver dois sabores.
-- [ ] **CA25:** Dado uma sugestão meio a meio ou com adicionais, quando o cliente toca "Adicionar", então abre o modal do item e nada entra no carrinho antes da confirmação.
-- [ ] **CA26:** Dado a busca "capu" ativa, quando o cliente toca em "Salgados", então a busca é limpa e a lista mostra os salgados.
-- [ ] **CA27:** Dado uma busca sem resultado, quando a lista atualiza, então mostra "Nada encontrado para '[termo]'" e o botão "Limpar busca".
-- [ ] **CA28:** Dado que o cardápio não carrega, quando o Totem abre, então mostra indicador de carregamento e depois "Não conseguimos carregar o cardápio", com "Tentar novamente" e nova tentativa automática a cada 10 s.
-- [ ] **CA29:** Dado um produto que esgotou depois de o cardápio carregar, quando o pedido é recusado, então a mensagem cita o nome do produto (nunca o ID), oferece removê-lo, recarrega o cardápio e mantém o resto do carrinho.
-- [ ] **CA30:** Dado um erro desconhecido no envio, quando ocorre, então o cliente lê "Não foi possível enviar. Tente de novo ou peça no caixa", sem texto técnico, que vai só para o registro de erros.
-- [ ] **CA31:** Dado um carrinho com itens, quando o cliente toca "Privacidade", então o texto abre dentro do Totem com "Voltar ao pedido", sem nova aba e sem perder o carrinho.
-- [ ] **CA32:** Dado o Totem pareado, quando o cliente vê o cabeçalho, então não há botão de tela cheia; a equipe o encontra na tela de pareamento.
+- [x] **CA23:** Dado um item de R$ 10,00 e um adicional de R$ 3,00, quando o cliente marca o adicional e pede 2, então o botão mostra "Adicionar · R$ 26,00".
+- [x] **CA24:** Dado um item meio a meio, quando o modal abre, então nenhum sabor está escolhido e "Adicionar" fica desabilitado, com a indicação do que falta, até haver dois sabores.
+- [x] **CA25:** Dado uma sugestão meio a meio ou com adicionais, quando o cliente toca "Adicionar", então abre o modal do item e nada entra no carrinho antes da confirmação.
+- [x] **CA26:** Dado a busca "capu" ativa, quando o cliente toca em "Salgados", então a busca é limpa e a lista mostra os salgados.
+- [x] **CA27:** Dado uma busca sem resultado, quando a lista atualiza, então mostra "Nada encontrado para '[termo]'" e o botão "Limpar busca".
+- [x] **CA28:** Dado que o cardápio não carrega, quando o Totem abre, então mostra indicador de carregamento e depois "Não conseguimos carregar o cardápio", com "Tentar novamente" e nova tentativa automática a cada 10 s.
+- [x] **CA29:** Dado um produto que esgotou depois de o cardápio carregar, quando o pedido é recusado, então a mensagem cita o nome do produto (nunca o ID), oferece removê-lo, recarrega o cardápio e mantém o resto do carrinho.
+- [x] **CA30:** Dado um erro desconhecido no envio, quando ocorre, então o cliente lê "Não foi possível enviar. Tente de novo ou peça no caixa", sem texto técnico, que vai só para o registro de erros.
+- [x] **CA31:** Dado um carrinho com itens, quando o cliente toca "Privacidade", então o texto abre dentro do Totem com "Voltar ao pedido", sem nova aba e sem perder o carrinho.
+- [x] **CA32:** Dado o Totem pareado, quando o cliente vê o cabeçalho, então não há botão de tela cheia; a equipe o encontra na tela de pareamento.
 - [ ] **CA33:** Dado a tela da senha, quando o cliente toca "Imprimir Senha", então o diálogo ou a impressora recebe só a senha, nenhuma janela fica aberta, não há violação de CSP e o Totem continua na tela.
 - [ ] **CA34:** Dado os modais e avisos novos, quando rodam o axe-core e o roteiro de teclado, então não há violação "critical" ou "serious", o foco fica no diálogo e as mudanças são anunciadas; em 800×1280 e 1280×800 não há controle cortado.
-- [ ] **CA35:** Dado a suíte atual, quando `npm test` roda, então os testes do Totem (CAF-000040, 000095, 000103, 000125) passam.
+- [x] **CA35:** Dado a suíte atual, quando `npm test` roda, então os testes do Totem (CAF-000040, 000095, 000103, 000125) passam.
 
 ## O que a atividade não inclui
 
@@ -148,6 +148,34 @@
 | CT15 | Quiosque | integração + manual (tablet e impressora) | CA31, CA32, CA33 | Abrir privacidade; ver cabeçalho; imprimir | Sem nova aba nem janela presa |
 | CT16 | Acessibilidade e regressão | integração (axe-core) + `npm test` | CA34, CA35 | Rodar as suítes e o roteiro de teclado | Aprovado |
 | CT17 | Teste com usuários | manual | Métrica de sucesso | 5 pessoas pedem sem instrução | 4 ou mais em até 90 s |
+
+## Registro da implementação (2026-12-24)
+
+Testes: `tests/caf-000168-usabilidade-totem.test.js` e `supabase/tests/totem_preco_meio_a_meio.test.sql`. Migration `168` (`supabase/migration_caf_000168_totem_preco_meio_a_meio_simulacao.sql`, rollback `supabase/rollback/rollback_caf_000168.sql`). Nada foi aplicado em produção; a migration precisa ser aplicada antes de publicar o front.
+
+### Correções de servidor incluídas (envolvem dinheiro)
+
+Os itens "Reservar p/ o Intervalo" e "Validação no servidor dos sabores do meio a meio" saíram do "não inclui" por decisão da tarefa de implementação. Reprodução em PGlite com as migrations do repositório, antes da 168:
+
+- `criar_pedido_totem` e `criar_pedido` aceitavam item meio a meio com `"sabores": []` (ou sem a chave) e gravavam total `0,00`. `criar_pedido_cliente` e `criar_pedido_online` têm o mesmo código, e `adicionar_itens_pedido` não conferia sabores.
+- A constraint `pedido_item_sabores_lado_check` só aceitava `doce`/`salgado`, mas o Totem e o cardápio do cliente enviam `1`/`2`: o meio a meio desses canais era recusado.
+- `retirada_em` era ignorada (`is_intervalo` já era gravado desde a CAF-000151).
+
+A 168 cria um gatilho adiado em `pedido_itens` que exige exatamente 2 sabores (vale para todas as RPCs), aceita os lados `1`/`2` e grava `retirada_em` quando é futura e do mesmo dia. Pedidos já gravados não são alterados: convém procurar em produção itens meio a meio com menos de 2 sabores.
+
+Continua em aberto: o servidor aceita qualquer produto ativo como sabor (inclusive um muito barato), porque o PDV usa categorias doce/salgado e o Totem usa a mesma categoria; não há regra única.
+
+### Decisões
+
+- D01: criada `simular_pedido_totem(p_token, p_payload)`, que valida o token antes de tudo e é somente leitura. `simular_promocoes` continua negada ao `anon`. A função entrou na allowlist do teste CAF-000126 CA05.
+- D03: o botão "Imprimir Senha" foi mantido; a impressão agora usa a própria página.
+- D05: o botão de reserva não precisa ser escondido, porque a reserva passou a ser gravada.
+- D02 e D04 seguem abertas.
+- A mesma chave de idempotência é reutilizada enquanto itens, cupom e reserva não mudam; no reenvio de um pedido já gravado, a tela mostra o nome, o consumo e a forma da primeira tentativa.
+
+### CAs sem marcação
+
+CA05, CA12, CA22 ("sem cobrir Finalizar Pedido"), CA33 (saída da impressora) e CA34 (800×1280 e 1280×800) dependem de navegador, tablet ou impressora reais, que não foram usados. O comportamento desses CAs que dá para verificar em Happy DOM está coberto pelos testes. CT17 (teste com usuários) não foi feito. O P2 não foi implementado.
 
 ## URL Complementar
 

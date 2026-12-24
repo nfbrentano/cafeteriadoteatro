@@ -91,6 +91,21 @@ jobs:
       - name: Validate build
         run: npm run build
 
+      # CAF-000140 (RF10): mede o mesmo dist/ do passo anterior e falha o PR acima do orçamento
+      - name: Run Lighthouse CI budget (public pages)
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 10
+        run: npx --yes @lhci/cli@0.18.0 autorun
+
+      - name: Upload Lighthouse reports
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-reports
+          path: lighthouse-reports/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload tested dist artifact
         uses: actions/upload-artifact@v7
         with:

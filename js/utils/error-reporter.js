@@ -12,6 +12,33 @@ export const MAX_SAME_ERROR_PER_SESSION = 10;
 export const MAX_OFFLINE_ERRORS = 25;
 export const STORAGE_KEY_OFFLINE = 'cafeteria_erros_offline';
 export const DEFAULT_APP_VERSION = '1.0.0';
+export const STORAGE_KEY_SESSAO = 'cafeteria_erros_sessao';
+
+let sessaoEmMemoria = null;
+
+/**
+ * Identificador aleatório da aba, sem dado pessoal, para o limite por sessão
+ * aplicado no servidor (CAF-000141 RF04).
+ * @param {Window} [win]
+ * @returns {string}
+ */
+export function getSessionId(win) {
+  const targetWin = win || (typeof window !== 'undefined' ? window : null);
+  const novo = () => targetWin?.crypto?.randomUUID?.()
+    || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  try {
+    let id = targetWin.sessionStorage.getItem(STORAGE_KEY_SESSAO);
+    if (!id) {
+      id = novo();
+      targetWin.sessionStorage.setItem(STORAGE_KEY_SESSAO, id);
+    }
+    return id;
+  } catch {
+    // Armazenamento bloqueado: vale enquanto a página estiver aberta
+    sessaoEmMemoria = sessaoEmMemoria || novo();
+    return sessaoEmMemoria;
+  }
+}
 
 // Mapa de contadores por assinatura de erro na sessão atual
 const sessionErrorCounts = new Map();
@@ -238,7 +265,8 @@ export async function sendErrorToDatabase(rawPayload, options = {}) {
       p_metadados: {
         userAgent: (win && win.navigator) ? win.navigator.userAgent : '',
         timestamp: new Date().toISOString(),
-        ...(rawPayload.metadados || {})
+        ...(rawPayload.metadados || {}),
+        sessao: getSessionId(win)
       }
     };
 

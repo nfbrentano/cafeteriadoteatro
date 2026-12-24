@@ -25,8 +25,6 @@
   // Modal Novo / Editar Usuário
   const modalUsuarioOverlay = document.getElementById('modal-usuario-overlay');
   const modalUsuarioTitle = document.getElementById('modal-usuario-title');
-  const modalUsuarioClose = document.getElementById('modal-usuario-close');
-  const modalUsuarioCancel = document.getElementById('modal-usuario-cancel');
   const formUsuario = document.getElementById('form-usuario');
   const inputNome = document.getElementById('usuario-nome');
   const inputEmail = document.getElementById('usuario-email');
@@ -38,8 +36,6 @@
   // Modal Cargo & Permissões
   const modalCargoOverlay = document.getElementById('modal-cargo-overlay');
   const modalCargoTitle = document.getElementById('modal-cargo-title');
-  const modalCargoClose = document.getElementById('modal-cargo-close');
-  const modalCargoCancel = document.getElementById('modal-cargo-cancel');
   const formCargo = document.getElementById('form-cargo');
   const formCargoId = document.getElementById('form-cargo-id');
   const formCargoNome = document.getElementById('form-cargo-nome');
@@ -50,8 +46,6 @@
 
   // Modal PIN Supervisor
   const modalPinOverlay = document.getElementById('modal-pin-usuario-overlay');
-  const modalPinClose = document.getElementById('modal-pin-usuario-close');
-  const modalPinCancel = document.getElementById('modal-pin-usuario-cancel');
   const formPinUserId = document.getElementById('form-pin-user-id');
   const formPinUserNome = document.getElementById('form-pin-user-nome');
   const formPinNovo = document.getElementById('form-pin-novo');
@@ -62,14 +56,29 @@
   let usuariosCache = [];
   let initialized = false;
 
+  function ui() {
+    return window.cafeteriaAdmin;
+  }
+
   function showToast(msg, tipo = 'info') {
-    if (window.cafeteriaAdmin && typeof window.cafeteriaAdmin.showToast === 'function') {
-      window.cafeteriaAdmin.showToast(msg, tipo);
-    } else if (typeof window.showToast === 'function') {
-      window.showToast(msg, tipo);
-    } else {
-      console.log(`[${tipo.toUpperCase()}] ${msg}`);
-    }
+    const titulos = { success: 'Sucesso', error: 'Erro', warning: 'Atenção', info: 'Informação' };
+    ui()?.toast?.(titulos[tipo] || 'Aviso', msg, tipo);
+  }
+
+  function abrirOverlay(overlay) {
+    if (ui()?.openModal) ui().openModal(overlay.id);
+    else overlay.classList.add('open');
+  }
+
+  function fecharOverlay(overlay) {
+    if (!overlay) return;
+    if (ui()?.closeModal) ui().closeModal(overlay.id);
+    else overlay.classList.remove('open');
+  }
+
+  function comBotaoOcupado(botaoId, tarefa) {
+    const botao = document.getElementById(botaoId);
+    return ui()?.comBotaoOcupado ? ui().comBotaoOcupado(botao, tarefa) : tarefa();
   }
 
   // --- Sub-abas Navigation ---
@@ -118,13 +127,6 @@
 
     // Modal Usuário
     if (btnNovoUsuario) btnNovoUsuario.addEventListener('click', () => abrirModalUsuario());
-    if (modalUsuarioClose) modalUsuarioClose.addEventListener('click', fecharModalUsuario);
-    if (modalUsuarioCancel) modalUsuarioCancel.addEventListener('click', fecharModalUsuario);
-    if (modalUsuarioOverlay) {
-      modalUsuarioOverlay.addEventListener('click', e => {
-        if (e.target === modalUsuarioOverlay) fecharModalUsuario();
-      });
-    }
     if (formUsuario) {
       formUsuario.addEventListener('submit', e => {
         e.preventDefault();
@@ -135,23 +137,9 @@
 
     // Modal Cargo
     if (btnNovoCargo) btnNovoCargo.addEventListener('click', () => abrirModalCargo());
-    if (modalCargoClose) modalCargoClose.addEventListener('click', fecharModalCargo);
-    if (modalCargoCancel) modalCargoCancel.addEventListener('click', fecharModalCargo);
-    if (modalCargoOverlay) {
-      modalCargoOverlay.addEventListener('click', e => {
-        if (e.target === modalCargoOverlay) fecharModalCargo();
-      });
-    }
     if (btnSalvarCargo) btnSalvarCargo.addEventListener('click', salvarCargo);
 
     // Modal PIN
-    if (modalPinClose) modalPinClose.addEventListener('click', fecharModalPin);
-    if (modalPinCancel) modalPinCancel.addEventListener('click', fecharModalPin);
-    if (modalPinOverlay) {
-      modalPinOverlay.addEventListener('click', e => {
-        if (e.target === modalPinOverlay) fecharModalPin();
-      });
-    }
     if (btnSalvarPin) btnSalvarPin.addEventListener('click', salvarPin);
   }
 
@@ -199,9 +187,9 @@
              </div>`
           : `<span style="font-size:12px; color:#94a3b8; font-style:italic;">Nenhuma permissão vinculada</span>`;
 
-      const btnEditar = `<button class="btn btn--ghost btn-sm btn-editar-cargo" data-id="${c.id}" title="Editar permissões do cargo" style="padding:4px 8px; font-size:12px;">✏️ Permissões</button>`;
+      const btnEditar = `<button aria-label="Editar permissões do cargo ${window.escapeHtml(c.nome)}" class="btn btn--ghost btn-sm btn-editar-cargo" data-id="${c.id}" title="Editar permissões do cargo" style="padding:4px 8px; font-size:12px;">✏️ Permissões</button>`;
       const btnExcluir = !isSistema
-        ? `<button class="btn btn--ghost btn-sm btn-excluir-cargo" data-id="${c.id}" title="Excluir cargo" style="padding:4px 8px; font-size:12px; color:#dc2626;">🗑️</button>`
+        ? `<button aria-label="Excluir cargo ${window.escapeHtml(c.nome)}" class="btn btn--ghost btn-sm btn-excluir-cargo" data-id="${c.id}" title="Excluir cargo" style="padding:4px 8px; font-size:12px; color:#dc2626;">🗑️</button>`
         : '';
 
       return `
@@ -303,9 +291,9 @@
           <td style="padding:10px 12px; font-size:12px; color:#64748b;">${dataCriacao}</td>
           <td style="padding:10px 12px; text-align:center;">
             <div style="display:flex; gap:4px; justify-content:center; align-items:center;">
-              <button class="btn btn--ghost btn-sm btn-definir-pin" data-id="${u.id}" data-nome="${u.nome}" title="Configurar PIN de Supervisor" style="padding:4px 8px; font-size:12px;">🔑 PIN</button>
-              <button class="btn btn--ghost btn-sm btn-alterar-cargo" data-id="${u.id}" data-cargo="${u.cargo_id || ''}" title="Alterar Cargo do Colaborador" style="padding:4px 8px; font-size:12px;">🛡️ Cargo</button>
-              <button class="btn btn--ghost btn-sm btn-toggle-ativo" data-id="${u.id}" data-ativo="${u.ativo}" title="Alternar Status" style="padding:4px 8px; font-size:12px; color:${u.ativo ? '#b91c1c' : '#15803d'};">
+              <button aria-label="Configurar PIN de ${window.escapeHtml(u.nome)}" class="btn btn--ghost btn-sm btn-definir-pin" data-id="${u.id}" data-nome="${u.nome}" title="Configurar PIN de Supervisor" style="padding:4px 8px; font-size:12px;">🔑 PIN</button>
+              <button aria-label="Alterar cargo de ${window.escapeHtml(u.nome)}" class="btn btn--ghost btn-sm btn-alterar-cargo" data-id="${u.id}" data-cargo="${u.cargo_id || ''}" title="Alterar Cargo do Colaborador" style="padding:4px 8px; font-size:12px;">🛡️ Cargo</button>
+              <button aria-label="${u.ativo ? 'Desativar' : 'Ativar'} ${window.escapeHtml(u.nome)}" class="btn btn--ghost btn-sm btn-toggle-ativo" data-id="${u.id}" data-ativo="${u.ativo}" title="Alternar Status" style="padding:4px 8px; font-size:12px; color:${u.ativo ? '#b91c1c' : '#15803d'};">
                 ${u.ativo ? 'Desativar' : 'Ativar'}
               </button>
             </div>
@@ -345,12 +333,12 @@
     formUsuario.reset();
     if (modalUsuarioTitle) modalUsuarioTitle.textContent = 'Novo Usuário';
     if (inputEmail) inputEmail.disabled = false;
-    modalUsuarioOverlay.classList.add('open');
+    abrirOverlay(modalUsuarioOverlay);
     if (inputNome) inputNome.focus();
   }
 
   function fecharModalUsuario() {
-    if (modalUsuarioOverlay) modalUsuarioOverlay.classList.remove('open');
+    fecharOverlay(modalUsuarioOverlay);
   }
 
   async function salvarUsuario() {
@@ -360,30 +348,18 @@
     const cargoId = selectCargo.value;
     const pin = inputPin.value.trim();
 
-    if (!nome) {
-      showToast('Por favor, preencha o nome do colaborador.', 'warning');
-      inputNome.focus();
-      return;
-    }
-    if (!email || !email.includes('@')) {
-      showToast('Por favor, informe um e-mail válido.', 'warning');
-      inputEmail.focus();
-      return;
-    }
-    if (!senha || senha.length < 6) {
-      showToast('A senha deve conter no mínimo 6 caracteres.', 'warning');
-      inputSenha.focus();
-      return;
-    }
-    if (!cargoId) {
-      showToast('Selecione um cargo para o colaborador.', 'warning');
-      selectCargo.focus();
-      return;
-    }
+    const regras = [
+      { id: inputNome.id, erro: 'err-usuario-nome', valido: !!nome, mensagem: 'Informe o nome do colaborador.' },
+      { id: inputEmail.id, erro: 'err-usuario-email', valido: !!email && email.includes('@'), mensagem: 'Informe um e-mail válido.' },
+      { id: inputSenha.id, erro: 'err-usuario-senha', valido: senha.length >= 6, mensagem: 'A senha deve conter no mínimo 6 caracteres.' },
+      { id: selectCargo.id, erro: 'err-usuario-cargo', valido: !!cargoId, mensagem: 'Selecione um cargo para o colaborador.' },
+      { id: inputPin.id, valido: !pin || /^\d{4,8}$/.test(pin), mensagem: 'O PIN deve conter entre 4 e 8 dígitos numéricos.' }
+    ];
+    if (ui()?.validarCampos) ui().validarCampos(regras);
 
-    if (pin && (pin.length < 4 || pin.length > 8 || !/^\d+$/.test(pin))) {
-      showToast('O PIN de supervisor deve conter entre 4 e 8 dígitos numéricos.', 'warning');
-      inputPin.focus();
+    const invalida = regras.find(r => !r.valido);
+    if (invalida) {
+      showToast(invalida.mensagem, 'warning');
       return;
     }
 
@@ -396,46 +372,41 @@
       else if (nomeLower.includes('cozinha')) roleCompativel = 'cozinha';
     }
 
-    const originalText = btnSalvarUsuario.textContent;
-    btnSalvarUsuario.textContent = 'Criando Usuário...';
-    btnSalvarUsuario.disabled = true;
+    await comBotaoOcupado('btn-salvar-usuario', async () => {
+      try {
+        const { data, error } = await window.cafeteriaSupabase.rpc('admin_create_user', {
+          email: email,
+          password: senha,
+          nome: nome,
+          role_param: roleCompativel,
+          pode_dar_desconto_param: true
+        });
 
-    try {
-      const { data, error } = await window.cafeteriaSupabase.rpc('admin_create_user', {
-        email: email,
-        password: senha,
-        nome: nome,
-        role_param: roleCompativel,
-        pode_dar_desconto_param: true
-      });
+        if (error) throw error;
 
-      if (error) throw error;
+        const newUserId = data.id;
 
-      const newUserId = data.id;
+        // Atualiza o cargo_id na tabela perfis
+        const { error: updErr } = await window.cafeteriaSupabase
+          .from('perfis')
+          .update({ cargo_id: cargoId })
+          .eq('id', newUserId);
 
-      // Atualiza o cargo_id na tabela perfis
-      const { error: updErr } = await window.cafeteriaSupabase
-        .from('perfis')
-        .update({ cargo_id: cargoId })
-        .eq('id', newUserId);
+        if (updErr) console.warn('Aviso ao vincular cargo:', updErr);
 
-      if (updErr) console.warn('Aviso ao vincular cargo:', updErr);
+        // Define PIN se informado
+        if (pin) {
+          await window.cafeteriaDB.cargos.setPin(newUserId, pin);
+        }
 
-      // Define PIN se informado
-      if (pin) {
-        await window.cafeteriaDB.cargos.setPin(newUserId, pin);
+        showToast(`Colaborador ${nome} criado com sucesso!`, 'success');
+        fecharModalUsuario();
+        await carregarUsuarios();
+      } catch (err) {
+        console.error('Erro ao criar usuário:', err);
+        showToast('Erro ao criar usuário: ' + (err.message || err), 'error');
       }
-
-      showToast(`Colaborador ${nome} criado com sucesso!`, 'success');
-      fecharModalUsuario();
-      await carregarUsuarios();
-    } catch (err) {
-      console.error('Erro ao criar usuário:', err);
-      showToast('Erro ao criar usuário: ' + (err.message || err), 'error');
-    } finally {
-      btnSalvarUsuario.textContent = originalText;
-      btnSalvarUsuario.disabled = false;
-    }
+    });
   }
 
   // --- Modal Cargo & Permissões ---
@@ -480,12 +451,12 @@
       if (cargoSistemaAviso) cargoSistemaAviso.style.display = 'none';
     }
 
-    modalCargoOverlay.classList.add('open');
+    abrirOverlay(modalCargoOverlay);
     if (formCargoNome) formCargoNome.focus();
   }
 
   function fecharModalCargo() {
-    if (modalCargoOverlay) modalCargoOverlay.classList.remove('open');
+    fecharOverlay(modalCargoOverlay);
   }
 
   async function salvarCargo() {
@@ -510,24 +481,26 @@
       }
     }
 
-    try {
-      const db = window.cafeteriaDB?.cargos;
-      if (!db) return;
+    await comBotaoOcupado('btn-salvar-cargo', async () => {
+      try {
+        const db = window.cafeteriaDB?.cargos;
+        if (!db) return;
 
-      if (id) {
-        await db.update(id, { nome, descricao, permissoes });
-        showToast('Cargo e permissões atualizados!', 'success');
-      } else {
-        await db.create({ nome, descricao, permissoes });
-        showToast('Novo cargo criado com sucesso!', 'success');
+        if (id) {
+          await db.update(id, { nome, descricao, permissoes });
+          showToast('Cargo e permissões atualizados!', 'success');
+        } else {
+          await db.create({ nome, descricao, permissoes });
+          showToast('Novo cargo criado com sucesso!', 'success');
+        }
+
+        fecharModalCargo();
+        await carregarCargos();
+      } catch (err) {
+        console.error('Erro ao salvar cargo:', err);
+        showToast('Erro ao salvar cargo: ' + (err.message || err), 'error');
       }
-
-      fecharModalCargo();
-      await carregarCargos();
-    } catch (err) {
-      console.error('Erro ao salvar cargo:', err);
-      showToast('Erro ao salvar cargo: ' + (err.message || err), 'error');
-    }
+    });
   }
 
   async function excluirCargo(id) {
@@ -539,7 +512,7 @@
       return;
     }
 
-    const admin = window.cafeteriaAdmin || window.admin;
+    const admin = window.cafeteriaAdmin;
     const conf = await admin.confirm({
       title: 'Excluir cargo?',
       msg: `Deseja realmente excluir o cargo "${cargo.nome}"? Usuários vinculados a ele ficarão sem cargo definido.`,
@@ -563,12 +536,12 @@
     formPinUserId.value = userId;
     formPinUserNome.textContent = userNome;
     formPinNovo.value = '';
-    modalPinOverlay.classList.add('open');
+    abrirOverlay(modalPinOverlay);
     formPinNovo.focus();
   }
 
   function fecharModalPin() {
-    if (modalPinOverlay) modalPinOverlay.classList.remove('open');
+    fecharOverlay(modalPinOverlay);
   }
 
   async function salvarPin() {
@@ -581,20 +554,22 @@
       return;
     }
 
-    try {
-      await window.cafeteriaDB.cargos.setPin(userId, pin);
-      showToast(pin ? 'PIN configurado com sucesso!' : 'PIN removido.', 'success');
-      fecharModalPin();
-      await carregarUsuarios();
-    } catch (err) {
-      console.error('Erro ao salvar PIN:', err);
-      showToast('Erro ao salvar PIN: ' + err.message, 'error');
-    }
+    await comBotaoOcupado('btn-salvar-pin-usuario', async () => {
+      try {
+        await window.cafeteriaDB.cargos.setPin(userId, pin);
+        showToast(pin ? 'PIN configurado com sucesso!' : 'PIN removido.', 'success');
+        fecharModalPin();
+        await carregarUsuarios();
+      } catch (err) {
+        console.error('Erro ao salvar PIN:', err);
+        showToast('Erro ao salvar PIN: ' + err.message, 'error');
+      }
+    });
   }
 
   // --- Alterar Cargo Rápido do Usuário ---
   async function alterarCargoUsuario(userId, cargoAtualId) {
-    const admin = window.cafeteriaAdmin || window.admin;
+    const admin = window.cafeteriaAdmin;
     const cargoNomePrompt = await admin.prompt({
       title: 'Alterar Cargo do Colaborador',
       msg: 'Selecione ou digite o novo cargo:',
@@ -625,7 +600,7 @@
 
   // --- Alternar Ativo/Inativo ---
   async function alternarStatusUsuario(userId, novoStatus) {
-    const admin = window.cafeteriaAdmin || window.admin;
+    const admin = window.cafeteriaAdmin;
     const acao = novoStatus ? 'ativar' : 'desativar';
     const ok = await admin.confirm({
       title: `${novoStatus ? 'Ativar' : 'Desativar'} colaborador?`,

@@ -1,7 +1,7 @@
 # [UI] Usabilidade da interface do garçom (PDV no celular)
 
-> **Status:** Rascunho
-> **Autor:** Natanael Brentano · **Revisor:** · **Criada em:** 2026-12-23 · **Atualizada em:** 2026-12-23
+> **Status:** Em revisão
+> **Autor:** Natanael Brentano · **Revisor:** · **Criada em:** 2026-12-23 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -72,18 +72,18 @@
 ## Critérios de Aceitação / Entregas
 
 - [ ] **CA01:** Dado um carrinho com 5 itens em tela de 375×812, quando abro o pedido, então vejo pelo menos 3 itens, o total e o botão de envio sem rolar.
-- [ ] **CA02:** Dado que marquei "Para viagem" e escrevi uma observação, quando recolho "Mais opções", então o resumo indica as duas escolhas.
+- [x] **CA02:** Dado que marquei "Para viagem" e escrevi uma observação, quando recolho "Mais opções", então o resumo indica as duas escolhas.
 - [ ] **CA03:** Dado um celular de 360 a 430 px, quando há produtos com contador no card, então não existe rolagem horizontal nem conteúdo cortado.
-- [ ] **CA04:** Dado que o aviso "Adicionando itens à M-01" está visível, quando escolho a M-02, então o aviso some ou passa a citar M-02, e o pedido é gravado na M-02.
-- [ ] **CA05:** Dado um carrinho com itens e sem mesa, quando toco numa mesa livre na aba Mesas, então volto ao pedido com a mesa preenchida e o envio habilitado.
-- [ ] **CA06:** Dado um carrinho com itens, nome de cliente e sem mesa nem viagem, quando olho o botão de envio, então ele informa que falta a mesa e um toque abre o seletor. Com carrinho vazio, continua desabilitado.
-- [ ] **CA07:** Dado que estou adicionando itens a uma mesa e já escolhi 2 produtos, quando toco em "Cancelar adição", então posso desfazer por 5 s e recuperar os 2 itens e a mesa.
-- [ ] **CA08:** Dado um pedido pronto e 14 mesas cadastradas, quando abro a aba Mesas, então o pedido pronto e o botão "Entregue" aparecem sem rolar.
-- [ ] **CA09:** Dado pedidos com status `concluido` e `pronto`, quando filtro "Prontos p/ Servir", então ambos aparecem e entram no contador.
+- [x] **CA04:** Dado que o aviso "Adicionando itens à M-01" está visível, quando escolho a M-02, então o aviso some ou passa a citar M-02, e o pedido é gravado na M-02.
+- [x] **CA05:** Dado um carrinho com itens e sem mesa, quando toco numa mesa livre na aba Mesas, então volto ao pedido com a mesa preenchida e o envio habilitado.
+- [x] **CA06:** Dado um carrinho com itens, nome de cliente e sem mesa nem viagem, quando olho o botão de envio, então ele informa que falta a mesa e um toque abre o seletor. Com carrinho vazio, continua desabilitado.
+- [x] **CA07:** Dado que estou adicionando itens a uma mesa e já escolhi 2 produtos, quando toco em "Cancelar adição", então posso desfazer por 5 s e recuperar os 2 itens e a mesa.
+- [x] **CA08:** Dado um pedido pronto e 14 mesas cadastradas, quando abro a aba Mesas, então o pedido pronto e o botão "Entregue" aparecem sem rolar.
+- [x] **CA09:** Dado pedidos com status `concluido` e `pronto`, quando filtro "Prontos p/ Servir", então ambos aparecem e entram no contador.
 - [ ] **CA10:** Dado o modal da mesa ou o fechamento de conta, quando inspeciono os botões, então há uma ação principal destacada, nenhum botão com estilo padrão do navegador e nenhum com menos de 44 px de altura.
 - [ ] **CA11:** Dado um usuário sem permissão de alterar disponibilidade, quando segura um produto, então nada muda. Com permissão, existe uma ação visível para esgotar e reativar, e o toque longo não adiciona o item ao carrinho.
 - [ ] **CA12:** Dado o seletor de mesas em 360 px, quando há mesa "M-10" ocupada, então o código aparece numa linha e a ocupação é indicada também na lista de transferir/juntar.
-- [ ] **CA13:** Dado o aparelho sem internet, quando envio um pedido com "Mais opções" recolhido, então ele entra na fila com todos os dados e é sincronizado depois.
+- [x] **CA13:** Dado o aparelho sem internet, quando envio um pedido com "Mais opções" recolhido, então ele entra na fila com todos os dados e é sincronizado depois.
 - [ ] **CA14:** Dado uma tela de 1280 px, quando uso o PDV, então carrinho lateral e grade continuam como antes.
 
 ## O que a atividade não inclui
@@ -103,9 +103,9 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | Em produção existem também as "mesas" BALCAO, BALCÃO, RETIRADA e VIAGEM, como no banco de teste? Devem sair da grade do salão? | PO/dev | Não | |
-| D02 | Quem pode marcar produto como esgotado: qualquer atendente ou só com permissão específica? | PO | Não (define CA11) | |
-| D03 | "Cancelar adição" deve descartar só os itens da adição ou manter o rascunho anterior? | PO | Não | |
+| D01 | Em produção existem também as "mesas" BALCAO, BALCÃO, RETIRADA e VIAGEM, como no banco de teste? Devem sair da grade do salão? | PO/dev | Não | Em aberto. A grade não foi alterada; depende dos dados de produção. |
+| D02 | Quem pode marcar produto como esgotado: qualquer atendente ou só com permissão específica? | PO | Não (define CA11) | Decisão da implementação (a confirmar pelo PO): a mesma regra da RPC `toggle_produto_disponivel`, papel `barista` ou `admin`. Sem permissão nova, pois não há migrations. |
+| D03 | "Cancelar adição" deve descartar só os itens da adição ou manter o rascunho anterior? | PO | Não | Decisão da implementação (a confirmar pelo PO): descarta só o que entrou durante a adição, mantém o rascunho anterior e oferece "Desfazer" por 5 s. |
 
 ## Sugestões de casos de teste
 
@@ -123,6 +123,14 @@
 | CT10 | Seletor de mesas | manual | CA12 | Abrir seletor e transferir em 360 px | Código em uma linha e situação |
 | CT11 | Offline | e2e | CA13 | Desligar rede, enviar, religar | Pedido sincronizado completo |
 | CT12 | Desktop | manual | CA14 | Abrir em 1280 px | Sem regressão |
+
+## Notas da implementação (2026-12-24)
+
+- Testes em `tests/caf-000165-usabilidade-garcom.test.js`. Os CAs marcados têm teste de comportamento no DOM.
+- CA01, CA03, CA10, CA12 e CA14 dependem de medida em navegador (há apenas teste de estrutura e de regra CSS). CA11 depende de validar o toque longo em Android e iPhone.
+- O toque longo foi mantido como atalho para quem tem permissão; a ação visível é o botão "Esgotados" ao lado da busca.
+- A faixa de prontos mostra todos os pedidos prontos, sem o filtro "Meus Pedidos"; os cards completos continuam na lista.
+- Em telas de 900 px ou mais, "Mais opções" fica sempre aberta, como antes.
 
 ## URL Complementar
 

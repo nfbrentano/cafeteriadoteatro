@@ -1,7 +1,7 @@
 # [FEAT] Entrada de estoque por XML da NF-e de compra
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Em revisão
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -55,19 +55,19 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado um XML válido de 15 itens, quando envio no admin, então vejo emitente, número, data, total e os 15 itens com quantidade, unidade e valor.
-- [ ] **CA02:** Dado um arquivo que não é NF-e, com DTD externo ou maior que 1 MB, quando envio, então é recusado com mensagem clara e nada é lido de fora.
-- [ ] **CA03:** Dado um CNPJ emitente que não está cadastrado, quando confirmo, então o fornecedor é criado com razão social e CNPJ e vinculado à nota.
-- [ ] **CA04:** Dado a primeira nota do fornecedor, quando ligo "LEITE INT 1L CX12" ao insumo "Leite integral (L)" com fator 12, então o mapa fica salvo para esse fornecedor e código.
-- [ ] **CA05:** Dado uma segunda nota do mesmo fornecedor com esse código, quando envio, então o item já aparece ligado com fator 12, sem ação minha.
-- [ ] **CA06:** Dado 3 caixas a R$ 60,00 cada (`vProd` R$ 180,00) com fator 12, quando confirmo, então a entrada é de 36 L a R$ 5,00/L.
-- [ ] **CA07:** Dado um item marcado como "não estocar", quando confirmo, então ele entra só no valor da despesa e não gera movimento de estoque.
-- [ ] **CA08:** Dado uma nota com 2 duplicatas (R$ 300,00 em 15 dias e R$ 300,00 em 30 dias), quando confirmo, então são criadas 2 despesas com esses vencimentos, todas as entradas com lote/validade do `rastro` e um registro da importação com o XML anexado.
-- [ ] **CA09:** Dado uma falha no meio da gravação (ex.: insumo desativado), quando confirmo, então nada é gravado (nem entrada, nem despesa) e a tela mostra o item com problema.
-- [ ] **CA10:** Dado uma nota já importada, quando envio de novo, então é recusada e mostra quando e por quem foi importada.
-- [ ] **CA11:** Dado uma NF-e cujo destinatário é outro CNPJ, quando envio, então é recusada (caso negativo).
-- [ ] **CA12:** Dado uma importação estornada com motivo, quando confirmo, então os saldos voltam ao valor anterior e as despesas não pagas ficam canceladas.
-- [ ] **CA13:** Dado um usuário anônimo ou um barista sem permissão, quando chama `importar_nfe_compra`, então recebe erro de permissão.
+- [x] **CA01:** Dado um XML válido de 15 itens, quando envio no admin, então vejo emitente, número, data, total e os 15 itens com quantidade, unidade e valor.
+- [x] **CA02:** Dado um arquivo que não é NF-e, com DTD externo ou maior que 1 MB, quando envio, então é recusado com mensagem clara e nada é lido de fora.
+- [x] **CA03:** Dado um CNPJ emitente que não está cadastrado, quando confirmo, então o fornecedor é criado com razão social e CNPJ e vinculado à nota.
+- [x] **CA04:** Dado a primeira nota do fornecedor, quando ligo "LEITE INT 1L CX12" ao insumo "Leite integral (L)" com fator 12, então o mapa fica salvo para esse fornecedor e código.
+- [x] **CA05:** Dado uma segunda nota do mesmo fornecedor com esse código, quando envio, então o item já aparece ligado com fator 12, sem ação minha.
+- [x] **CA06:** Dado 3 caixas a R$ 60,00 cada (`vProd` R$ 180,00) com fator 12, quando confirmo, então a entrada é de 36 L a R$ 5,00/L.
+- [x] **CA07:** Dado um item marcado como "não estocar", quando confirmo, então ele entra só no valor da despesa e não gera movimento de estoque.
+- [x] **CA08:** Dado uma nota com 2 duplicatas (R$ 300,00 em 15 dias e R$ 300,00 em 30 dias), quando confirmo, então são criadas 2 despesas com esses vencimentos, todas as entradas com lote/validade do `rastro` e um registro da importação com o XML anexado.
+- [x] **CA09:** Dado uma falha no meio da gravação (ex.: insumo desativado), quando confirmo, então nada é gravado (nem entrada, nem despesa) e a tela mostra o item com problema.
+- [x] **CA10:** Dado uma nota já importada, quando envio de novo, então é recusada e mostra quando e por quem foi importada.
+- [x] **CA11:** Dado uma NF-e cujo destinatário é outro CNPJ, quando envio, então é recusada (caso negativo).
+- [x] **CA12:** Dado uma importação estornada com motivo, quando confirmo, então os saldos voltam ao valor anterior e as despesas não pagas ficam canceladas.
+- [x] **CA13:** Dado um usuário anônimo ou um barista sem permissão, quando chama `importar_nfe_compra`, então recebe erro de permissão.
 
 ## O que a atividade não inclui
 
@@ -84,9 +84,9 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | CNPJ da cafeteria para validar o destinatário (pode haver mais de um?) | PO | Não | |
-| D02 | Frete e descontos da nota entram no custo do insumo ou vão para despesa separada? | PO/contador | Não | |
-| D03 | Quais fornecedores emitem NF-e hoje (para priorizar fixtures)? | PO | Não | |
+| D01 | CNPJ da cafeteria para validar o destinatário (pode haver mais de um?) | PO | Não | Um CNPJ, configurado no admin (vazio = importação bloqueada). O valor precisa ser preenchido pelo PO; mais de um fica para quando houver o caso. |
+| D02 | Frete e descontos da nota entram no custo do insumo ou vão para despesa separada? | PO/contador | Não | Escolha a cada nota, desligada por padrão. Ligada, a diferença entre o total e a soma dos produtos é rateada pelo valor dos itens; desligada, fica só na despesa. A despesa sempre soma o total da nota. |
+| D03 | Quais fornecedores emitem NF-e hoje (para priorizar fixtures)? | PO | Não | Em aberto. As fixtures são sintéticas; validar com XMLs reais antes de concluir. |
 
 ## Sugestões de casos de teste
 
@@ -102,6 +102,18 @@
 | CT08 | Duplicada e destinatário | pgTAP + unit | CA10, CA11 | Reenviar; outro CNPJ | Recusas |
 | CT09 | Estorno | pgTAP | CA12 | Estornar importação | Saldos e despesas revertidos |
 | CT10 | Permissões | pgTAP (`SET ROLE anon`, claims, `has_function_privilege`) | CA13 | Chamar RPC | Negado |
+
+## Decisões de implementação (2026-12-24)
+
+- O navegador lê o XML; a RPC revalida chave de acesso (dígito, modelo, CNPJ do emitente, número, série e mês), destinatário e somas, e refaz conversão, rateio e parcelas. A assinatura digital e a consulta à SEFAZ não são verificadas.
+- Aceita só NF-e 4.00, modelo 55, de produção, finalidade normal, com emitente por CNPJ (numérico ou alfanumérico). Recusa NFC-e, homologação, complementar, ajuste, devolução, emitente pessoa física e protocolo não autorizado. XML sem protocolo é aceito com aviso.
+- Duplicatas viram uma despesa cada; se somam menos que o total, a diferença vence na emissão; se somam mais, a nota é recusada. Sem duplicata, uma despesa em aberto com vencimento editável (padrão: emissão).
+- Vários lotes `rastro` geram um movimento por lote, repartindo a quantidade convertida na proporção de `qLote`.
+- "Não estocar" também é memorizado no de-para. Se a unidade da nota mudar, o fator memorizado não é aplicado sozinho.
+- Chave única só entre importações ativas: depois do estorno a nota pode ser importada de novo.
+- No estorno, as despesas em aberto são apagadas (a tabela não tem situação "cancelada") e ficam copiadas em `nfe_compras.despesas_canceladas`; as pagas permanecem. O que já foi consumido sai dos demais lotes em ordem PEPS. O custo médio é recalculado sem a entrada.
+- O XML é obrigatório: sobe ao bucket privado `nfe-compras` antes da RPC. Só arquivo sem importação vinculada pode ser apagado.
+- Correção junto: o cadastro de fornecedor do Financeiro descartava o CNPJ (enviava `cnpj_cpf`, a coluna é `documento`), e o nome do fornecedor e a descrição da despesa eram exibidos sem escape.
 
 ## URL Complementar
 

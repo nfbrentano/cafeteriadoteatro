@@ -2,6 +2,8 @@
    ADMIN/ESTOQUE.JS — Controle de Estoque e Insumos (CAF-000031)
    ========================================================= */
 
+import { escapeCSV } from '../utils/csv-export.js';
+
 (function () {
   'use strict';
 
@@ -46,16 +48,12 @@
       modalItemOverlay: 'modal-estoque-item-overlay',
       formItem: document.getElementById('form-estoque-item'),
       btnSalvarItem: document.getElementById('btn-salvar-estoque-item'),
-      btnCancelItem: document.getElementById('modal-estoque-item-cancel'),
-      btnCloseItem: document.getElementById('modal-estoque-item-close'),
       btnScanItemBarcode: document.getElementById('btn-scan-item-barcode'),
 
       // Modal Movimento
       modalMovOverlay: 'modal-estoque-movimento-overlay',
       formMov: document.getElementById('form-estoque-movimento'),
       btnSalvarMov: document.getElementById('btn-salvar-estoque-movimento'),
-      btnCancelMov: document.getElementById('modal-estoque-movimento-cancel'),
-      btnCloseMov: document.getElementById('modal-estoque-movimento-close'),
       selectMovItem: document.getElementById('mov-estoque-item-id'),
       selectMovTipo: document.getElementById('mov-estoque-tipo'),
       inputMovQtd: document.getElementById('mov-estoque-quantidade'),
@@ -73,15 +71,11 @@
       filterExtratoTipo: document.getElementById('filter-extrato-tipo'),
       filterExtratoPeriodo: document.getElementById('filter-extrato-periodo'),
       extratoTableBody: document.getElementById('estoque-extrato-table-body'),
-      btnCloseExtratoHeader: document.getElementById('modal-estoque-extrato-close'),
-      btnFecharExtrato: document.getElementById('btn-fechar-extrato'),
 
       // Modal Scanner
       modalScannerOverlay: 'modal-barcode-scanner-overlay',
       scannerVideo: document.getElementById('barcode-scanner-video'),
       scannerStatus: document.getElementById('barcode-scanner-status'),
-      btnCloseScanner: document.getElementById('modal-scanner-close'),
-      btnCancelScanner: document.getElementById('modal-scanner-cancel')
     };
   }
 
@@ -216,7 +210,12 @@
       btn.addEventListener('click', async () => {
         const loteId = parseInt(btn.dataset.loteId, 10);
         if (!loteId) return;
-        const confirmou = confirm('Deseja registrar a perda total deste lote vencido e zerar o saldo restante?');
+        const confirmou = await admin.confirm({
+          icon: '🗑️',
+          title: 'Dar baixa por vencimento',
+          msg: 'Deseja registrar a perda total deste lote vencido e zerar o saldo restante?',
+          okLabel: 'Registrar perda'
+        });
         if (!confirmou) return;
 
         btn.disabled = true;
@@ -316,12 +315,6 @@
       return;
     }
 
-    const tiposLabels = {
-      insumo: 'Insumo / Ingrediente',
-      produto_final: 'Produto Revenda',
-      embalagem: 'Embalagem / Descartável'
-    };
-
     el.tableBody.innerHTML = filtrados.map(item => {
       const saldo = Number(item.quantidade ?? item.saldo_atual ?? 0);
       const min = Number(item.estoque_minimo || 0);
@@ -364,11 +357,10 @@
           <td class="td-name">
             <div style="font-weight:600; color:var(--admin-text);">${window.escapeHtml(item.nome)}</div>
             <div style="display:flex; align-items:center; gap:6px; margin-top:2px; flex-wrap:wrap;">
-              ${barcodeHtml}
               ${validadeHtml}
             </div>
           </td>
-          <td><span style="color:var(--admin-text-sub); font-size:12px;">${tiposLabels[item.tipo] || item.tipo}</span></td>
+          <td>${barcodeHtml || '—'}</td>
           <td>${badgeSaldo}</td>
           <td><span style="font-size:12px; color:var(--admin-text-sub);">${min} ${un}</span></td>
           <td class="td-price" style="font-size:12px;">R$ ${custo.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
@@ -379,10 +371,10 @@
           </td>
           <td>
             <div class="td-actions">
-              <button class="btn btn--icon btn--ghost" title="Entrada / Ajuste / Perda" data-action="admin-open-movimento-modal" data-id="${item.id}">⚖️</button>
-              <button class="btn btn--icon btn--ghost" title="Extrato / Histórico" data-action="admin-open-extrato-modal" data-id="${item.id}">📜</button>
-              <button class="btn btn--icon btn--ghost" title="Editar Item" data-action="admin-open-estoque-item-modal" data-id="${item.id}">✏️</button>
-              <button class="btn btn--icon btn--danger" title="Excluir Item" data-action="admin-delete-estoque-item" data-id="${item.id}">🗑️</button>
+              <button class="btn btn--icon btn--ghost" title="Entrada / Ajuste / Perda" aria-label="Movimentar ${window.escapeHtml(item.nome)}" data-action="admin-open-movimento-modal" data-id="${item.id}">⚖️</button>
+              <button class="btn btn--icon btn--ghost" title="Extrato / Histórico" aria-label="Extrato de ${window.escapeHtml(item.nome)}" data-action="admin-open-extrato-modal" data-id="${item.id}">📜</button>
+              <button class="btn btn--icon btn--ghost" title="Editar Item" aria-label="Editar ${window.escapeHtml(item.nome)}" data-action="admin-open-estoque-item-modal" data-id="${item.id}">✏️</button>
+              <button class="btn btn--icon btn--danger" title="Excluir Item" aria-label="Excluir ${window.escapeHtml(item.nome)}" data-action="admin-delete-estoque-item" data-id="${item.id}">🗑️</button>
             </div>
           </td>
         </tr>`;
@@ -420,7 +412,6 @@
       const item = state.itens.find(i => String(i.id) === String(itemId));
       if (item) {
         document.getElementById('estoque-item-nome').value = item.nome || '';
-        document.getElementById('estoque-item-tipo').value = item.tipo || 'insumo';
         document.getElementById('estoque-item-unidade').value = item.unidade || item.unidade_medida || 'un';
         document.getElementById('estoque-item-minimo').value = item.estoque_minimo !== undefined ? item.estoque_minimo : 5;
         document.getElementById('estoque-item-codigo-barras').value = item.codigo_barras || '';
@@ -441,7 +432,6 @@
     const el = estoqueEls();
     const idVal = document.getElementById('estoque-item-id').value;
     const nome = document.getElementById('estoque-item-nome').value.trim();
-    const tipo = document.getElementById('estoque-item-tipo').value;
     const unidade = document.getElementById('estoque-item-unidade').value;
     const estoque_minimo = parseFloat(document.getElementById('estoque-item-minimo').value);
     const fornecedor_padrao_id = document.getElementById('estoque-item-fornecedor').value || null;
@@ -449,6 +439,10 @@
     const controla_validade = document.getElementById('estoque-item-validade').checked;
     const ativo = document.getElementById('estoque-item-ativo').checked;
 
+    if (admin.validarCampos && !admin.validarCampos([
+      { id: 'estoque-item-nome', valido: !!nome, mensagem: 'Informe o nome do item.' },
+      { id: 'estoque-item-minimo', valido: estoque_minimo >= 0, mensagem: 'Informe um estoque mínimo válido (0 ou mais).' }
+    ])) return;
     if (!nome) {
       return admin.toast('Atenção', 'Informe o nome do item.', 'warn');
     }
@@ -458,7 +452,6 @@
 
     const payload = {
       nome,
-      tipo,
       unidade,
       estoque_minimo,
       fornecedor_padrao_id,
@@ -1104,14 +1097,14 @@
       const un = i.unidade || i.unidade_medida || 'un';
       return [
         i.id,
-        `"${(i.nome || '').replace(/"/g, '""')}"`,
+        escapeCSV(i.nome || '', ';', { sempreAspas: true }),
         i.tipo,
         un,
         saldo.toFixed(3),
         Number(i.estoque_minimo || 0).toFixed(3),
         custo.toFixed(2),
         valor.toFixed(2),
-        i.codigo_barras ? `"${i.codigo_barras}"` : '',
+        i.codigo_barras ? escapeCSV(i.codigo_barras, ';', { sempreAspas: true }) : '',
         i.validade_proxima || '',
         i.ativo ? 'SIM' : 'NAO'
       ].join(';');
@@ -1150,14 +1143,14 @@
         const dataStr = new Date(p.created_at).toLocaleString('pt-BR');
 
         return [
-          `"${dataStr}"`,
+          escapeCSV(dataStr, ';', { sempreAspas: true }),
           p.item_id,
-          `"${(itemNome || '').replace(/"/g, '""')}"`,
+          escapeCSV(itemNome || '', ';', { sempreAspas: true }),
           qtd.toFixed(3),
           un,
           custo.toFixed(2),
           custoTotal.toFixed(2),
-          `"${(p.motivo || '').replace(/"/g, '""')}"`
+          escapeCSV(p.motivo || '', ';', { sempreAspas: true })
         ].join(';');
       });
 
@@ -1213,12 +1206,6 @@
     if (el.btnSalvarItem) {
       el.btnSalvarItem.addEventListener('click', salvarItemEstoque);
     }
-    if (el.btnCancelItem) {
-      el.btnCancelItem.addEventListener('click', () => admin.closeModal(el.modalItemOverlay));
-    }
-    if (el.btnCloseItem) {
-      el.btnCloseItem.addEventListener('click', () => admin.closeModal(el.modalItemOverlay));
-    }
     if (el.btnScanItemBarcode) {
       el.btnScanItemBarcode.addEventListener('click', () => window.startBarcodeScanner('estoque-item-codigo-barras'));
     }
@@ -1233,13 +1220,6 @@
     if (el.btnSalvarMov) {
       el.btnSalvarMov.addEventListener('click', salvarMovimentacaoEstoque);
     }
-    if (el.btnCancelMov) {
-      el.btnCancelMov.addEventListener('click', () => admin.closeModal(el.modalMovOverlay));
-    }
-    if (el.btnCloseMov) {
-      el.btnCloseMov.addEventListener('click', () => admin.closeModal(el.modalMovOverlay));
-    }
-
     // Modal Extrato
     if (el.filterExtratoTipo) {
       el.filterExtratoTipo.addEventListener('change', carregarExtratoMovimentos);
@@ -1247,31 +1227,15 @@
     if (el.filterExtratoPeriodo) {
       el.filterExtratoPeriodo.addEventListener('change', carregarExtratoMovimentos);
     }
-    if (el.btnCloseExtratoHeader) {
-      el.btnCloseExtratoHeader.addEventListener('click', () => admin.closeModal(el.modalExtratoOverlay));
-    }
-    if (el.btnFecharExtrato) {
-      el.btnFecharExtrato.addEventListener('click', () => admin.closeModal(el.modalExtratoOverlay));
-    }
-
-    // Modal Scanner
-    if (el.btnCloseScanner) {
-      el.btnCloseScanner.addEventListener('click', window.stopBarcodeScanner);
-    }
-    if (el.btnCancelScanner) {
-      el.btnCancelScanner.addEventListener('click', window.stopBarcodeScanner);
-    }
+    // Modal Scanner: qualquer fechamento (✕, Cancelar, Esc, fundo) desliga a câmera
+    document.getElementById(el.modalScannerOverlay)
+      ?.addEventListener('admin:modal-fechado', () => window.stopBarcodeScanner());
 
     // CAF-000068: Botão Lista de Compras
     const btnLista = document.getElementById('btn-estoque-lista-compras');
     if (btnLista) {
       btnLista.addEventListener('click', window.abrirModalListaCompras);
     }
-    const closeLista = document.getElementById('modal-lista-compras-close');
-    const fecharLista = document.getElementById('modal-lista-compras-fechar');
-    [closeLista, fecharLista].forEach(b => {
-      b?.addEventListener('click', () => admin.closeModal('modal-lista-compras-overlay'));
-    });
 
     // CAF-000068: Toggle de lançamento financeiro
     const checkGerarFin = document.getElementById('mov-estoque-gerar-financeiro');

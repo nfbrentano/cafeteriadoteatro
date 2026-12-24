@@ -14,8 +14,16 @@
   background: rgba(0,0,0,0.06);
 }
 
+/* CAF-000166 (CA07): item pronto continua legível; o estado é dado pelo ✓ e pelo risco */
 .item-row.is-pronto {
-  opacity: 0.5;
+  background: #F1F6F1;
+}
+
+.item-row.is-pronto .item-qty,
+.item-row.is-pronto .item-name,
+.item-row.is-pronto .item-adicional,
+.item-row.is-pronto .item-sabores {
+  color: #5F5A53;
 }
 
 .item-row.is-pronto .item-name {

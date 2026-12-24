@@ -5,9 +5,8 @@
 
 import { formatarDataHoraSP } from './datas-sp.js';
 
-export function escapeCSV(val, separator = ';') {
-  if (val === null || val === undefined) return '';
-  const str = String(val);
+export function escapeCSV(val, separator = ';', { sempreAspas = false } = {}) {
+  const str = val === null || val === undefined ? '' : String(val);
 
   // Neutralização de injeção de fórmulas CSV (OWASP / RF08 / CA11, CA12)
   // Prefixa com ' valores que iniciam com =, +, -, @, tab ou CR que não sejam puramente numéricos
@@ -20,7 +19,7 @@ export function escapeCSV(val, separator = ';') {
     sanitized = "'" + str;
   }
 
-  if (sanitized.includes(separator) || sanitized.includes('"') || sanitized.includes('\n') || sanitized.includes('\r')) {
+  if (sempreAspas || sanitized.includes(separator) || sanitized.includes('"') || sanitized.includes('\n') || sanitized.includes('\r')) {
     return `"${sanitized.replace(/"/g, '""')}"`;
   }
   return sanitized;

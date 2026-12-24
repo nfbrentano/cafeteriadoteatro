@@ -212,9 +212,10 @@ export function buildSchemaSnapshot(csvContent = null) {
     business_hours: ['id', 'dia_semana', 'abertura', 'fechamento', 'ativo', 'updated_at'],
     acessos: ['id', 'ip', 'user_agent', 'pagina', 'created_at'],
     contador: ['id', 'valor', 'updated_at'],
-    v_painel_retirada: ['id', 'numero_pedido', 'cliente_nome', 'primeiro_nome', 'status', 'mesa_codigo', 'para_viagem', 'created_at', 'pronto_em', 'retirada_em'],
+    v_painel_retirada: ['numero_pedido', 'primeiro_nome', 'status', 'pronto_em', 'eh_mesa'],
     v_adicionais_produto: ['produto_id', 'adicional_id', 'nome', 'preco', 'ordem', 'adicional_nome', 'adicional_preco'],
-    v_cliente_saldo: ['id', 'nome', 'saldo_conta', 'limite_credito', 'saldo_disponivel'],
+    // colunas da view como a migration 082 a define (conferidas no banco de teste)
+    v_cliente_saldo: ['cliente_id', 'cliente_nome', 'cliente_telefone', 'conta_habilitada', 'limite_credito', 'dia_vencimento', 'saldo', 'limite_disponivel'],
     v_clientes_rfv: ['cliente_id', 'nome', 'recencia_dias', 'frequencia_pedidos', 'valor_total_gasto', 'ticket_medio', 'segmento_rfv'],
     v_campanhas_conversao: ['id', 'campanha_id', 'nome', 'segmento_filtro', 'tag_id_filtro', 'produto_id_filtro', 'cupom_codigo', 'mensagem_template', 'created_at', 'usos_registrados', 'faturamento_gerado_7d', 'receita_gerada_7d', 'receita_atribuida', 'taxa_conversao_percentual', 'total_enviados', 'clientes_converteram_7d'],
     v_cortesias_disponiveis: ['id', 'nome', 'descricao', 'pontos_necessarios', 'produto_cortesia_id']

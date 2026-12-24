@@ -3,6 +3,12 @@
    ========================================================= */
 
 import { estadoPDV, definirGlobalPDV } from './estado.js';
+import { conferirOpcoes, gruposDoProduto, linhaOpcoesHtml } from '../utils/opcoes-produto.js';
+
+// CAF-000165: um só critério para "pronto" em cards, filtro, contador e faixa do topo
+function isPedidoPronto(pedido) {
+  return pedido?.status === 'concluido' || pedido?.status === 'pronto';
+}
 
 export function registrarMesasPDV() {
   const {
@@ -45,13 +51,100 @@ export function registrarMesasPDV() {
     btnMesaMaisAcoes,
     sheetMesaAcoes,
     btnMesaSheetClose,
-    backdropMesaSheet
+    backdropMesaSheet,
+    prontosTopo,
+    prontosTopoLista
   } = estadoPDV.refs;
 
   const showToast = (...args) => (window.showToast || estadoPDV.fn.showToast)?.(...args);
   const confirmAction = (...args) => (window.showConfirm || estadoPDV.fn.showConfirm)?.(...args);
 
+  function calcularSaldoPedidoMesa(p) {
+    if (p.status_pagamento === 'pago' || p.status === 'cancelado') return 0;
+    const pagoItens = (p.pedido_itens || []).reduce((acc, it) => {
+      if (it.cancelado) return acc;
+      return acc + (Number(it.quantidade_paga || 0) * Number(it.preco_unitario || 0));
+    }, 0);
+    return Math.max(0, Number(p.total || 0) - pagoItens);
+  }
+
+  function situacaoMesa(codigo) {
+    const pedidos = estadoPDV.activePedidos.filter(p => p.mesa_codigo === codigo);
+    const saldoInfo = estadoPDV.saldosMesas?.get(codigo);
+
+    if (saldoInfo) {
+      const total = Number(saldoInfo.saldo_restante || 0);
+      return { pedidos, total, ocupada: Number(saldoInfo.pedidos_count || 0) > 0 && total > 0.001 };
+    }
+
+    const abertos = pedidos.filter(p => calcularSaldoPedidoMesa(p) > 0.001);
+    const total = abertos.reduce((acc, p) => acc + calcularSaldoPedidoMesa(p), 0);
+    return { pedidos, total, ocupada: abertos.length > 0 };
+  }
+
+  const copiarItensCarrinho = (itens) => (itens || []).map(item => ({ ...item }));
+
+  function emModoAdicao() {
+    return Boolean(bannerAdicionandoItens && !bannerAdicionandoItens.classList.contains('hidden'));
+  }
+
+  function obterModoAdicao() {
+    if (!emModoAdicao()) return null;
+    return {
+      pedidoOrigemId: estadoPDV.pedidoOrigemIdAdicao,
+      travar: Boolean(mesaSelect?.disabled),
+      carrinhoAnterior: copiarItensCarrinho(estadoPDV.carrinhoAntesDaAdicao)
+    };
+  }
+
+  function entrarModoAdicao(mesa, { pedidoOrigemId = null, travar = false, carrinhoAnterior = null } = {}) {
+    if (carrinhoAnterior) {
+      if (!emModoAdicao()) estadoPDV.carrinhoAntesDaAdicao = copiarItensCarrinho(carrinhoAnterior);
+    } else if (!emModoAdicao()) {
+      estadoPDV.carrinhoAntesDaAdicao = copiarItensCarrinho(estadoPDV.cart);
+    }
+    estadoPDV.pedidoOrigemIdAdicao = pedidoOrigemId;
+    if (mesaSelect) {
+      mesaSelect.value = mesa;
+      mesaSelect.disabled = travar;
+    }
+    if (lblMesaAdicionando) lblMesaAdicionando.textContent = mesa;
+    bannerAdicionandoItens?.classList.remove('hidden');
+    updateMesaTriggerUI();
+    estadoPDV.fn.checkFormValidity?.();
+  }
+
+  // O aviso de adição nunca pode citar uma mesa diferente da que vai receber o pedido
+  function sincronizarAvisoAdicao() {
+    if (!emModoAdicao()) return;
+    const mesaAtual = mesaSelect?.value || '';
+    if (mesaAtual === (lblMesaAdicionando?.textContent || '')) return;
+
+    const situacao = mesaAtual ? situacaoMesa(mesaAtual) : null;
+    if (situacao?.ocupada) {
+      if (lblMesaAdicionando) lblMesaAdicionando.textContent = mesaAtual;
+      if (estadoPDV.pedidoOrigemIdAdicao) {
+        estadoPDV.pedidoOrigemIdAdicao = situacao.pedidos.find(p => p.status !== 'cancelado')?.id || null;
+      }
+      return;
+    }
+
+    estadoPDV.pedidoOrigemIdAdicao = null;
+    estadoPDV.carrinhoAntesDaAdicao = null;
+    if (mesaSelect) mesaSelect.disabled = false;
+    bannerAdicionandoItens.classList.add('hidden');
+    if (lblMesaAdicionando) lblMesaAdicionando.textContent = '';
+  }
+
+  function definirMesaDoPedido(codigo) {
+    if (!mesaSelect) return;
+    if (pedidoParaViagem) pedidoParaViagem.checked = false;
+    mesaSelect.value = codigo;
+    mesaSelect.dispatchEvent(new Event('change'));
+  }
+
   function updateMesaTriggerUI() {
+    sincronizarAvisoAdicao();
     if (!btnMesaTrigger || !mesaTriggerText) return;
     const val = mesaSelect ? mesaSelect.value : '';
     const isViagem = pedidoParaViagem && pedidoParaViagem.checked;
@@ -87,13 +180,7 @@ export function registrarMesasPDV() {
   }
 
   function selecionarMesaViaGrid(codigo, isOcupada) {
-    if (mesaSelect) {
-      mesaSelect.value = codigo;
-      mesaSelect.dispatchEvent(new Event('change'));
-    }
-    if (pedidoParaViagem) {
-      pedidoParaViagem.checked = false;
-    }
+    definirMesaDoPedido(codigo);
     updateMesaTriggerUI();
     closeModalSelecaoMesa();
 
@@ -101,13 +188,7 @@ export function registrarMesasPDV() {
       navigator.vibrate(isOcupada ? [20, 50, 20] : 15);
     }
 
-    if (isOcupada) {
-      const banner = document.getElementById('banner-adicionando-itens');
-      if (banner && lblMesaAdicionando) {
-        lblMesaAdicionando.textContent = codigo;
-        banner.classList.remove('hidden');
-      }
-    }
+    if (isOcupada) entrarModoAdicao(codigo);
   }
 
   function renderMesaSelectionGrid() {
@@ -122,10 +203,8 @@ export function registrarMesasPDV() {
     const currentVal = mesaSelect ? mesaSelect.value : '';
 
     estadoPDV.mesas.forEach(m => {
-      const pedidosMesa = estadoPDV.activePedidos.filter(p => p.mesa_codigo === m.codigo);
-      const isOcupada = pedidosMesa.length > 0;
+      const { pedidos: pedidosMesa, ocupada: isOcupada, total: totalMesa } = situacaoMesa(m.codigo);
       const isSelected = currentVal === m.codigo;
-      const totalMesa = pedidosMesa.reduce((acc, p) => acc + Number(p.total || 0), 0);
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -165,8 +244,7 @@ export function registrarMesasPDV() {
     mesaSelect.innerHTML = '<option value="">Selecione a Mesa...</option>';
 
     estadoPDV.mesas.forEach(m => {
-      const pedidosMesa = estadoPDV.activePedidos.filter(p => p.mesa_codigo === m.codigo);
-      const hasOpen = pedidosMesa.length > 0;
+      const { pedidos: pedidosMesa, ocupada: hasOpen } = situacaoMesa(m.codigo);
       const opt = document.createElement('option');
       opt.value = m.codigo;
       opt.textContent = `${m.codigo} — ${m.descricao || ''} ${hasOpen ? '🔴 (' + pedidosMesa.length + ' em aberto)' : '🟢 Livre'}`;
@@ -218,7 +296,7 @@ export function registrarMesasPDV() {
 
   function updateProntosBadge() {
     if (!badgeProntos) return;
-    const prontosCount = estadoPDV.activePedidos.filter(p => p.status === 'concluido').length;
+    const prontosCount = estadoPDV.activePedidos.filter(isPedidoPronto).length;
     if (prontosCount > 0) {
       badgeProntos.textContent = `${prontosCount} pronto${prontosCount > 1 ? 's' : ''}`;
       badgeProntos.classList.remove('hidden');
@@ -247,6 +325,7 @@ export function registrarMesasPDV() {
           pedido_itens (
             *,
             pedido_item_adicionais (*),
+            pedido_item_opcoes (*),
             pedido_item_sabores (*)
           )
         `)
@@ -318,29 +397,8 @@ export function registrarMesasPDV() {
     if (!mesasGrid) return;
     mesasGrid.innerHTML = '';
 
-    const calcularSaldoPedidoMesa = (p) => {
-      if (p.status_pagamento === 'pago') return 0;
-      const pagoItens = (p.pedido_itens || []).reduce((acc, it) => {
-        if (it.cancelado) return acc;
-        return acc + (Number(it.quantidade_paga || 0) * Number(it.preco_unitario || 0));
-      }, 0);
-      return Math.max(0, Number(p.total || 0) - pagoItens);
-    };
-
     estadoPDV.mesas.forEach(mesa => {
-      const pedidosMesa = estadoPDV.activePedidos.filter(p => p.mesa_codigo === mesa.codigo);
-      const saldoInfo = estadoPDV.saldosMesas?.get(mesa.codigo);
-      let totalMesa = 0;
-      let ocupada = false;
-
-      if (saldoInfo) {
-        totalMesa = Number(saldoInfo.saldo_restante || 0);
-        ocupada = Number(saldoInfo.pedidos_count || 0) > 0 && totalMesa > 0.001;
-      } else {
-        const pedidosAbertosMesa = pedidosMesa.filter(p => calcularSaldoPedidoMesa(p) > 0.001);
-        ocupada = pedidosAbertosMesa.length > 0;
-        totalMesa = pedidosAbertosMesa.reduce((acc, p) => acc + calcularSaldoPedidoMesa(p), 0);
-      }
+      const { pedidos: pedidosMesa, ocupada, total: totalMesa } = situacaoMesa(mesa.codigo);
 
       const card = document.createElement('div');
       card.className = `mesa-card ${ocupada ? 'ocupada' : 'livre'}`;
@@ -359,9 +417,7 @@ export function registrarMesasPDV() {
         if (ocupada) {
           abrirModalMesa(mesa.codigo, pedidosMesa);
         } else {
-          if (mesaSelect) mesaSelect.value = mesa.codigo;
-          if (cartMesaBadge) cartMesaBadge.textContent = mesa.codigo;
-          updateMesaTriggerUI();
+          definirMesaDoPedido(mesa.codigo);
           estadoPDV.fn.switchTab?.('novo');
         }
       };
@@ -370,7 +426,31 @@ export function registrarMesasPDV() {
     });
   }
 
+  function renderProntosTopo() {
+    if (!prontosTopo || !prontosTopoLista) return;
+    const prontos = estadoPDV.activePedidos.filter(isPedidoPronto);
+    prontosTopo.classList.toggle('hidden', prontos.length === 0);
+
+    prontosTopoLista.innerHTML = prontos.map(pedido => {
+      const itens = (pedido.pedido_itens || [])
+        .filter(item => !item.cancelado)
+        .map(item => `${Number(item.quantidade)}x ${item.nome_produto}`)
+        .join(', ');
+      const local = [pedido.mesa_codigo, pedido.cliente_nome].filter(Boolean).join(' · ');
+      return `
+        <div class="pronto-linha" data-pronto-id="${window.escapeHtml(String(pedido.id))}">
+          <div class="pronto-linha__info">
+            <strong>${window.escapeHtml(local)} (#${window.escapeHtml(String(pedido.numero_pedido || pedido.id))})</strong>
+            <span>${window.escapeHtml(itens)}</span>
+          </div>
+          <button type="button" class="btn-entregar" data-action="barista-marcar-entregue" data-pedido-id="${window.escapeHtml(String(pedido.id))}">✅ Entregue</button>
+        </div>
+      `;
+    }).join('');
+  }
+
   function renderPedidosCards() {
+    renderProntosTopo();
     if (!pedidosCardsGrid) return;
     pedidosCardsGrid.innerHTML = '';
 
@@ -386,6 +466,8 @@ export function registrarMesasPDV() {
     const agoraMs = Date.now();
     if (estadoPDV.currentFilterStatus === 'agendado') {
       list = list.filter(p => p.retirada_em && (new Date(p.retirada_em).getTime() - agoraMs > 20 * 60 * 1000));
+    } else if (estadoPDV.currentFilterStatus === 'concluido') {
+      list = list.filter(isPedidoPronto);
     } else if (estadoPDV.currentFilterStatus !== 'todos') {
       list = list.filter(p => p.status === estadoPDV.currentFilterStatus);
     }
@@ -399,7 +481,7 @@ export function registrarMesasPDV() {
     }
 
     list.forEach(pedido => {
-      const isPronto = pedido.status === 'concluido' || pedido.status === 'pronto';
+      const isPronto = isPedidoPronto(pedido);
       const isAgendadoDistante = Boolean(pedido.retirada_em && (new Date(pedido.retirada_em).getTime() - agoraMs > 20 * 60 * 1000) && pedido.status === 'pendente');
       const statusLabel = isAgendadoDistante
         ? '📅 Agendado (Aguardando Horário)'
@@ -434,13 +516,14 @@ export function registrarMesasPDV() {
         let adicHtml = '';
         if (item.pedido_item_adicionais && item.pedido_item_adicionais.length > 0) {
           adicHtml = item.pedido_item_adicionais.map(ad =>
-            `<div style="font-size:12px; color:#666; margin-left:14px;">+ ${window.escapeHtml(ad.nome_adicional || ad.nome)}</div>`
+            `<div style="font-size:12px; color:#666; margin-left:14px;">+ ${window.escapeHtml(ad.nome || ad.nome_adicional)}</div>`
           ).join('');
         }
 
         itensHtml += `
           <div class="pedido-card-barista__item">
             <span><strong>${item.quantidade}x</strong> ${window.escapeHtml(item.nome_produto)} ${item.observacoes ? '<em style="color:#D97706">(' + window.escapeHtml(item.observacoes) + ')</em>' : ''}</span>
+            ${linhaOpcoesHtml(item.pedido_item_opcoes, window.escapeHtml)}
             ${adicHtml}
           </div>
         `;
@@ -575,7 +658,7 @@ export function registrarMesasPDV() {
       (p.pedido_itens || []).forEach(it => {
         let adicText = '';
         if (it.pedido_item_adicionais && it.pedido_item_adicionais.length > 0) {
-          adicText = it.pedido_item_adicionais.map(ad => `<div style="font-size:11px; color:#666; margin-left:16px;">+ ${window.escapeHtml(ad.nome_adicional)}</div>`).join('');
+          adicText = it.pedido_item_adicionais.map(ad => `<div style="font-size:11px; color:#666; margin-left:16px;">+ ${window.escapeHtml(ad.nome || ad.nome_adicional)}</div>`).join('');
         }
 
         let cortesiaHtml = '';
@@ -615,7 +698,7 @@ export function registrarMesasPDV() {
           }
         }
 
-        html += `<li ${cancelClass}>${it.quantidade}x ${window.escapeHtml(it.nome_produto)} ${obsLabel} — R$ ${(it.quantidade * it.preco_unitario).toFixed(2).replace('.', ',')} ${badgePagoItem} ${cancelLabel} ${btnCancelarItemHtml} ${adicText} ${cortesiaHtml}</li>`;
+        html += `<li ${cancelClass}>${it.quantidade}x ${window.escapeHtml(it.nome_produto)} ${obsLabel} — R$ ${(it.quantidade * it.preco_unitario).toFixed(2).replace('.', ',')} ${badgePagoItem} ${cancelLabel} ${btnCancelarItemHtml} ${linhaOpcoesHtml(it.pedido_item_opcoes, window.escapeHtml)} ${adicText} ${cortesiaHtml}</li>`;
       });
 
       html += '</ul></div>';
@@ -654,6 +737,7 @@ export function registrarMesasPDV() {
 
   function resetarModoAdicao() {
     estadoPDV.pedidoOrigemIdAdicao = null;
+    estadoPDV.carrinhoAntesDaAdicao = null;
     if (mesaSelect) mesaSelect.disabled = false;
     if (bannerAdicionandoItens) bannerAdicionandoItens.classList.add('hidden');
     if (lblMesaAdicionando) lblMesaAdicionando.textContent = '';
@@ -688,7 +772,8 @@ export function registrarMesasPDV() {
           if (m.codigo !== mesaBase) {
             const opt = document.createElement('option');
             opt.value = m.codigo;
-            opt.textContent = m.codigo;
+            const { ocupada, pedidos } = situacaoMesa(m.codigo);
+            opt.textContent = ocupada ? `${m.codigo} — Ocupada (${pedidos.length} ped.)` : `${m.codigo} — Livre`;
             selectTransferirMesa.appendChild(opt);
           }
         });
@@ -874,18 +959,38 @@ export function registrarMesasPDV() {
 
   [modalMesaClose, modalMesaFechar].filter(Boolean).forEach(b => b.addEventListener('click', fecharModalMesa));
 
-  if (btnCancelarAdicao) {
-    btnCancelarAdicao.addEventListener('click', () => {
-      estadoPDV.cart = [];
-      estadoPDV.fn.limparRascunhoCarrinho?.();
-      estadoPDV.fn.renderCart?.();
-      resetarModoAdicao();
-      if (mesaSelect) mesaSelect.value = '';
-      updateMesaTriggerUI();
-      estadoPDV.fn.checkFormValidity?.();
-      estadoPDV.fn.switchTab?.('mesas');
+  // Descarta só o que entrou durante a adição e permite desfazer por 5s
+  function cancelarAdicao() {
+    const carrinhoCompleto = copiarItensCarrinho(estadoPDV.cart);
+    const modo = obterModoAdicao() || { carrinhoAnterior: [] };
+    const mesa = mesaSelect?.value || '';
+    const mantidos = copiarItensCarrinho(modo.carrinhoAnterior);
+
+    estadoPDV.cart = [...mantidos];
+    resetarModoAdicao();
+    if (mesaSelect) mesaSelect.value = '';
+    updateMesaTriggerUI();
+    estadoPDV.fn.limparRascunhoCarrinho?.();
+    estadoPDV.fn.renderCart?.();
+    estadoPDV.fn.checkFormValidity?.();
+    estadoPDV.fn.switchTab?.('mesas');
+
+    showToast(mesa ? `Adição à mesa ${mesa} cancelada.` : 'Adição cancelada.', {
+      tipo: 'info',
+      acaoTexto: 'Desfazer',
+      duracaoMs: 5000,
+      acaoCallback: () => {
+        const lancadosDepois = estadoPDV.cart.filter(item => !mantidos.includes(item));
+        estadoPDV.cart = [...carrinhoCompleto, ...lancadosDepois];
+        estadoPDV.fn.switchTab?.('novo');
+        if (mesa) entrarModoAdicao(mesa, modo);
+        estadoPDV.fn.renderCart?.();
+        estadoPDV.fn.salvarRascunhoCarrinho?.();
+      }
     });
   }
+
+  if (btnCancelarAdicao) btnCancelarAdicao.addEventListener('click', cancelarAdicao);
 
   if (btnMesaAdicionarItens) {
     btnMesaAdicionarItens.addEventListener('click', () => {
@@ -897,18 +1002,7 @@ export function registrarMesasPDV() {
       fecharModalMesa();
 
       estadoPDV.fn.switchTab?.('novo');
-      if (mesaSelect) {
-        mesaSelect.value = mesa;
-        mesaSelect.disabled = true;
-      }
-      if (lblMesaAdicionando) lblMesaAdicionando.textContent = mesa;
-      bannerAdicionandoItens?.classList.remove('hidden');
-
-      const badge = document.getElementById('cart-mesa-badge');
-      if (badge) badge.textContent = mesa;
-
-      updateMesaTriggerUI();
-      estadoPDV.fn.checkFormValidity?.();
+      entrarModoAdicao(mesa, { pedidoOrigemId: estadoPDV.pedidoOrigemIdAdicao, travar: true });
     });
   }
 
@@ -928,6 +1022,7 @@ export function registrarMesasPDV() {
       }
 
       const itensClonados = [];
+      const semOpcao = [];
       ultimoPedido.pedido_itens.forEach(it => {
         if (it.cancelado || it.cortesia_de_item_id) return;
         const prod = estadoPDV.allProducts.find(p => p.id === it.produto_id) || {
@@ -952,36 +1047,41 @@ export function registrarMesasPDV() {
             }))
           : null;
 
+        // CAF-000143: repete as mesmas opções, com o preço e a disponibilidade de agora
+        const grupos = gruposDoProduto(estadoPDV.allGruposOpcoes, prod);
+        const salvas = (it.pedido_item_opcoes || []).map(o => ({ id: o.opcao_id, nome: o.nome, grupo_nome: o.grupo_nome }));
+        const conferida = conferirOpcoes(grupos, salvas);
+        if (!conferida.ok) {
+          semOpcao.push(`${prod.nome}: ${conferida.problemas[0]}`);
+          return;
+        }
+
         itensClonados.push({
           produto: prod,
           quantidade: it.quantidade,
           observacoes: it.observacoes || '',
           adicionaisSelecionados: adicionais,
-          sabores: saboresClonados
+          sabores: saboresClonados,
+          ...(conferida.opcoes.length ? { opcoes: conferida.opcoes } : {})
         });
       });
+
+      if (semOpcao.length > 0) {
+        showToast(`Ficou de fora, monte de novo: ${semOpcao.join(' ')}`, { tipo: 'warning' });
+      }
 
       if (itensClonados.length === 0) {
         showToast('Nenhum item válido para repetir.', { tipo: 'warning' });
         return;
       }
 
+      const carrinhoAnterior = copiarItensCarrinho(estadoPDV.cart);
       estadoPDV.cart.push(...itensClonados);
 
       const mesa = estadoPDV.currentSelectedMesaParaConta.mesaCodigo;
       fecharModalMesa();
       estadoPDV.fn.switchTab?.('novo');
-      if (mesaSelect) {
-        mesaSelect.value = mesa;
-        mesaSelect.disabled = true;
-      }
-      if (lblMesaAdicionando) lblMesaAdicionando.textContent = mesa;
-      bannerAdicionandoItens?.classList.remove('hidden');
-
-      const badge = document.getElementById('cart-mesa-badge');
-      if (badge) badge.textContent = mesa;
-
-      updateMesaTriggerUI();
+      entrarModoAdicao(mesa, { travar: true, carrinhoAnterior });
       estadoPDV.fn.renderCart?.();
       estadoPDV.fn.openCartDrawer?.();
 
@@ -1134,20 +1234,16 @@ export function registrarMesasPDV() {
     }
   });
 
-  definirGlobalPDV('baristaLancarCortesia', async function (pedidoId, itemId, produtoCortesiaId) {
-    const confirmed = await confirmAction('Lançar Cortesia', 'Deseja lançar esta cortesia agora?');
-    if (!confirmed) return;
-
-    const payload = [{
-      produto_id: produtoCortesiaId,
-      quantidade: 1,
-      observacoes: 'Cortesia lançada via mesa',
-      cortesia_de_item_id: itemId
-    }];
-
+  async function lancarCortesia(pedidoId, itemId, produtoCortesiaId, opcoes = []) {
     const { error } = await window.cafeteriaSupabase.rpc('adicionar_itens_pedido', {
       p_pedido_id: pedidoId,
-      p_itens: payload
+      p_itens: [{
+        produto_id: produtoCortesiaId,
+        quantidade: 1,
+        observacoes: 'Cortesia lançada via mesa',
+        cortesia_de_item_id: itemId,
+        ...(opcoes.length ? { opcoes: opcoes.map(o => o.id) } : {})
+      }]
     });
 
     if (error) {
@@ -1156,6 +1252,23 @@ export function registrarMesasPDV() {
       fecharModalMesa();
       loadActivePedidos();
     }
+  }
+
+  definirGlobalPDV('baristaLancarCortesia', async function (pedidoId, itemId, produtoCortesiaId) {
+    // CAF-000143: cortesia com grupo obrigatório passa pelo mesmo seletor
+    const produto = estadoPDV.allProducts.find(p => String(p.id) === String(produtoCortesiaId));
+    if (gruposDoProduto(estadoPDV.allGruposOpcoes, produto).some(g => g.min_escolhas > 0)) {
+      fecharModalMesa();
+      estadoPDV.fn.openMontagemModal?.(produto, {
+        aoConfirmar: (item) => lancarCortesia(pedidoId, itemId, produtoCortesiaId, item.opcoes)
+      });
+      return;
+    }
+
+    const confirmed = await confirmAction('Lançar Cortesia', 'Deseja lançar esta cortesia agora?');
+    if (!confirmed) return;
+
+    await lancarCortesia(pedidoId, itemId, produtoCortesiaId);
   });
 
   definirGlobalPDV('baristaAvisarWhatsAppPronto', function (pedidoId) {
@@ -1373,6 +1486,8 @@ export function registrarMesasPDV() {
   estadoPDV.fn.abrirModalMesa = abrirModalMesa;
   estadoPDV.fn.fecharModalMesa = fecharModalMesa;
   estadoPDV.fn.resetarModoAdicao = resetarModoAdicao;
+  estadoPDV.fn.entrarModoAdicao = entrarModoAdicao;
+  estadoPDV.fn.obterModoAdicao = obterModoAdicao;
   estadoPDV.fn.abrirModalTransferencia = abrirModalTransferencia;
   estadoPDV.fn.fecharModalTransferencia = fecharModalTransferencia;
 }

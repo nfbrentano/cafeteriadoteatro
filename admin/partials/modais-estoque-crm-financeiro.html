@@ -7,10 +7,10 @@
   <div class="modal" id="modal-estoque-item">
     <div class="modal__header">
       <h3 class="modal__title" id="modal-estoque-item-title">Novo Item de Estoque</h3>
-      <button class="modal__close" id="modal-estoque-item-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-estoque-item-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
-      <form id="form-estoque-item" class="form-grid">
+      <form id="form-estoque-item" class="form-grid" novalidate>
         <input type="hidden" id="estoque-item-id" />
         
         <div class="field adm-s-291">
@@ -72,7 +72,7 @@
       </form>
     </div>
     <div class="modal__footer">
-      <button class="btn btn--ghost" id="modal-estoque-item-cancel">Cancelar</button>
+      <button class="btn btn--ghost" id="modal-estoque-item-cancel" data-modal-close>Cancelar</button>
       <button class="btn btn--primary" id="btn-salvar-estoque-item">Salvar Item</button>
     </div>
   </div>
@@ -83,7 +83,7 @@
   <div class="modal" id="modal-estoque-movimento">
     <div class="modal__header">
       <h3 class="modal__title" id="modal-estoque-movimento-title">Registrar Movimentação</h3>
-      <button class="modal__close" id="modal-estoque-movimento-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-estoque-movimento-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
       <form id="form-estoque-movimento" class="form-grid">
@@ -185,14 +185,14 @@
       </form>
     </div>
     <div class="modal__footer">
-      <button class="btn btn--ghost" id="modal-estoque-movimento-cancel">Cancelar</button>
+      <button class="btn btn--ghost" id="modal-estoque-movimento-cancel" data-modal-close>Cancelar</button>
       <button class="btn btn--primary" id="btn-salvar-estoque-movimento">Confirmar Movimentação</button>
     </div>
   </div>
 </div>
 
 <!-- MODAL LISTA DE COMPRAS POR FORNECEDOR (CAF-000068 / CAF-000111) -->
-<div class="modal-overlay" id="modal-lista-compras-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-lista-compras-title">
+<div class="modal-overlay" id="modal-lista-compras-overlay" data-sem-rascunho role="dialog" aria-modal="true" aria-labelledby="modal-lista-compras-title">
   <div class="modal modal--lg adm-s-352" id="modal-lista-compras">
     <div class="modal__header">
       <div>
@@ -201,7 +201,7 @@
           Sugestão baseada no consumo real dos últimos 30 dias (CMD), autonomia em dias e cobertura desejada.
         </p>
       </div>
-      <button class="modal__close" id="modal-lista-compras-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-lista-compras-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="adm-s-354">
       <div class="adm-s-002">
@@ -221,20 +221,20 @@
       <!-- Preenchido via JavaScript -->
     </div>
     <div class="modal__footer">
-      <button class="btn btn--ghost" id="modal-lista-compras-fechar">Fechar</button>
+      <button class="btn btn--ghost" id="modal-lista-compras-fechar" data-modal-close>Fechar</button>
     </div>
   </div>
 </div>
 
 <!-- MODAL EXTRATO / HISTÓRICO DE ESTOQUE -->
-<div class="modal-overlay" id="modal-estoque-extrato-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-estoque-extrato-title">
+<div class="modal-overlay" id="modal-estoque-extrato-overlay" data-sem-rascunho role="dialog" aria-modal="true" aria-labelledby="modal-estoque-extrato-title">
   <div class="modal modal--lg adm-s-352" id="modal-estoque-extrato">
     <div class="modal__header">
       <div>
         <h3 class="modal__title" id="modal-estoque-extrato-title">Histórico de Movimentações</h3>
         <span class="modal__subtitle adm-s-360" id="modal-estoque-extrato-sub">Extrato de estoque</span>
       </div>
-      <button class="modal__close" id="modal-estoque-extrato-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-estoque-extrato-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
       <div class="table-toolbar adm-s-057">
@@ -274,17 +274,17 @@
       </div>
     </div>
     <div class="modal__footer">
-      <button class="btn btn--primary" id="btn-fechar-extrato">Fechar</button>
+      <button class="btn btn--primary" id="btn-fechar-extrato" data-modal-close>Fechar</button>
     </div>
   </div>
 </div>
 
 <!-- MODAL SCANNER DE CÓDIGO DE BARRAS PELA CÂMERA -->
-<div class="modal-overlay" id="modal-barcode-scanner-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-scanner-title">
+<div class="modal-overlay" id="modal-barcode-scanner-overlay" data-sem-rascunho role="dialog" aria-modal="true" aria-labelledby="modal-scanner-title">
   <div class="modal adm-s-362" id="modal-barcode-scanner">
     <div class="modal__header">
       <h3 class="modal__title" id="modal-scanner-title">📷 Leitor de Código de Barras</h3>
-      <button class="modal__close" id="modal-scanner-close" aria-label="Fechar scanner">✕</button>
+      <button class="modal__close" id="modal-scanner-close" data-modal-close aria-label="Fechar scanner">✕</button>
     </div>
     <div class="modal__body adm-s-363">
       <p class="adm-s-364">
@@ -297,7 +297,7 @@
       <div class="adm-s-368" id="barcode-scanner-status">Inicializando câmera...</div>
     </div>
     <div class="modal__footer">
-      <button class="btn btn--ghost" id="modal-scanner-cancel">Cancelar</button>
+      <button class="btn btn--ghost" id="modal-scanner-cancel" data-modal-close>Cancelar</button>
     </div>
   </div>
 </div>
@@ -324,7 +324,7 @@
   <div class="modal adm-s-369" id="modal-cliente">
     <div class="modal__header">
       <span class="modal__title" id="modal-cliente-title">Novo Cliente</span>
-      <button class="modal__close" id="modal-cliente-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-cliente-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
       <form id="form-cliente" novalidate>
@@ -390,7 +390,7 @@
         </div>
 
         <div class="modal__footer adm-s-377">
-          <button type="button" class="btn btn--ghost" id="btn-cancelar-cliente">Cancelar</button>
+          <button type="button" class="btn btn--ghost" id="btn-cancelar-cliente" data-modal-close>Cancelar</button>
           <button type="submit" class="btn btn--primary" id="btn-salvar-cliente">Salvar Cliente</button>
         </div>
       </form>
@@ -401,7 +401,7 @@
 <!-- ═══════════════════════════════════════════════════════════
      MODAL: FICHA 360 DO CLIENTE (CAF-000033)
 ════════════════════════════════════════════════════════════ -->
-<div class="modal-overlay" id="modal-ficha-cliente-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-ficha-cliente-nome">
+<div class="modal-overlay" id="modal-ficha-cliente-overlay" data-sem-rascunho role="dialog" aria-modal="true" aria-labelledby="modal-ficha-cliente-nome">
   <div class="modal adm-s-378" id="modal-ficha-cliente">
     <div class="modal__header adm-s-379">
       <div>
@@ -415,7 +415,7 @@
         <a id="modal-ficha-btn-whatsapp" href="#" target="_blank" rel="noopener noreferrer" class="btn btn--secondary adm-s-381" style="display:none;">
           💬 WhatsApp
         </a>
-        <button class="modal__close" id="modal-ficha-cliente-close" aria-label="Fechar ficha">✕</button>
+        <button class="modal__close" id="modal-ficha-cliente-close" data-modal-close aria-label="Fechar ficha">✕</button>
       </div>
     </div>
     <div class="modal__body adm-s-310">
@@ -510,7 +510,7 @@
       </div>
 
       <div class="modal__footer adm-s-398">
-        <button type="button" class="btn btn--primary" id="btn-fechar-ficha-cliente">Fechar</button>
+        <button type="button" class="btn btn--primary" id="btn-fechar-ficha-cliente" data-modal-close>Fechar</button>
       </div>
     </div>
   </div>
@@ -523,7 +523,7 @@
   <div class="modal adm-s-399">
     <div class="modal__header">
       <span class="modal__title">🏷️ Tags de Clientes & Regras RFV</span>
-      <button class="modal__close" id="modal-crm-tags-close" aria-label="Fechar">✕</button>
+      <button class="modal__close" id="modal-crm-tags-close" data-modal-close aria-label="Fechar">✕</button>
     </div>
     <div class="modal__body adm-s-310">
       <!-- Criar Nova Tag -->
@@ -574,7 +574,7 @@
   <div class="modal adm-s-409">
     <div class="modal__header">
       <span class="modal__title">📣 Campanhas Assistidas via WhatsApp & Relatório de Conversão</span>
-      <button class="modal__close" id="modal-crm-campanhas-close" aria-label="Fechar">✕</button>
+      <button class="modal__close" id="modal-crm-campanhas-close" data-modal-close aria-label="Fechar">✕</button>
     </div>
     <div class="modal__body adm-s-410">
       <!-- Nova Campanha & Disparo -->
@@ -698,7 +698,7 @@
   <div class="modal adm-s-424" id="modal-mesclar-cliente">
     <div class="modal__header">
       <span class="modal__title" id="modal-mesclar-cliente-title">🔗 Mesclar Clientes Duplicados</span>
-      <button class="modal__close" id="modal-mesclar-cliente-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-mesclar-cliente-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
       <p class="adm-s-327">
@@ -719,7 +719,7 @@
       </div>
 
       <div class="modal__footer adm-s-377">
-        <button type="button" class="btn btn--ghost" id="btn-cancelar-mesclar">Cancelar</button>
+        <button type="button" class="btn btn--ghost" id="btn-cancelar-mesclar" data-modal-close>Cancelar</button>
         <button type="button" class="btn btn--danger" id="btn-confirmar-mesclar">Confirmar Mesclagem</button>
       </div>
     </div>
@@ -739,7 +739,7 @@
         </div>
         <div class="adm-s-380" id="modal-conta-cliente-sub">Telefone: --</div>
       </div>
-      <button class="modal__close" id="modal-conta-cliente-close" aria-label="Fechar conta">✕</button>
+      <button class="modal__close" id="modal-conta-cliente-close" data-modal-close aria-label="Fechar conta">✕</button>
     </div>
     <div class="modal__body adm-s-310">
       <!-- Indicadores de Saldo e Limite -->
@@ -841,10 +841,10 @@
   <div class="modal adm-s-443" id="modal-despesa">
     <div class="modal__header">
       <h3 class="modal__title" id="modal-despesa-title">Nova Despesa / Conta a Pagar</h3>
-      <button class="modal__close" id="modal-despesa-close" type="button" aria-label="Fechar">✕</button>
+      <button class="modal__close" id="modal-despesa-close" data-modal-close type="button" aria-label="Fechar">✕</button>
     </div>
     <div class="modal__body">
-      <form id="form-despesa">
+      <form id="form-despesa" novalidate>
         <input type="hidden" id="form-despesa-id" />
 
         <div class="field">
@@ -936,7 +936,7 @@
         </div>
 
         <div class="modal__footer adm-s-377">
-          <button type="button" class="btn btn--ghost" id="btn-cancelar-despesa">Cancelar</button>
+          <button type="button" class="btn btn--ghost" id="btn-cancelar-despesa" data-modal-close>Cancelar</button>
           <button type="submit" class="btn btn--primary" id="btn-salvar-despesa">Salvar Despesa</button>
         </div>
       </form>
@@ -951,7 +951,7 @@
   <div class="modal adm-s-446" id="modal-baixar-despesa">
     <div class="modal__header">
       <h3 class="modal__title" id="modal-baixar-title">Baixar Pagamento</h3>
-      <button class="modal__close" id="modal-baixar-close" type="button" aria-label="Fechar">✕</button>
+      <button class="modal__close" id="modal-baixar-close" data-modal-close type="button" aria-label="Fechar">✕</button>
     </div>
     <div class="modal__body">
       <form id="form-baixar-despesa">
@@ -1004,7 +1004,7 @@
         </div>
 
         <div class="modal__footer adm-s-377">
-          <button type="button" class="btn btn--ghost" id="btn-cancelar-baixar">Cancelar</button>
+          <button type="button" class="btn btn--ghost" id="btn-cancelar-baixar" data-modal-close>Cancelar</button>
           <button type="submit" class="btn btn--primary" id="btn-confirmar-baixar">Confirmar Pagamento</button>
         </div>
       </form>
@@ -1019,7 +1019,7 @@
   <div class="modal adm-s-451" id="modal-fornecedores">
     <div class="modal__header">
       <h3 class="modal__title" id="modal-fornecedores-title">🏢 Fornecedores Cadastrados</h3>
-      <button class="modal__close" id="modal-fornecedores-close" type="button" aria-label="Fechar">✕</button>
+      <button class="modal__close" id="modal-fornecedores-close" data-modal-close type="button" aria-label="Fechar">✕</button>
     </div>
     <div class="modal__body">
       <!-- Formulário rápido para cadastrar novo fornecedor -->
@@ -1072,21 +1072,21 @@
       </div>
 
       <div class="modal__footer adm-s-464">
-        <button type="button" class="btn btn--ghost" id="btn-concluir-fornecedores">Fechar</button>
+        <button type="button" class="btn btn--ghost" id="btn-concluir-fornecedores" data-modal-close>Fechar</button>
       </div>
     </div>
   </div>
 </div>
 
 <!-- Modal: Fila de Solicitações de Titulares LGPD (CAF-000132) -->
-<div class="modal-overlay" id="modal-lgpd-titulares-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-lgpd-titulares-title">
+<div class="modal-overlay" id="modal-lgpd-titulares-overlay" data-sem-rascunho role="dialog" aria-modal="true" aria-labelledby="modal-lgpd-titulares-title">
   <div class="modal modal--lg modal--lgpd-titulares" id="modal-lgpd-titulares">
     <div class="modal__header">
       <div>
         <h3 class="modal__title" id="modal-lgpd-titulares-title">🛡️ Solicitações de Direitos de Titulares (LGPD)</h3>
         <p class="modal__subtitle">Pedidos de acesso, cópia e exclusão/anonimização registrados pelo Canal do Titular</p>
       </div>
-      <button class="modal__close" id="modal-lgpd-titulares-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-lgpd-titulares-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body adm-lgpd-modal-body">
       <div id="lista-lgpd-solicitacoes" class="adm-lgpd-lista">
@@ -1094,7 +1094,52 @@
       </div>
     </div>
     <div class="modal__footer">
-      <button type="button" class="btn btn--ghost" id="modal-lgpd-titulares-fechar">Fechar</button>
+      <button type="button" class="btn btn--ghost" id="modal-lgpd-titulares-fechar" data-modal-close>Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Entrada de estoque pelo XML da NF-e (CAF-000155) -->
+<div class="modal-overlay" id="modal-nfe-compra-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-nfe-compra-title">
+  <div class="modal modal--lg nfe-modal" id="modal-nfe-compra">
+    <div class="modal__header">
+      <div>
+        <h3 class="modal__title" id="modal-nfe-compra-title">📥 Importar NF-e de compra</h3>
+        <p class="modal__subtitle">Confira os itens antes de confirmar: entradas e contas a pagar são gravadas juntas.</p>
+      </div>
+      <button class="modal__close" id="modal-nfe-compra-close" data-modal-close aria-label="Fechar modal">✕</button>
+    </div>
+    <div class="modal__body nfe-corpo">
+      <p class="nfe-aviso" id="nfe-bloqueio" role="alert" hidden></p>
+      <div class="field" id="nfe-upload">
+        <label class="field__label" for="nfe-arquivo">Arquivo XML da NF-e (até 1 MB)</label>
+        <input class="field__input" type="file" id="nfe-arquivo" accept=".xml,text/xml,application/xml" />
+      </div>
+      <p class="nfe-aviso nfe-aviso--erro" id="nfe-erro" role="alert" hidden></p>
+
+      <div id="nfe-previa" hidden>
+        <div id="nfe-cabecalho"></div>
+        <div id="nfe-itens"></div>
+        <label class="nfe-opcao">
+          <input type="checkbox" id="nfe-ratear" />
+          <span>Ratear no custo dos insumos a diferença entre o total da nota e a soma dos produtos (frete, impostos, outras despesas e descontos)</span>
+        </label>
+        <div class="field" id="nfe-campo-vencimento" hidden>
+          <label class="field__label" for="nfe-vencimento">Vencimento da conta a pagar (a nota não traz duplicatas)</label>
+          <input class="field__input" type="date" id="nfe-vencimento" />
+        </div>
+        <div id="nfe-despesas" aria-live="polite"></div>
+      </div>
+
+      <div id="nfe-historico">
+        <h4 class="nfe-subtitulo">Notas importadas</h4>
+        <div id="nfe-historico-lista"></div>
+        <button type="button" class="btn btn--ghost btn-sm" id="nfe-historico-mais" hidden>Ver mais</button>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button type="button" class="btn btn--ghost" id="modal-nfe-compra-cancel" data-modal-close>Fechar</button>
+      <button type="button" class="btn btn--primary" id="btn-confirmar-nfe" disabled>Confirmar entrada</button>
     </div>
   </div>
 </div>

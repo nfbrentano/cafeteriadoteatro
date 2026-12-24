@@ -203,7 +203,8 @@ test.describe('CAF-000120 — Testes E2E de Fluxos Críticos em Navegador Real',
       await expect(kdsPage.locator('#list-concluidos .pedido-card')).toHaveCount(1);
 
       // Verificar atualização em tempo real na aba de pedidos.html sem reload
-      await expect(pdvPage.locator('.pedido-card-barista.pronto')).toHaveCount(1, { timeout: 5000 });
+      // CAF-000166 (D02): o KDS só grava a conclusão depois de 8s, a janela de "Desfazer"
+      await expect(pdvPage.locator('.pedido-card-barista.pronto')).toHaveCount(1, { timeout: 15000 });
       await expect(pdvPage.locator('.pedido-card-barista.pronto')).toContainText('PRONTO P/ SERVIR!');
 
       const [ped] = await querySql(request, 'SELECT status FROM public.pedidos ORDER BY id DESC LIMIT 1');

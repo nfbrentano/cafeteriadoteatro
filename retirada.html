@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://nyretgvzbnbtiyeioeju.supabase.co https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://nyretgvzbnbtiyeioeju.supabase.co wss://nyretgvzbnbtiyeioeju.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0 https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://nyretgvzbnbtiyeioeju.supabase.co https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://nyretgvzbnbtiyeioeju.supabase.co wss://nyretgvzbnbtiyeioeju.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self'; form-action 'self';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Retirada de Pedidos | Cafeteria do Teatro</title>
   <meta name="robots" content="noindex, nofollow">
@@ -15,6 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <link rel="manifest" href="manifest-operacao-retirada.json" vite-ignore>
   <link rel="stylesheet" href="css/retirada.css">
 </head>
 <body class="retirada-body">
@@ -37,9 +38,9 @@
       </div>
 
       <div class="retirada-header__center">
-        <div id="retirada-status-conexao" class="retirada-status-chip online" title="Status da Conexão">
+        <div id="retirada-status-conexao" class="retirada-status-chip reconectando" title="Status da Conexão">
           <span class="status-dot"></span>
-          <span class="status-text">Online</span>
+          <span class="status-text">Conectando...</span>
         </div>
       </div>
 
@@ -56,6 +57,9 @@
       </div>
     </header>
 
+    <!-- AVISO DE DADOS PARADOS (CAF-000170) -->
+    <div id="retirada-aviso-parado" class="retirada-aviso-parado hidden" role="alert"></div>
+
     <!-- CONTEÚDO PRINCIPAL: 2 COLUNAS (PREPARANDO / PRONTO) -->
     <main class="retirada-grid">
       <!-- COLUNA 1: PREPARANDO -->
@@ -65,10 +69,13 @@
             <span class="coluna-icon">⏳</span>
             <h2 id="col-preparando-title">Preparando</h2>
           </div>
-          <span class="retirada-coluna__count" id="count-preparando">0</span>
+          <div class="retirada-coluna__header-meta">
+            <span class="retirada-coluna__pagina hidden" id="pagina-preparando"></span>
+            <span class="retirada-coluna__count" id="count-preparando">–</span>
+          </div>
         </div>
         <div class="retirada-coluna__body" id="grid-preparando">
-          <div class="retirada-empty-state">Nenhum pedido em preparo no momento.</div>
+          <div class="retirada-empty-state">Conectando ao balcão...</div>
         </div>
       </section>
 
@@ -79,10 +86,13 @@
             <span class="coluna-icon">✓</span>
             <h2 id="col-pronto-title">Pronto · Retire no Balcão</h2>
           </div>
-          <span class="retirada-coluna__count" id="count-pronto">0</span>
+          <div class="retirada-coluna__header-meta">
+            <span class="retirada-coluna__pagina hidden" id="pagina-pronto"></span>
+            <span class="retirada-coluna__count" id="count-pronto">–</span>
+          </div>
         </div>
         <div class="retirada-coluna__body" id="grid-pronto">
-          <div class="retirada-empty-state">Aguardando pedidos prontos...</div>
+          <div class="retirada-empty-state">Conectando ao balcão...</div>
         </div>
       </section>
     </main>

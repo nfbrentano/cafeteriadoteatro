@@ -1,7 +1,7 @@
 # [FIX] Segurança das páginas públicas: escape de HTML do catálogo, links, CSP do jsDelivr e tipo de chave Pix
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Em revisão
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -57,17 +57,17 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado um produto com nome `<img src=x onerror=alert(1)>`, quando o cardápio, o modal de personalização e a home são renderizados, então o nome aparece como texto, nenhum elemento `img` novo é criado e nenhum handler é executado.
-- [ ] **CA02:** Dado um produto chamado `Café & Pão "Especial"` e categoria com ícone ☕, quando o cardápio é renderizado, então o texto aparece exatamente assim.
-- [ ] **CA03:** Dado uma descrição de categoria, sabor, adicional, item de combo ou texto "sobre" com `<form action="https://exemplo.invalid">`, quando renderizado, então nenhum `form` existe no DOM.
-- [ ] **CA04:** Dado uma promoção com link `javascript:alert(1)` ou `data:text/html,...`, quando renderizada, então o botão de link não é exibido e o restante da promoção aparece.
-- [ ] **CA05:** Dado uma promoção com link `https://cafeteriadoteatro.com.br/cardapio.html` ou `/cardapio.html`, quando renderizada, então o link aparece e funciona.
-- [ ] **CA06:** Dado o admin, quando tento salvar uma chave sem escolher o tipo, então o salvamento é recusado com mensagem.
-- [ ] **CA07:** Dado o tipo "telefone" e a chave `51999999999` (inclusive quando os dígitos formam um CPF válido), quando gero o QR, então o campo de chave do BR Code é `+5551999999999`.
-- [ ] **CA08:** Dado o tipo "CPF" e uma chave com dígitos verificadores errados, quando salvo, então é recusado; dado tipo "CNPJ" com 11 dígitos, então é recusado (caso negativo: nenhum QR é gerado).
+- [x] **CA01:** Dado um produto com nome `<img src=x onerror=alert(1)>`, quando o cardápio, o modal de personalização e a home são renderizados, então o nome aparece como texto, nenhum elemento `img` novo é criado e nenhum handler é executado.
+- [x] **CA02:** Dado um produto chamado `Café & Pão "Especial"` e categoria com ícone ☕, quando o cardápio é renderizado, então o texto aparece exatamente assim.
+- [x] **CA03:** Dado uma descrição de categoria, sabor, adicional, item de combo ou texto "sobre" com `<form action="https://exemplo.invalid">`, quando renderizado, então nenhum `form` existe no DOM.
+- [x] **CA04:** Dado uma promoção com link `javascript:alert(1)` ou `data:text/html,...`, quando renderizada, então o botão de link não é exibido e o restante da promoção aparece.
+- [x] **CA05:** Dado uma promoção com link `https://cafeteriadoteatro.com.br/cardapio.html` ou `/cardapio.html`, quando renderizada, então o link aparece e funciona.
+- [x] **CA06:** Dado o admin, quando tento salvar uma chave sem escolher o tipo, então o salvamento é recusado com mensagem.
+- [x] **CA07:** Dado o tipo "telefone" e a chave `51999999999` (inclusive quando os dígitos formam um CPF válido), quando gero o QR, então o campo de chave do BR Code é `+5551999999999`.
+- [x] **CA08:** Dado o tipo "CPF" e uma chave com dígitos verificadores errados, quando salvo, então é recusado; dado tipo "CNPJ" com 11 dígitos, então é recusado (caso negativo: nenhum QR é gerado).
 - [ ] **CA09:** Dado uma chave válida, quando clico em pré-visualizar, então vejo tipo, chave, nome e cidade decodificados do BR Code e o QR de R$ 1,00 abre no app do banco com esses dados.
-- [ ] **CA10:** Dado uma chave antiga salva sem tipo, quando abro Configurações, então aparece o pedido de confirmação do tipo e o PDV continua gerando QR.
-- [ ] **CA11:** Dado o campo cidade vazio, quando salvo e gero o QR, então a cidade no BR Code é `LAJEADO`.
+- [x] **CA10:** Dado uma chave antiga salva sem tipo, quando abro Configurações, então aparece o pedido de confirmação do tipo e o PDV continua gerando QR.
+- [x] **CA11:** Dado o campo cidade vazio, quando salvo e gero o QR, então a cidade no BR Code é `LAJEADO`.
 - [ ] **CA12:** Dado uma página pública, quando um script de `https://cdn.jsdelivr.net/npm/outro-pacote@1.0.0/x.js` é inserido, então o navegador bloqueia por CSP.
 - [ ] **CA13:** Dado a nova CSP, quando abro as 9 páginas e uso o cardápio em PDF, o QR e o admin, então não há violação de CSP no console.
 
@@ -87,8 +87,26 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | Qual é o tipo da chave Pix cadastrada hoje em produção? Se for telefone sem máscara, conferir já se o QR atual aponta para a chave certa | PO | Sim | |
-| D02 | Promoções podem ter link para sites externos (Instagram, bilheteria)? Se sim, lista de domínios permitidos | PO | Não | |
+| D01 | Qual é o tipo da chave Pix cadastrada hoje em produção? Se for telefone sem máscara, conferir já se o QR atual aponta para a chave certa | PO | Sim | Em aberto (2026-12-24). Nenhum tipo foi assumido: o QR segue a regra antiga (RF06) e o admin mostra a chave que ele usa hoje, para conferência, até o dono escolher o tipo e salvar. |
+| D02 | Promoções podem ter link para sites externos (Instagram, bilheteria)? Se sim, lista de domínios permitidos | PO | Não | Seguido o RF02 (2026-12-24): qualquer link `https:` é aceito, sem lista de domínios. |
+
+**Situação dos critérios em 2026-12-24** (testes em `tests/caf-000142-seguranca-paginas-publicas.test.js`, em happy-dom):
+
+- CA09 (parcial): a pré-visualização decodificada tem teste; falta ler o QR de R$ 1,00 em 2 apps de banco (RNF03, CT10).
+- CA12 e CA13 (parciais): um teste cruza os scripts de cada HTML, e o worker do pdf.js, com o `script-src`, e confere que outro pacote não casa com a política. Falta conferir o bloqueio e o console em navegador real (RNF02, CT09; o E2E remove os scripts do CDN e não serve para isso).
+
+## Decisões de implementação
+
+- Validador único em `js/utils/url-segura.js`, script clássico porque `home-init.js` e `cardapio-init.js` também aplicam imagens vindas do cache.
+- Ajuste ao RF02: **imagens** também aceitam `data:image/` rasterizada em base64 (PNG, JPEG, WebP, GIF, AVIF). O desfoque do hero é gravado assim e o admin prevê fotos antigas de produto no mesmo formato. Links continuam só `https:` ou relativos.
+- O validador também é usado no link de avaliação do Google (`avaliar.js`). O totem ficou como estava (já escapa; valida à parte a mídia de fundo).
+- `renderSelosHtml` e `renderAvisoContaminacaoHtml` passam a escapar por padrão.
+- O QR Pix do PDV, da conferência impressa, do totem e do cardápio recebe o tipo salvo. Chave que não corresponde ao tipo não gera QR.
+- Chave vazia pode ser salva sem tipo (desliga o Pix). CNPJ alfanumérico não é aceito no tipo CNPJ.
+- CSP: cada página lista só o que ela carrega (a 404 não carrega nada do jsDelivr). `connect-src` e `worker-src` não mudaram.
+- pdf.js com `isEvalSupported: false`, para não registrar violação de `unsafe-eval` no console.
+- Sem migration: `pix_tipo_chave` é uma chave nova em `configuracoes_sistema`, coberta pelas policies existentes. O gatilho de auditoria da CAF-000039 não registra mudança só de tipo.
+- Fora das 9 páginas: `privacidade.html` não tem CSP (avaliar em outra tarefa).
 
 ## Sugestões de casos de teste
 

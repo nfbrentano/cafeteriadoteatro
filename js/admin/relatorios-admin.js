@@ -3,6 +3,8 @@
  * Lógica para a aba de relatórios no painel de administração.
  */
 
+import { escapeCSV } from '../utils/csv-export.js';
+
 document.addEventListener('DOMContentLoaded', () => {
   const btnNav = document.getElementById('nav-relatorios');
   const section = document.getElementById('page-relatorios');
@@ -116,7 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } catch (err) {
       console.error('Erro ao carregar relatórios:', err);
-      (window.cafeteriaAdmin?.toast || window.admin?.toast)?.('Erro', 'Erro ao carregar dados do relatório.', 'error');
+      window.cafeteriaAdmin?.toast?.('Erro', 'Erro ao carregar dados do relatório.', 'error');
     } finally {
       btnGerar.disabled = false;
       btnGerar.textContent = 'Gerar';
@@ -211,11 +213,11 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnExportMargens) {
     btnExportMargens.addEventListener('click', () => {
       if (!ultimosDadosMargem || ultimosDadosMargem.length === 0) {
-        return (window.cafeteriaAdmin?.toast || window.admin?.toast)?.('Aviso', 'Nenhum dado para exportar no período atual.', 'warn');
+        return window.cafeteriaAdmin?.toast?.('Aviso', 'Nenhum dado para exportar no período atual.', 'warn');
       }
       const headers = ['Produto', 'Quantidade Vendida', 'Faturamento', 'Custo Total', 'Lucro Bruto', 'Margem Percentual'];
       const rows = ultimosDadosMargem.map(d => [
-        `"${(d.nome_produto || '').replace(/"/g, '""')}"`,
+        escapeCSV(d.nome_produto || '', ';', { sempreAspas: true }),
         d.quantidade_vendida,
         Number(d.faturamento || 0).toFixed(2),
         Number(d.custo_total || 0).toFixed(2),
@@ -226,6 +228,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const csvContent = [headers.join(';'), ...rows].join('\r\n');
       if (window.cafeteriaAdmin && window.cafeteriaAdmin.downloadCSV) {
         window.cafeteriaAdmin.downloadCSV(`relatorio_margens_cmv_${new Date().toISOString().slice(0, 10)}.csv`, csvContent);
+        window.cafeteriaAdmin.toast?.('Sucesso', 'Arquivo CSV exportado.', 'success');
       }
     });
   }
@@ -488,110 +491,48 @@ document.addEventListener('DOMContentLoaded', () => {
     const tbody = document.getElementById('relatorio-ranking-clientes');
     if (!tbody) return;
 
-    tbody.innerHTML = '<tr><td colspan="5" class="text-center" style="padding:15px;">Carregando análise de clientes...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="text-center" style="padding:15px;">Carregando análise de clientes...</td></tr>';
 
     try {
-      const { data: pedidosPeriodo, error: errPeriodo } = await window.cafeteriaSupabase
-        .from('pedidos')
-        .select('cliente_id, cliente_nome, total, created_at')
-        .not('cliente_id', 'is', null)
-        .neq('status', 'cancelado')
-        .gte('created_at', p_start)
-        .lte('created_at', p_end);
+      // CAF-000139: agregado no banco (um único JSON, sem corte em 1000 linhas)
+      const { data: resumo, error } = await window.cafeteriaSupabase
+        .rpc('resumo_pedidos_clientes', { p_inicio: p_start, p_fim: p_end });
 
-      if (errPeriodo) throw errPeriodo;
+      if (error) throw error;
 
-      if (!pedidosPeriodo || pedidosPeriodo.length === 0) {
+      if (!resumo || resumo.length === 0) {
         if (elNovos) elNovos.textContent = '0';
         if (elRecorrentes) elRecorrentes.textContent = '0';
         if (elTaxa) elTaxa.textContent = '0%';
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center" style="padding:15px; color:#64748b;">Nenhum cliente identificado realizou pedidos no período.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center" style="padding:15px; color:#64748b;">Nenhum cliente identificado realizou pedidos no período.</td></tr>';
         return;
       }
 
-      const clientesNoPeriodo = new Map();
-      pedidosPeriodo.forEach(p => {
-        const item = clientesNoPeriodo.get(p.cliente_id) || {
-          cliente_id: p.cliente_id,
-          nome: p.cliente_nome,
-          pedidosCount: 0,
-          totalGasto: 0
-        };
-        item.pedidosCount += 1;
-        item.totalGasto += (Number(p.total) || 0);
-        clientesNoPeriodo.set(p.cliente_id, item);
-      });
-
-      const clientIds = Array.from(clientesNoPeriodo.keys());
-
-      const { data: clientesCad, error: errCad } = await window.cafeteriaSupabase
-        .from('clientes')
-        .select('id, nome, telefone')
-        .in('id', clientIds);
-
-      const cadMap = new Map();
-      if (!errCad && clientesCad) {
-        clientesCad.forEach(c => cadMap.set(c.id, c));
-      }
-
-      const { data: primeirosPedidos, error: errPrim } = await window.cafeteriaSupabase
-        .from('pedidos')
-        .select('cliente_id, created_at')
-        .in('cliente_id', clientIds)
-        .neq('status', 'cancelado')
-        .order('created_at', { ascending: true });
-
-      const primeiroPedidoMap = new Map();
-      if (!errPrim && primeirosPedidos) {
-        primeirosPedidos.forEach(p => {
-          if (!primeiroPedidoMap.has(p.cliente_id)) {
-            primeiroPedidoMap.set(p.cliente_id, p.created_at);
-          }
-        });
-      }
-
-      let novosCount = 0;
-      let recorrentesCount = 0;
       const pStartDate = new Date(p_start);
-
-      clientIds.forEach(cid => {
-        const prim = primeiroPedidoMap.get(cid);
-        if (prim && new Date(prim) < pStartDate) {
-          recorrentesCount++;
-        } else {
-          novosCount++;
-        }
-      });
-
-      const totalIdentificados = novosCount + recorrentesCount;
-      const taxaRec = totalIdentificados > 0 ? Math.round((recorrentesCount / totalIdentificados) * 100) : 0;
+      const recorrentesCount = resumo.filter(c => c.primeiro_pedido && new Date(c.primeiro_pedido) < pStartDate).length;
+      const novosCount = resumo.length - recorrentesCount;
+      const taxaRec = Math.round((recorrentesCount / resumo.length) * 100);
 
       if (elNovos) elNovos.textContent = novosCount;
       if (elRecorrentes) elRecorrentes.textContent = recorrentesCount;
       if (elTaxa) elTaxa.textContent = `${taxaRec}%`;
 
-      const ranking = Array.from(clientesNoPeriodo.values())
-        .sort((a, b) => b.totalGasto - a.totalGasto);
+      const ranking = [...resumo].sort((a, b) => Number(b.valor_total) - Number(a.valor_total));
+      const formatarData = window.datasSP?.formatarDataSP || ((d) => new Date(d).toLocaleDateString('pt-BR'));
 
-      tbody.innerHTML = '';
-      ranking.forEach((item, index) => {
-        const cad = cadMap.get(item.cliente_id) || {};
-        const nomeFinal = cad.nome || item.nome || 'Cliente';
-        const telFmt = cad.telefone ? formatarTelefoneAdmin(cad.telefone) : '-';
-
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
+      tbody.innerHTML = ranking.map((item, index) => `
+        <tr>
           <td style="text-align:center; font-weight:bold; color:#64748b;">${index + 1}º</td>
-          <td><strong>${window.escapeHtml(nomeFinal)}</strong></td>
-          <td style="color:#64748b; font-size:13px;">${telFmt}</td>
-          <td style="text-align:center; font-weight:600;">${item.pedidosCount}</td>
-          <td style="text-align:right; font-weight:bold; color:#15803d;">${formatarDinheiro(item.totalGasto)}</td>
-        `;
-        tbody.appendChild(tr);
-      });
+          <td><strong>${window.escapeHtml(item.nome || 'Cliente')}</strong></td>
+          <td style="color:#64748b; font-size:13px;">${item.telefone ? formatarTelefoneAdmin(item.telefone) : '-'}</td>
+          <td style="text-align:center; font-weight:600;">${Number(item.qtd_pedidos)}</td>
+          <td style="text-align:right; font-weight:bold; color:#15803d;">${formatarDinheiro(Number(item.valor_total))}</td>
+          <td style="color:#64748b; font-size:13px;">${item.primeiro_pedido ? formatarData(item.primeiro_pedido) : '-'}</td>
+        </tr>
+      `).join('');
     } catch (err) {
       console.warn('[Relatorios] Erro ao carregar análise de clientes:', err);
-      tbody.innerHTML = '<tr><td colspan="5" class="text-center" style="padding:15px; color:#c62828;">Falha ao carregar métricas de clientes.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center" style="padding:15px; color:#c62828;">Falha ao carregar métricas de clientes.</td></tr>';
     }
   }
 
@@ -658,13 +599,13 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnExportOp) {
     btnExportOp.addEventListener('click', () => {
       if (!ultimosDadosOperadores || ultimosDadosOperadores.length === 0) {
-        (window.cafeteriaAdmin?.toast || window.admin?.toast)?.('Aviso', 'Nenhum dado de operadores para exportar.', 'warn');
+        window.cafeteriaAdmin?.toast?.('Aviso', 'Nenhum dado de operadores para exportar.', 'warn');
         return;
       }
       const headers = ['Operador', 'Cargo', 'Pedidos Concluídos', 'Pedidos Cancelados', 'Itens Cancelados', 'Faturamento Total', 'Ticket Médio', 'Descontos Concedidos'];
       const rows = ultimosDadosOperadores.map(d => [
-        `"${(d.operador_nome || '').replace(/"/g, '""')}"`,
-        `"${(d.cargo_nome || '').replace(/"/g, '""')}"`,
+        escapeCSV(d.operador_nome || '', ';', { sempreAspas: true }),
+        escapeCSV(d.cargo_nome || '', ';', { sempreAspas: true }),
         d.pedidos_concluidos || 0,
         d.pedidos_cancelados || 0,
         d.qtd_itens_cancelados || 0,
@@ -676,6 +617,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const csvContent = [headers.join(';'), ...rows].join('\r\n');
       if (window.cafeteriaAdmin && window.cafeteriaAdmin.downloadCSV) {
         window.cafeteriaAdmin.downloadCSV(`relatorio_desempenho_operadores_${new Date().toISOString().slice(0, 10)}.csv`, csvContent);
+        window.cafeteriaAdmin.toast?.('Sucesso', 'Arquivo CSV exportado.', 'success');
       }
     });
   }

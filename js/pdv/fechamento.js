@@ -3,6 +3,19 @@
    ========================================================= */
 
 import { estadoPDV, definirGlobalPDV } from './estado.js';
+import {
+  parseCurrencyToCents as paraCents,
+  formatCentsToCurrency as reaisDeCents,
+  somarPagamentosCents,
+  calcularFechamentoCents,
+  calcularTotalItensSelecionados,
+  dividirIgualmenteCents,
+  ratearPorPercentuaisCents,
+  calcularTrocoCents
+} from '../utils/conta-mesa.js';
+
+// CAF-000137: toda conta é feita em centavos inteiros; o estado guarda o valor em reais
+const saldoPartes = (partes) => partes.reduce((acc, pt) => acc + somarPagamentosCents(pt.pagamentos), 0);
 
 export function registrarFechamentoPDV() {
   const {
@@ -35,18 +48,15 @@ export function registrarFechamentoPDV() {
       fecharContaFooterVal.textContent = `R$ ${currentFechamento.totalConta.toFixed(2).replace('.', ',')}`;
       fecharContaFooterVal.style.color = 'var(--marrom-escuro)';
     } else {
-      let totalPagoAll = 0;
-      currentPartes.forEach(pt => {
-        totalPagoAll += pt.pagamentos.reduce((sum, pag) => sum + pag.valor, 0);
-      });
-      const faltaTotal = currentFechamento.aPagar - totalPagoAll;
-      if (faltaTotal <= 0.05 && totalPagoAll > 0 && currentPartes.length > 0) {
+      const pagoCents = saldoPartes(currentPartes);
+      const faltaCents = paraCents(currentFechamento.aPagar) - pagoCents;
+      if (faltaCents <= 0 && pagoCents > 0 && currentPartes.length > 0) {
         fecharContaFooterLabel.textContent = 'Status:';
         fecharContaFooterVal.textContent = 'Total Pago ✓';
         fecharContaFooterVal.style.color = 'var(--verde-ok)';
       } else {
         fecharContaFooterLabel.textContent = 'Falta Pagar:';
-        fecharContaFooterVal.textContent = `R$ ${(faltaTotal > 0 ? faltaTotal : 0).toFixed(2).replace('.', ',')}`;
+        fecharContaFooterVal.textContent = `R$ ${reaisDeCents(Math.max(0, faltaCents)).replace('.', ',')}`;
         fecharContaFooterVal.style.color = 'var(--vermelho-erro)';
       }
     }
@@ -102,6 +112,7 @@ export function registrarFechamentoPDV() {
 
     const modalBody = document.querySelector('.fechar-conta-body');
     if (modalBody) modalBody.scrollTop = 0;
+    estadoPDV.fn.publicarDisplay?.();
   }
 
   async function atualizarPixFechamentoBox(pt, faltaParte) {
@@ -142,6 +153,7 @@ export function registrarFechamentoPDV() {
     const cfg = await window.cafeteriaPix.obterConfigPix();
     const res = window.cafeteriaPix.gerarPayloadPix({
       chave: cfg.chave,
+      tipo: cfg.tipoChave,
       recebedor: cfg.recebedor,
       cidade: cfg.cidade,
       valor: valorPix,
@@ -165,6 +177,7 @@ export function registrarFechamentoPDV() {
         qrBox.innerHTML = window.cafeteriaPix.gerarQrSvg(res.payload, 3, 1);
       }
     }
+    estadoPDV.fn.publicarDisplay?.();
   }
 
   function renderTrocoChips(valorBase, pt) {
@@ -193,8 +206,8 @@ export function registrarFechamentoPDV() {
     valoresOrdenados.forEach(val => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      const isExato = Math.abs(val - valorBase) < 0.005;
-      const isSelected = Math.abs(val - atualRecebido) < 0.005;
+      const isExato = paraCents(val) === paraCents(valorBase);
+      const isSelected = paraCents(val) === paraCents(atualRecebido);
       btn.className = `btn-troco-chip ${isExato ? 'btn-troco-chip--exato' : ''} ${isSelected ? 'selected' : ''}`;
 
       btn.textContent = isExato
@@ -236,7 +249,6 @@ export function registrarFechamentoPDV() {
 
     if (inputDinheiroRecebido) inputDinheiroRecebido.value = pt.dinheiro_recebido || '';
 
-    let totalPagoParte = 0;
     let htmlLista = '';
     const formasNomes = {
       pix: 'PIX',
@@ -247,7 +259,6 @@ export function registrarFechamentoPDV() {
     };
 
     pt.pagamentos.forEach(pag => {
-      totalPagoParte += pag.valor;
       const isPix = pag.forma === 'pix';
       const txidPag = `CAF${String(estadoPDV.currentFechamento?.mesaCodigo || '').replace(/[^A-Za-z0-9]/g, '')}P${pt.id}`;
       const botoesPixHtml = isPix
@@ -265,16 +276,17 @@ export function registrarFechamentoPDV() {
     });
     if (fecharContaLista) fecharContaLista.innerHTML = htmlLista;
 
-    const faltaParte = pt.valor_devido - totalPagoParte;
+    const faltaCents = paraCents(pt.valor_devido) - somarPagamentosCents(pt.pagamentos);
+    const faltaParte = faltaCents / 100;
     if (fecharContaValor) {
       if (faltaParte > 0 && !fecharContaValor.value) {
-        fecharContaValor.value = faltaParte.toFixed(2);
+        fecharContaValor.value = reaisDeCents(faltaCents);
       } else if (faltaParte <= 0) {
         fecharContaValor.value = '';
       }
     }
 
-    const valorDinheiroLancado = pt.pagamentos.filter(pag => pag.forma === 'dinheiro').reduce((sum, pag) => sum + pag.valor, 0);
+    const valorDinheiroLancado = somarPagamentosCents(pt.pagamentos.filter(pag => pag.forma === 'dinheiro')) / 100;
     const valorBaseParaTroco = valorDinheiroLancado > 0
       ? valorDinheiroLancado
       : (Number(fecharContaValor?.value) || faltaParte || 0);
@@ -284,9 +296,8 @@ export function registrarFechamentoPDV() {
     const recebido = Number(inputDinheiroRecebido?.value) || 0;
     if (fecharContaTrocoLbl) {
       if (recebido > 0 && valorBaseParaTroco > 0) {
-        let troco = recebido - valorBaseParaTroco;
-        if (troco < 0) troco = 0;
-        fecharContaTrocoLbl.textContent = `R$ ${troco.toFixed(2).replace('.', ',')}`;
+        const trocoCents = calcularTrocoCents(paraCents(recebido), paraCents(valorBaseParaTroco));
+        fecharContaTrocoLbl.textContent = `R$ ${reaisDeCents(trocoCents).replace('.', ',')}`;
       } else {
         fecharContaTrocoLbl.textContent = 'R$ 0,00';
       }
@@ -297,15 +308,13 @@ export function registrarFechamentoPDV() {
 
   function renderPartes() {
     const { currentPartes, parteAtivaId, currentFechamento } = estadoPDV;
-    let totalPagoAll = 0;
+    const totalPagoCents = saldoPartes(currentPartes);
 
     let htmlPartes = '';
     currentPartes.forEach(pt => {
-      const totalPagoParte = pt.pagamentos.reduce((sum, pag) => sum + pag.valor, 0);
-      totalPagoAll += totalPagoParte;
-
-      let faltaParte = pt.valor_devido - totalPagoParte;
-      if (faltaParte < 0) faltaParte = 0;
+      const pagoParteCents = somarPagamentosCents(pt.pagamentos);
+      const totalPagoParte = pagoParteCents / 100;
+      const faltaParte = Math.max(0, paraCents(pt.valor_devido) - pagoParteCents) / 100;
 
       let statusColor = faltaParte > 0 ? '#D97706' : 'green';
       if (pt.valor_devido === 0 && fecharContaModo?.value === 'item') statusColor = '#999';
@@ -330,10 +339,10 @@ export function registrarFechamentoPDV() {
 
     if (fecharContaListaPartes) fecharContaListaPartes.innerHTML = htmlPartes;
 
-    const faltaTotal = currentFechamento.aPagar - totalPagoAll;
+    const faltaCents = paraCents(currentFechamento.aPagar) - totalPagoCents;
     if (fecharContaFaltaLbl) {
-      fecharContaFaltaLbl.textContent = `R$ ${(faltaTotal > 0 ? faltaTotal : 0).toFixed(2).replace('.', ',')}`;
-      if (faltaTotal <= 0.05 && totalPagoAll > 0 && currentPartes.length > 0) {
+      fecharContaFaltaLbl.textContent = `R$ ${reaisDeCents(Math.max(0, faltaCents)).replace('.', ',')}`;
+      if (faltaCents <= 0 && totalPagoCents > 0 && currentPartes.length > 0) {
         if (fecharContaConfirmar) fecharContaConfirmar.disabled = false;
         fecharContaFaltaLbl.style.color = 'green';
       } else {
@@ -344,6 +353,7 @@ export function registrarFechamentoPDV() {
 
     renderPainelPagamento();
     updateFecharContaFooterSummary();
+    estadoPDV.fn.publicarDisplay?.();
   }
 
   function renderResumoItens() {
@@ -399,93 +409,71 @@ export function registrarFechamentoPDV() {
   }
 
   function recalcularValorDevidoItemMode() {
-    estadoPDV.currentPartes.forEach(pt => { pt.valor_devido = 0; });
+    const devidoCents = new Map(estadoPDV.currentPartes.map(pt => [pt.id, 0]));
 
     estadoPDV.currentFechamento.pedidos.forEach(p => {
       if (p.status_pagamento === 'pago') return;
       if (!p._atribuicoes) return;
 
-      const valorPedido = Number(p.total || 0);
-      p._atribuicoes.forEach(a => {
-        const pt = estadoPDV.currentPartes.find(x => x.id === a.parteId);
-        if (pt) {
-          pt.valor_devido += (valorPedido * (a.perc / 100));
+      const rateio = ratearPorPercentuaisCents(paraCents(p.total || 0), p._atribuicoes.map(a => a.perc));
+      p._atribuicoes.forEach((a, i) => {
+        if (devidoCents.has(a.parteId)) {
+          devidoCents.set(a.parteId, devidoCents.get(a.parteId) + rateio[i]);
         }
       });
     });
+
+    estadoPDV.currentPartes.forEach(pt => { pt.valor_devido = devidoCents.get(pt.id) / 100; });
   }
 
   function recalcularTotaisFechamento() {
     const { currentFechamento, configTaxaServico, currentPartes } = estadoPDV;
     const modo = fecharContaModo?.value || 'padrao';
-    let subtotalOperacao = 0;
+    const taxaServicoPercent = configTaxaServico.ativa && fecharContaTaxaCheck?.checked
+      ? configTaxaServico.percentual
+      : 0;
+    const subtotalCents = paraCents(currentFechamento.subtotal);
+    const jaPagoCents = paraCents(currentFechamento.jaPago);
+    let calculo;
 
     if (modo === 'parcial_item') {
-      let subtotalItens = 0;
+      const selecionados = [];
       const chks = fecharContaListaItensParcial?.querySelectorAll('.chk-item-parcial:checked') || [];
       chks.forEach(chk => {
         const id = chk.getAttribute('data-id');
-        const preco = Number(chk.getAttribute('data-preco')) || 0;
         const inputQtd = fecharContaListaItensParcial.querySelector(`.input-qtd-parcial[data-id="${id}"]`);
         const maxQtd = Number(inputQtd?.getAttribute('max')) || 1;
         let qtd = Number(inputQtd?.value) || 1;
         if (qtd > maxQtd) qtd = maxQtd;
         if (qtd < 1) qtd = 1;
-        subtotalItens += (qtd * preco);
+        selecionados.push({ quantidade: qtd, preco_unitario: Number(chk.getAttribute('data-preco')) || 0 });
       });
-      subtotalOperacao = subtotalItens;
-
-      let taxa = 0;
-      if (configTaxaServico.ativa && fecharContaTaxaCheck?.checked) {
-        taxa = (subtotalOperacao * configTaxaServico.percentual) / 100;
-      }
-      currentFechamento.taxaServico = taxa;
+      calculo = calcularTotalItensSelecionados(selecionados, taxaServicoPercent);
       currentFechamento.descontoAplicado = 0;
-      currentFechamento.totalConta = subtotalOperacao + taxa;
-      currentFechamento.aPagar = currentFechamento.totalConta;
     } else if (modo === 'parcial_valor') {
-      const saldoRestanteMax = Math.max(0, currentFechamento.subtotal - currentFechamento.jaPago);
-      let valAbatimento = Number(fecharContaInputParcialValor?.value) || 0;
-      if (valAbatimento > saldoRestanteMax) {
-        valAbatimento = saldoRestanteMax;
-        if (fecharContaInputParcialValor) fecharContaInputParcialValor.value = valAbatimento.toFixed(2);
+      const saldoMaxCents = Math.max(0, subtotalCents - jaPagoCents);
+      let abatimentoCents = paraCents(Number(fecharContaInputParcialValor?.value) || 0);
+      if (abatimentoCents > saldoMaxCents) {
+        abatimentoCents = saldoMaxCents;
+        if (fecharContaInputParcialValor) fecharContaInputParcialValor.value = reaisDeCents(abatimentoCents);
       }
-      subtotalOperacao = valAbatimento;
-
-      let taxa = 0;
-      if (configTaxaServico.ativa && fecharContaTaxaCheck?.checked) {
-        taxa = (subtotalOperacao * configTaxaServico.percentual) / 100;
-      }
-      currentFechamento.taxaServico = taxa;
+      calculo = calcularFechamentoCents({ subtotalCents: abatimentoCents, taxaServicoPercent });
       currentFechamento.descontoAplicado = 0;
-      currentFechamento.totalConta = subtotalOperacao + taxa;
-      currentFechamento.aPagar = currentFechamento.totalConta;
     } else {
-      const saldoRestanteBase = Math.max(0, currentFechamento.subtotal - currentFechamento.jaPago);
-      let desconto = 0;
-      if (fecharContaDescontoValor?.value) {
-        const val = Number(fecharContaDescontoValor.value);
-        if (fecharContaDescontoTipo?.value === 'percent') {
-          desconto = (saldoRestanteBase * val) / 100;
-        } else {
-          desconto = val;
-        }
-      }
-      if (desconto > saldoRestanteBase) {
-        desconto = saldoRestanteBase;
-      }
-      currentFechamento.descontoAplicado = desconto;
+      calculo = calcularFechamentoCents({
+        subtotalCents,
+        jaPagoCents,
+        descontoTipo: fecharContaDescontoTipo?.value,
+        descontoValor: fecharContaDescontoValor?.value || 0,
+        taxaServicoPercent
+      });
+      currentFechamento.descontoAplicado = calculo.descontoCents / 100;
       currentFechamento.descontoMotivo = fecharContaDescontoMotivo ? fecharContaDescontoMotivo.value.trim() : '';
-
-      const subtotalAposDesconto = saldoRestanteBase - desconto;
-      let taxa = 0;
-      if (configTaxaServico.ativa && fecharContaTaxaCheck?.checked) {
-        taxa = (subtotalAposDesconto * configTaxaServico.percentual) / 100;
-      }
-      currentFechamento.taxaServico = taxa;
-      currentFechamento.totalConta = subtotalAposDesconto + taxa;
-      currentFechamento.aPagar = currentFechamento.totalConta;
     }
+
+    currentFechamento.taxaServico = calculo.taxaServicoCents / 100;
+    currentFechamento.totalConta = calculo.totalCents / 100;
+    currentFechamento.aPagar = currentFechamento.totalConta;
 
     if (fecharContaSubtotalLbl) fecharContaSubtotalLbl.textContent = `R$ ${currentFechamento.subtotal.toFixed(2).replace('.', ',')}`;
     if (fecharContaTaxaValLbl) fecharContaTaxaValLbl.textContent = `R$ ${currentFechamento.taxaServico.toFixed(2).replace('.', ',')}`;
@@ -595,20 +583,24 @@ export function registrarFechamentoPDV() {
       currentFechamento.subtotal = Number(saldoCache.subtotal_geral || 0);
       currentFechamento.jaPago = Number(saldoCache.ja_pago || 0);
     } else {
+      let subtotalCents = 0;
+      let jaPagoCents = 0;
       pedidosMesa.forEach(p => {
-        const valorPedido = Number(p.total || 0);
-        currentFechamento.subtotal += valorPedido;
+        const pedidoCents = paraCents(p.total || 0);
+        subtotalCents += pedidoCents;
         if (p.status_pagamento === 'pago') {
-          currentFechamento.jaPago += valorPedido;
+          jaPagoCents += pedidoCents;
         } else {
           p._atribuicoes = [];
           (p.pedido_itens || []).forEach(it => {
             if (!it.cancelado && Number(it.quantidade_paga || 0) > 0) {
-              currentFechamento.jaPago += (Number(it.quantidade_paga) * Number(it.preco_unitario || 0));
+              jaPagoCents += Math.round(Number(it.quantidade_paga) * paraCents(it.preco_unitario || 0));
             }
           });
         }
       });
+      currentFechamento.subtotal = subtotalCents / 100;
+      currentFechamento.jaPago = jaPagoCents / 100;
     }
 
     // Sincronização em segundo plano com obter_resumo_conta_mesa
@@ -631,7 +623,7 @@ export function registrarFechamentoPDV() {
         .catch(err => console.warn('[Fechamento] Erro ao sincronizar resumo:', err));
     }
 
-    if (currentFechamento.subtotal - currentFechamento.jaPago <= 0.001) {
+    if (paraCents(currentFechamento.subtotal) <= paraCents(currentFechamento.jaPago)) {
       showToast('Esta mesa não tem pedidos pendentes de pagamento.', 'info');
       return;
     }
@@ -690,12 +682,27 @@ export function registrarFechamentoPDV() {
       pixFechamentoMonitor = null;
     }
     modalFecharConta?.classList.add('hidden');
+    estadoPDV.fn.publicarDisplay?.();
     if (estadoPDV.currentSelectedMesaParaConta) {
       estadoPDV.fn.abrirModalMesa?.(
         estadoPDV.currentSelectedMesaParaConta.mesaCodigo,
         estadoPDV.currentSelectedMesaParaConta.pedidosMesa
       );
     }
+  }
+
+  // CAF-000145: forma de pagamento e troco no display ao final
+  function concluirNoDisplay(pagamentos, totalReais, trocoServidor) {
+    const recebidoCents = estadoPDV.currentPartes.reduce((soma, pt) => {
+      const emDinheiro = somarPagamentosCents(pt.pagamentos.filter((p) => p.forma === 'dinheiro'));
+      const recebido = paraCents(pt.dinheiro_recebido || 0);
+      return soma + (emDinheiro > 0 && recebido > emDinheiro ? recebido - emDinheiro : 0);
+    }, 0);
+    estadoPDV.fn.concluirNoDisplay?.({
+      formas: [...new Set(pagamentos.map((p) => p.forma))],
+      totalCents: paraCents(totalReais),
+      trocoCents: Math.max(recebidoCents, paraCents(trocoServidor || 0))
+    });
   }
 
   // Event Listeners
@@ -724,7 +731,7 @@ export function registrarFechamentoPDV() {
       btnFecharContaAplicarCupom.textContent = 'Validando...';
 
       const validator = window.couponValidator;
-      const sb = window.cafeteriaSupabase || window.supabaseClient;
+      const sb = window.getSupabase();
       const subtotal = estadoPDV.currentFechamento ? estadoPDV.currentFechamento.subtotal : 0;
 
       let res = null;
@@ -853,14 +860,12 @@ export function registrarFechamentoPDV() {
       if (num < 2) return;
       estadoPDV.currentPartes = [];
 
-      const partesValores = window.cafeteriaDivisaoConta
-        ? window.cafeteriaDivisaoConta.dividirConta(estadoPDV.currentFechamento.aPagar, num)
-        : [estadoPDV.currentFechamento.aPagar];
+      const partesCents = dividirIgualmenteCents(paraCents(estadoPDV.currentFechamento.aPagar), num);
 
-      estadoPDV.currentPartes = partesValores.map((valor, idx) => ({
+      estadoPDV.currentPartes = partesCents.map((cents, idx) => ({
         id: idx + 1,
         nome: `Parte ${idx + 1}`,
-        valor_devido: valor,
+        valor_devido: cents / 100,
         pagamentos: [],
         dinheiro_recebido: 0
       }));
@@ -908,8 +913,7 @@ export function registrarFechamentoPDV() {
     }
     const pt = estadoPDV.currentPartes.find(x => x.id === estadoPDV.parteAtivaId);
     if (!pt) return;
-    const pago = pt.pagamentos.reduce((s, p) => s + p.valor, 0);
-    const valorRestante = Number((pt.valor_devido - pago).toFixed(2));
+    const valorRestante = (paraCents(pt.valor_devido) - somarPagamentosCents(pt.pagamentos)) / 100;
     if (valorRestante <= 0) {
       showToast('Esta parte já está totalmente paga.', 'info');
       return;
@@ -954,6 +958,7 @@ export function registrarFechamentoPDV() {
       estadoPDV.ultimoPixFechamentoState.payload = cobranca.payload;
       estadoPDV.ultimoPixFechamentoState.txid = cobranca.txid;
       estadoPDV.ultimoPixFechamentoState.valor = cobranca.valor;
+      estadoPDV.fn.publicarDisplay?.();
 
       if (qrContainer) {
         qrContainer.innerHTML = window.cafeteriaPix.gerarQrSvg(cobranca.payload, 3, 1);
@@ -1008,8 +1013,7 @@ export function registrarFechamentoPDV() {
       if (fecharContaForma?.value === 'pix' && estadoPDV.parteAtivaId) {
         const pt = estadoPDV.currentPartes.find(x => x.id === estadoPDV.parteAtivaId);
         if (pt) {
-          const pago = pt.pagamentos.reduce((s, p) => s + p.valor, 0);
-          atualizarPixFechamentoBox(pt, pt.valor_devido - pago);
+          atualizarPixFechamentoBox(pt, (paraCents(pt.valor_devido) - somarPagamentosCents(pt.pagamentos)) / 100);
         }
       }
     });
@@ -1047,9 +1051,9 @@ export function registrarFechamentoPDV() {
       if (!pt) return;
 
       const forma = fecharContaForma.value;
-      const valor = Number(fecharContaValor.value);
+      const valor = paraCents(Number(fecharContaValor.value) || 0) / 100;
 
-      if (!valor || valor <= 0) {
+      if (valor <= 0) {
         showToast('Digite um valor válido para o pagamento.', 'error');
         return;
       }
@@ -1085,9 +1089,7 @@ export function registrarFechamentoPDV() {
         });
       });
 
-      const totalPagamentos = todosPagamentos.reduce((sum, p) => sum + p.valor, 0);
-
-      if (totalPagamentos < currentFechamento.aPagar - 0.05) {
+      if (somarPagamentosCents(todosPagamentos) < paraCents(currentFechamento.aPagar)) {
         showToast('O valor dos pagamentos é menor que o total a pagar!', 'error');
         return;
       }
@@ -1125,7 +1127,7 @@ export function registrarFechamentoPDV() {
             });
           });
         } else {
-          valorAbatimento = Number(fecharContaInputParcialValor?.value) || 0;
+          valorAbatimento = paraCents(Number(fecharContaInputParcialValor?.value) || 0) / 100;
           if (valorAbatimento <= 0) {
             showToast('Informe um valor de abatimento maior que zero.', 'warning');
             return;
@@ -1200,6 +1202,7 @@ export function registrarFechamentoPDV() {
           currentFechamento._idempotencyKey = null;
           currentFechamento._mesaCodigoIdempotente = null;
           modalFecharConta?.classList.add('hidden');
+          concluirNoDisplay(todosPagamentos, currentFechamento.aPagar, data?.troco);
           await estadoPDV.fn.loadActivePedidos?.();
           return;
         } catch (err) {
@@ -1276,7 +1279,7 @@ export function registrarFechamentoPDV() {
           try {
             const primeiroPedidoId = currentFechamento.pedidos[0]?.id;
             await window.couponValidator.registerCouponUsage(
-              window.cafeteriaSupabase || window.supabaseClient,
+              window.getSupabase(),
               currentFechamento._cupomCampanhaId,
               primeiroPedidoId
             );
@@ -1349,6 +1352,7 @@ export function registrarFechamentoPDV() {
 
         estadoPDV.currentSelectedMesaParaConta = null;
         modalFecharConta?.classList.add('hidden');
+        concluirNoDisplay(todosPagamentos, currentFechamento.aPagar, data?.troco);
         estadoPDV.fn.loadActivePedidos?.();
       } catch (err) {
         console.error(err);
@@ -1432,6 +1436,7 @@ export function registrarFechamentoPDV() {
   });
   definirGlobalPDV('mostrarQrPixPagamento', function (valor, txid, parteNome) {
     const mesaCod = estadoPDV.currentFechamento?.mesaCodigo || '';
+    estadoPDV.fn.mostrarPixNoDisplay?.(Number(valor || 0), txid || 'CAFMESA');
     window.cafeteriaPix?.abrirModalClienteTelaCheia({
       valor: Number(valor || 0),
       txid: txid || 'CAFMESA',

@@ -53,8 +53,8 @@
           <td style="font-size: 0.9em; color: var(--text-muted);">${vinculadoText}</td>
           <td>${statusPill}</td>
           <td>
-            <button class="btn btn--icon btn--ghost" data-action="admin-open-adicional-modal" data-id="${a.id}" title="Editar">✏️</button>
-            <button class="btn btn--icon btn--danger" data-action="admin-delete-adicional" data-id="${a.id}" title="Excluir">🗑️</button>
+            <button class="btn btn--icon btn--ghost" aria-label="Editar ${window.escapeHtml(a.nome)}" data-action="admin-open-adicional-modal" data-id="${a.id}" title="Editar">✏️</button>
+            <button class="btn btn--icon btn--danger" aria-label="Excluir ${window.escapeHtml(a.nome)}" data-action="admin-delete-adicional" data-id="${a.id}" title="Excluir">🗑️</button>
           </td>
         </tr>
       `;
@@ -126,6 +126,10 @@
     const preco = parseFloat(document.getElementById('adicional-preco').value);
     const ativo = document.getElementById('adicional-ativo').checked;
 
+    if (admin.validarCampos && !admin.validarCampos([
+      { id: 'adicional-nome', valido: !!nome, mensagem: 'Informe o nome do adicional.' },
+      { id: 'adicional-preco', valido: preco >= 0, mensagem: 'Informe um preço válido.' }
+    ])) return;
     if (!nome) return admin.toast('Erro', 'Nome é obrigatório', 'error');
     if (isNaN(preco) || preco < 0) return admin.toast('Erro', 'Preço inválido', 'error');
 
@@ -212,15 +216,6 @@
         }
       });
     }
-    if (document.getElementById('modal-adicional-cancel')) {
-      document.getElementById('modal-adicional-cancel').addEventListener('click', (e) => {
-        e.preventDefault();
-        admin.closeModal(el.modal);
-      });
-    }
-    if (document.getElementById('modal-adicional-close')) {
-      document.getElementById('modal-adicional-close').addEventListener('click', () => admin.closeModal(el.modal));
-    }
     if (el.form) {
       el.form.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -230,8 +225,7 @@
     if (el.btnSave) {
       el.btnSave.addEventListener('click', (e) => {
         e.preventDefault();
-        if (el.form.checkValidity()) saveAdicional();
-        else el.form.reportValidity();
+        saveAdicional();
       });
     }
   });

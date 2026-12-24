@@ -23,6 +23,55 @@ export function formatCentsToCurrency(cents) {
   return val.toFixed(2);
 }
 
+/**
+ * Percentual de um valor em centavos usando só inteiros (o percentual aceita até 2 casas).
+ * Meio centavo arredonda para cima, como o ROUND do banco.
+ */
+export function percentualDeCents(cents, percentual) {
+  return Math.round((Math.round(Number(cents) || 0) * Math.round((Number(percentual) || 0) * 100)) / 10000);
+}
+
+export function somarPagamentosCents(pagamentos = []) {
+  return pagamentos.reduce((acc, p) => acc + parseCurrencyToCents(p.valor), 0);
+}
+
+/**
+ * CAF-000137: regra de fechamento do PDV. O desconto incide sobre o saldo em aberto
+ * e a taxa de serviço sobre o saldo já com desconto.
+ */
+export function calcularFechamentoCents({
+  subtotalCents = 0,
+  jaPagoCents = 0,
+  descontoTipo = 'valor',
+  descontoValor = 0,
+  taxaServicoPercent = 0
+} = {}) {
+  const saldoCents = Math.max(0, subtotalCents - jaPagoCents);
+  const pedidoCents = descontoTipo === 'percent'
+    ? percentualDeCents(saldoCents, descontoValor)
+    : parseCurrencyToCents(Number(descontoValor) || 0);
+  const descontoCents = Math.min(pedidoCents, saldoCents);
+  const baseCents = saldoCents - descontoCents;
+  const taxaServicoCents = percentualDeCents(baseCents, taxaServicoPercent);
+  return { saldoCents, descontoCents, taxaServicoCents, totalCents: baseCents + taxaServicoCents };
+}
+
+/**
+ * CAF-000137: reparte um total entre percentuais atribuídos. Arredonda o acumulado,
+ * então o centavo que sobra fica na primeira parte e 100% soma exatamente o total.
+ */
+export function ratearPorPercentuaisCents(totalCents, percentuais = []) {
+  let acumulado = 0;
+  let distribuido = 0;
+  return percentuais.map(perc => {
+    acumulado += Number(perc) || 0;
+    const ate = percentualDeCents(totalCents, acumulado);
+    const parte = ate - distribuido;
+    distribuido = ate;
+    return parte;
+  });
+}
+
 export function filterAtivosNaoCancelados(pedidos = []) {
   if (!Array.isArray(pedidos)) return [];
   return pedidos.filter(p => {
@@ -112,9 +161,7 @@ export function validarFecharContaPayload(payload) {
   if (!Array.isArray(payload.p_pagamentos) || payload.p_pagamentos.length === 0) {
     return { valido: false, erro: 'Nenhum pagamento informado' };
   }
-  const somaPagamentos = payload.p_pagamentos.reduce((acc, p) => acc + (Number(p.valor) || 0), 0);
-  const diff = Math.abs(somaPagamentos - (Number(payload.p_total) || 0));
-  if (diff > 0.05) {
+  if (somarPagamentosCents(payload.p_pagamentos) !== parseCurrencyToCents(Number(payload.p_total) || 0)) {
     return { valido: false, erro: 'Soma dos pagamentos diverge do total' };
   }
   return { valido: true };
@@ -270,7 +317,7 @@ export function validarPagamentoParcialPayload({
   }
 
   const saldoDisponivel = Math.max(0, parseInt(saldoRestanteCents, 10) || 0);
-  if (saldoDisponivel > 0 && valorEsperadoCents > (saldoDisponivel + 5)) {
+  if (saldoDisponivel > 0 && valorEsperadoCents > saldoDisponivel) {
     return {
       valido: false,
       erro: `Valor a pagar (R$ ${formatCentsToCurrency(valorEsperadoCents)}) excede o saldo restante da mesa (R$ ${formatCentsToCurrency(saldoDisponivel)}).`
@@ -289,7 +336,7 @@ export function validarPagamentoParcialPayload({
     totalPagoCents += parseCurrencyToCents(pg.valor);
   }
 
-  if (totalPagoCents < (totalEsperadoCents - 5)) {
+  if (totalPagoCents < totalEsperadoCents) {
     return {
       valido: false,
       erro: `Total pago (R$ ${formatCentsToCurrency(totalPagoCents)}) é inferior ao total a pagar (R$ ${formatCentsToCurrency(totalEsperadoCents)}).`
@@ -352,6 +399,10 @@ export default {
   formatCentsToCurrency,
   filterAtivosNaoCancelados,
   calculateMesaTotals,
+  percentualDeCents,
+  somarPagamentosCents,
+  calcularFechamentoCents,
+  ratearPorPercentuaisCents,
   buildFecharContaMesaPayload,
   validarFecharContaPayload,
   extrairItensMesaComSaldo,

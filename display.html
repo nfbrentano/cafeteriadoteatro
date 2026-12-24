@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-sem-sessao>
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://nyretgvzbnbtiyeioeju.supabase.co wss://nyretgvzbnbtiyeioeju.supabase.co https://cdn.jsdelivr.net; media-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Display do Cliente | Cafeteria do Teatro</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1C1008">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Display">
+  <link rel="icon" type="image/png" href="assets/icons/favicon.png">
+  <link rel="manifest" href="manifest-operacao-display.json" vite-ignore>
+  <link rel="stylesheet" href="css/display.css">
+</head>
+<body>
+
+  <main id="display-app" class="display">
+    <div id="aviso-conexao" class="aviso-conexao" role="status" hidden>Reconectando…</div>
+
+    <!-- PAREAMENTO -->
+    <section id="tela-pareamento" class="tela tela--centro" hidden>
+      <img src="assets/images/logo-cafeteria-do-teatro.webp" alt="Cafeteria do Teatro" class="logo">
+      <h1>Parear este display</h1>
+      <p>Digite o código de 6 dígitos gerado no Admin.</p>
+      <form id="form-pareamento" class="formulario" novalidate>
+        <label for="codigo-pareamento" class="sr-only">Código de pareamento</label>
+        <input id="codigo-pareamento" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" class="campo campo--codigo">
+        <button type="submit" class="botao">Parear</button>
+      </form>
+      <p id="pareamento-msg" class="mensagem" role="alert"></p>
+    </section>
+
+    <!-- NÃO AUTORIZADO -->
+    <section id="tela-negado" class="tela tela--centro" hidden>
+      <h1>Display não autorizado</h1>
+      <p>Peça ao atendente um novo código de pareamento.</p>
+      <button type="button" id="btn-parear-novamente" class="botao">Parear de novo</button>
+    </section>
+
+    <!-- REPOUSO -->
+    <section id="tela-repouso" class="tela tela--centro" hidden>
+      <img src="assets/images/logo-cafeteria-do-teatro.webp" alt="Cafeteria do Teatro" class="logo logo--grande">
+      <h1>Bem-vindo</h1>
+      <ul id="destaques" class="destaques"></ul>
+    </section>
+
+    <!-- PEDIDO -->
+    <section id="tela-pedido" class="tela tela--pedido" hidden>
+      <div class="pedido-itens">
+        <h1>Seu pedido</h1>
+        <p id="pedido-vazio" class="pedido-vazio">Os itens aparecem aqui.</p>
+        <ul id="itens" class="itens" aria-live="polite"></ul>
+      </div>
+      <aside class="pedido-resumo">
+        <div id="cliente-box" class="cliente-box" hidden>
+          <p id="cliente-nome" class="cliente-nome"></p>
+          <p id="cliente-saldo"></p>
+          <p id="cliente-ganha" class="cliente-ganha"></p>
+        </div>
+        <button type="button" id="btn-cadastro" class="botao botao--secundario" hidden>Quero me cadastrar</button>
+        <dl id="resumo" class="resumo"></dl>
+        <p class="total">
+          <span>Total</span>
+          <strong id="total-valor">R$ 0,00</strong>
+        </p>
+      </aside>
+    </section>
+
+    <!-- PAGAMENTO PIX -->
+    <section id="tela-pagamento" class="tela tela--centro" hidden>
+      <h1>Pague com Pix</h1>
+      <strong id="pix-valor" class="pix-valor"></strong>
+      <div id="pix-qr" class="pix-qr" role="img" aria-label="QR Code Pix"></div>
+      <p>Aponte a câmera do aplicativo do seu banco.</p>
+      <p id="pix-total-conta" class="pix-total-conta"></p>
+    </section>
+
+    <!-- FINAL -->
+    <section id="tela-final" class="tela tela--centro" hidden>
+      <h1>Obrigado!</h1>
+      <p id="final-forma"></p>
+      <strong id="final-total" class="pix-valor"></strong>
+      <p id="final-troco" class="final-troco"></p>
+    </section>
+
+    <!-- CADASTRO -->
+    <div id="cadastro" class="cadastro" role="dialog" aria-modal="true" aria-labelledby="cadastro-titulo" hidden>
+      <form id="form-cadastro" class="cadastro-cartao" novalidate>
+        <h2 id="cadastro-titulo">Cadastre-se</h2>
+        <label for="cadastro-telefone">Celular com DDD</label>
+        <input id="cadastro-telefone" type="tel" inputmode="numeric" autocomplete="off" maxlength="16" class="campo" placeholder="(51) 99999-9999">
+        <label for="cadastro-nome">Primeiro nome (opcional)</label>
+        <input id="cadastro-nome" type="text" autocomplete="off" maxlength="40" class="campo">
+        <label class="aceite">
+          <input type="checkbox" id="cadastro-aceite">
+          <span>Aceito receber mensagens da Cafeteria do Teatro pelo WhatsApp.</span>
+        </label>
+        <p class="aviso-lgpd">Seu celular serve para identificar suas compras. O aceite de mensagens é opcional. Política de Privacidade em cafeteriadoteatro.com.br/privacidade.html</p>
+        <p id="cadastro-msg" class="mensagem" role="alert"></p>
+        <div class="cadastro-botoes">
+          <button type="button" id="btn-cadastro-fechar" class="botao botao--secundario">Agora não</button>
+          <button type="submit" id="btn-cadastro-enviar" class="botao">Confirmar</button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script crossorigin="anonymous" integrity="sha384-gnyZit14c5lnGcarmA166QQjjJXpucw25ogZXuwH3HxxY904zHkBqmxVpelsPorb" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/libs/qrcode.min.js"></script>
+  <script src="js/pix-brcode.js"></script>
+  <script type="module" src="js/display.js"></script>
+  <script defer src="js/sw-register.js"></script>
+</body>
+</html>

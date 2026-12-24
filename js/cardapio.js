@@ -75,14 +75,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const promo = ativas.sort((a, b) => new Date(b.updated_at || b.inicio) - new Date(a.updated_at || a.inicio))[0];
 
+    // CAF-000142: textos do banco viram texto; links e imagens passam pelo validador
+    const esc = window.escapeHtml;
+    const link = window.cafeteriaUrl?.segura(promo.link) || '';
+    const imagem = window.cafeteriaUrl?.imagem(promo.image_url) || '';
+
     // Renderizar Promo Bar
     if (barRoot) {
       barRoot.innerHTML = `
         <div class="promo-bar">
           <div class="container" style="display:flex;align-items:center;justify-content:center;gap:12px;width:100%">
-            ${promo.badge ? `<span class="promo-bar__badge" style="background:var(--primaria);color:#fff;padding:2px 8px;border-radius:12px;font-size:10px;font-weight:700;text-transform:uppercase">${promo.badge}</span>` : ''}
-            <span>${promo.titulo}: ${promo.descricao}</span>
-            ${promo.link ? `<a href="${promo.link}" class="promo-bar__link" style="color:#fff;text-decoration:underline;font-weight:600">Confira</a>` : ''}
+            ${promo.badge ? `<span class="promo-bar__badge" style="background:var(--primaria);color:#fff;padding:2px 8px;border-radius:12px;font-size:10px;font-weight:700;text-transform:uppercase">${esc(promo.badge)}</span>` : ''}
+            <span>${esc(promo.titulo)}: ${esc(promo.descricao)}</span>
+            ${link ? `<a href="${esc(link)}" class="promo-bar__link" style="color:#fff;text-decoration:underline;font-weight:600">Confira</a>` : ''}
           </div>
         </div>
       `;
@@ -93,14 +98,14 @@ document.addEventListener('DOMContentLoaded', () => {
       heroRoot.innerHTML = `
         <div class="promo-hero fade-in">
           <div class="promo-hero__content">
-            ${promo.badge ? `<span class="promo-hero__badge">${promo.badge}</span>` : ''}
-            <h2 class="promo-hero__title">${promo.titulo}</h2>
-            <p class="promo-hero__desc">${promo.descricao}</p>
-            ${promo.link ? `<a href="${promo.link}" class="btn btn--primary">Aproveitar Agora</a>` : ''}
+            ${promo.badge ? `<span class="promo-hero__badge">${esc(promo.badge)}</span>` : ''}
+            <h2 class="promo-hero__title">${esc(promo.titulo)}</h2>
+            <p class="promo-hero__desc">${esc(promo.descricao)}</p>
+            ${link ? `<a href="${esc(link)}" class="btn btn--primary">Aproveitar Agora</a>` : ''}
           </div>
-          ${promo.image_url ? `
+          ${imagem ? `
             <div class="promo-hero__image">
-              <img src="${promo.image_url}" alt="${promo.titulo || 'Promoção'}" loading="lazy" decoding="async" />
+              <img src="${esc(imagem)}" alt="${esc(promo.titulo || 'Promoção')}" loading="lazy" decoding="async" />
             </div>
           ` : ''}
         </div>
@@ -118,24 +123,26 @@ document.addEventListener('DOMContentLoaded', () => {
   loadActivePromos();
   
   /* ── Hero Dinâmico (Supabase) ───────────────────────────── */
-  const loadDynamicHero = async () => {
+  const loadDynamicHero = async (opcoes) => {
     try {
-      const hero = await window.cafeteriaDB.hero.get();
+      const hero = await window.cafeteriaDB.hero.get(opcoes);
       if (!hero) return;
 
       // 1. Aplica o blur placeholder imediatamente
-      if (hero.blur_data_url) {
-        document.documentElement.style.setProperty('--hero-blur-bg', `url(${hero.blur_data_url})`);
+      const blur = window.cafeteriaUrl?.css(hero.blur_data_url);
+      if (blur) {
+        document.documentElement.style.setProperty('--hero-blur-bg', blur);
       }
 
-      if (hero.image_url) {
+      const imagemHero = window.cafeteriaUrl?.imagem(hero.image_url);
+      if (imagemHero) {
         // 2. Precarrega a imagem HD
         const imgHD = new Image();
         imgHD.onload = () => {
           // 3. Aplica a HD
-          document.documentElement.style.setProperty('--dynamic-hero-bg', `url(${hero.image_url})`);
+          document.documentElement.style.setProperty('--dynamic-hero-bg', window.cafeteriaUrl.css(imagemHero));
         };
-        imgHD.src = hero.image_url;
+        imgHD.src = imagemHero;
 
         // Atualiza cache para próxima carga instantânea
         window.cafeteriaDB.cache.set('cafeteria_hero_cache', hero);
@@ -148,9 +155,9 @@ document.addEventListener('DOMContentLoaded', () => {
   loadDynamicHero();
 
   /* ── Configurações (WhatsApp) ───────────────────────────── */
-  const loadSettings = async () => {
+  const loadSettings = async (opcoes) => {
     try {
-      const s = await window.cafeteriaDB.settings.all().catch(() => ({}));
+      const s = await window.cafeteriaDB.settings.all(opcoes).catch(() => ({}));
       const fabWhatsapp = document.getElementById('fab-whatsapp');
       if (fabWhatsapp) {
         const wppAtivo = s.whatsapp_ativo !== undefined ? String(s.whatsapp_ativo) !== 'false' : true;
@@ -173,10 +180,11 @@ document.addEventListener('DOMContentLoaded', () => {
   loadSettings();
 
   /* ── Sincronização em Tempo Real ────────────────────────── */
-  window.cafeteriaDB.subscribeToChanges(() => {
-    loadActivePromos();
-    loadDynamicHero();
-    loadSettings();
+  // CAF-000139: o canal é único na página (dividido com cardapio-dynamic.js)
+  window.cafeteriaDB.aoMudarCatalogo?.(['promotions', 'hero_home', 'site_settings'], (tabelas) => {
+    if (tabelas.includes('promotions')) loadActivePromos();
+    if (tabelas.includes('hero_home')) loadDynamicHero({ fresco: true });
+    if (tabelas.includes('site_settings')) loadSettings({ fresco: true });
   });
 
   /* ── Navegação sticky de categorias ─────────────────────── */

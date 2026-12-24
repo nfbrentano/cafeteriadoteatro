@@ -2,6 +2,8 @@
    ADMIN/MAIN.JS — Estado Global e Helpers do Painel
    ========================================================= */
 
+import '../utils/csv-export.js';
+
 (function () {
   'use strict';
 
@@ -24,6 +26,7 @@
     toast(title, msg, type = 'success', duration = 3500) {
       const container = document.getElementById('toast-container');
       if (!container) return;
+      if (type === 'warning') type = 'warn';
       const icons = { success: '✅', error: '❌', warn: '⚠️', info: 'ℹ️' };
       const el = document.createElement('div');
       el.className = `toast toast--${type}`;
@@ -51,14 +54,26 @@
       el.appendChild(bodyEl);
       container.appendChild(el);
 
+      // Erro permanece até ser fechado (CAF-000167 / RF02)
+      if (type === 'error') {
+        el.setAttribute('role', 'alert');
+        const closeEl = document.createElement('button');
+        closeEl.type = 'button';
+        closeEl.className = 'toast__close';
+        closeEl.setAttribute('aria-label', 'Fechar aviso');
+        closeEl.textContent = '✕';
+        closeEl.addEventListener('click', () => el.remove());
+        el.appendChild(closeEl);
+        return;
+      }
+
       setTimeout(() => {
         el.classList.add('hide');
         el.addEventListener('animationend', () => el.remove());
       }, duration);
     },
 
-    confirm({ icon = '⚠️', title, msg, okLabel = 'Confirmar', okClass = 'btn--danger' }) {
-      const overlay = document.getElementById('confirm-overlay');
+    confirm({ icon = '⚠️', title, msg, okLabel = 'Confirmar', okClass = 'btn--danger', cancelLabel = 'Cancelar' }) {
       return new Promise(resolve => {
         document.getElementById('confirm-icon').textContent   = icon;
         document.getElementById('confirm-title').textContent  = title;
@@ -66,9 +81,10 @@
         const okBtn = document.getElementById('confirm-ok');
         okBtn.textContent = okLabel;
         okBtn.className   = `btn ${okClass}`;
-        overlay.classList.add('open');
+        document.getElementById('confirm-cancel').textContent = cancelLabel;
+        admin.openModal('confirm-overlay');
         const cleanup = (val) => {
-          overlay.classList.remove('open');
+          admin.closeModal('confirm-overlay');
           okBtn.replaceWith(okBtn.cloneNode(true));
           document.getElementById('confirm-cancel').replaceWith(document.getElementById('confirm-cancel').cloneNode(true));
           resolve(val);
@@ -88,17 +104,18 @@
           overlay.setAttribute('role', 'dialog');
           overlay.setAttribute('aria-modal', 'true');
           overlay.innerHTML = `
-            <div class="modal-card" style="max-width:460px;width:92%;padding:1.5rem;background:var(--bg-card,#fff);border-radius:14px;">
-              <h3 id="admin-prompt-title" style="margin:0 0 0.5rem;font-size:1.15rem;"></h3>
-              <p id="admin-prompt-msg" style="margin:0 0 0.85rem;color:var(--text-muted,#666);font-size:0.95rem;"></p>
-              <div id="admin-prompt-chips" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.85rem;"></div>
-              <input type="text" id="admin-prompt-input" class="form-input" style="width:100%;min-height:48px;padding:0.65rem 0.85rem;margin-bottom:1rem;border-radius:8px;border:1px solid #ccc;font-size:1rem;" />
-              <div style="display:flex;gap:0.75rem;justify-content:flex-end;">
-                <button type="button" id="admin-prompt-cancel" class="btn btn--outline" style="min-height:48px;"></button>
-                <button type="button" id="admin-prompt-ok" class="btn btn--primary" style="min-height:48px;"></button>
+            <div class="modal modal-card">
+              <h3 id="admin-prompt-title" class="modal__title"></h3>
+              <p id="admin-prompt-msg"></p>
+              <div id="admin-prompt-chips"></div>
+              <input type="text" id="admin-prompt-input" class="field__input" />
+              <div class="modal-card__actions">
+                <button type="button" id="admin-prompt-cancel" class="btn btn--ghost"></button>
+                <button type="button" id="admin-prompt-ok" class="btn btn--primary"></button>
               </div>
             </div>
           `;
+          overlay.setAttribute('aria-labelledby', 'admin-prompt-title');
           document.body.appendChild(overlay);
         }
 
@@ -112,6 +129,7 @@
         titleEl.textContent = title;
         msgEl.textContent = msg;
         inputEl.placeholder = placeholder;
+        inputEl.setAttribute('aria-label', msg || title);
         inputEl.value = defaultValue || '';
         btnCancel.textContent = cancelLabel;
         btnOk.textContent = okLabel;
@@ -123,7 +141,6 @@
           chip.className = 'prompt-chip';
           chip.dataset.chipVal = op;
           chip.textContent = op;
-          chip.style.cssText = 'min-height:40px;padding:0.35rem 0.75rem;border-radius:999px;border:1px solid #ccc;background:#f8fafc;cursor:pointer;font-size:0.85rem;font-weight:600;';
           chip.onclick = () => {
             inputEl.value = op;
             inputEl.focus();
@@ -132,8 +149,7 @@
         });
 
         const close = (val) => {
-          overlay.classList.remove('open');
-          overlay.style.display = 'none';
+          admin.closeModal('admin-prompt-overlay');
           resolve(val);
         };
 
@@ -143,12 +159,12 @@
           if (e.target === overlay) close(null);
         };
 
-        overlay.classList.add('open');
-        overlay.style.display = 'flex';
+        admin.openModal('admin-prompt-overlay');
         setTimeout(() => inputEl.focus(), 10);
       });
     },
 
+    // js/admin/interface.js amplia estes dois (foco, pilha e descarte)
     openModal(overlayId) {
       document.getElementById(overlayId).classList.add('open');
       document.body.style.overflow = 'hidden';
@@ -204,6 +220,7 @@
       clientes: 'admin.clientes',
       avaliacoes: 'admin.clientes',
       usuarios: 'admin.usuarios',
+      escala: 'admin.escala',
       configuracoes: 'admin.configuracoes',
       caixa: 'caixa.abrir_fechar',
       financeiro: 'admin.financeiro',
@@ -246,15 +263,31 @@
         const pode = this.podeAcessarPagina(pageId);
         link.style.display = pode ? '' : 'none';
       });
+      // Grupo do menu sem nenhum item permitido não aparece (CAF-000167 / RF07)
+      document.querySelectorAll('.sidebar__group').forEach(grupo => {
+        grupo.hidden = !Array.from(grupo.querySelectorAll('.sidebar__link')).some(l => l.style.display !== 'none');
+      });
     },
 
     // --- Navegação ---
-    navigateTo(pageId) {
+    /** Aba pedida no endereço (admin.html#pedidos); desconhecida cai no Dashboard. */
+    paginaDoEndereco() {
+      const pageId = window.location.hash.slice(1);
+      return Object.prototype.hasOwnProperty.call(this.PAGE_PERMISSIONS, pageId) ? pageId : 'dashboard';
+    },
+
+    atualizarEndereco(pageId, historico) {
+      if (historico === 'none' || window.location.hash === `#${pageId}`) return;
+      const metodo = historico === 'replace' ? 'replaceState' : 'pushState';
+      window.history?.[metodo]?.(null, '', `#${pageId}`);
+    },
+
+    navigateTo(pageId, { historico = 'push' } = {}) {
       if (!this.podeAcessarPagina(pageId)) {
         this.toast('Acesso restrito', 'Você não possui permissão para acessar esta seção.', 'warn');
         const permitida = Object.keys(this.PAGE_PERMISSIONS).find(p => this.podeAcessarPagina(p)) || 'dashboard';
         if (permitida !== pageId) {
-          return this.navigateTo(permitida);
+          return this.navigateTo(permitida, { historico: 'replace' });
         }
         return;
       }
@@ -273,6 +306,7 @@
         pedidos: 'Pedidos',
         mesas: 'Mesas',
         usuarios: 'Usuários',
+        escala: 'Escala da Equipe',
         hero: 'Hero da Home',
         horarios: 'Horários',
         promocoes: 'Promoções',
@@ -297,6 +331,7 @@
         pedidos:    'initAdminPedidos',
         mesas:      'initAdminMesas',
         usuarios:   'loadUsuarios',
+        escala:     'initAdminEscala',
         hero:       'renderHero',
         horarios:   'renderHorarios',
         promocoes:  'renderPromocoes',
@@ -304,6 +339,7 @@
         'menu-pdf': 'renderMenuPdf',
         caixa:      'initAdminCaixa',
         estoque:    'initAdminEstoque',
+        configuracoes: 'renderConfigNfeCompra',
         clientes:   'initAdminClientes',
         avaliacoes: 'initAdminAvaliacoes',
         financeiro: 'initAdminFinanceiro',
@@ -312,6 +348,9 @@
       if (renderers[pageId] && typeof window[renderers[pageId]] === 'function') {
         window[renderers[pageId]]();
       }
+      if (pageId === 'promocoes') window.initAdminPromocoes?.();
+      this.atualizarEndereco(pageId, historico);
+      this.realtime?.aoNavegar(pageId);
     },
 
     // --- Dados ---
@@ -321,10 +360,10 @@
           window.cafeteriaDB.categories.all(),
           window.cafeteriaDB.adicionais.all(),
           window.cafeteriaDB.products.all(),
-          window.cafeteriaDB.hero.get(),
+          window.cafeteriaDB.hero.get({ fresco: true }),
           window.cafeteriaDB.hours.get(),
           window.cafeteriaDB.promotions.all(),
-          window.cafeteriaDB.settings.all()
+          window.cafeteriaDB.settings.all({ fresco: true })
         ]);
         this.appData.categorias = cats;
         this.appData.adicionais = adics;
@@ -364,6 +403,7 @@
           this.appData.precosFaixa = [];
         }
 
+        this.dadosCarregados = true;
         this.refreshCurrentPage();
       } catch (err) {
         console.error('Erro ao carregar dados:', err);
@@ -373,7 +413,7 @@
 
     refreshCurrentPage() {
       const activeLink = document.querySelector('.sidebar__link.active');
-      if (activeLink) this.navigateTo(activeLink.dataset.page);
+      if (activeLink) this.navigateTo(activeLink.dataset.page, { historico: 'none' });
     },
 
     // --- Helpers ---
@@ -579,7 +619,11 @@
         btnIrFinanceiro.addEventListener('click', () => admin.navigateTo('financeiro'));
       }
 
-      if (dashAlerta && window.cafeteriaDB?.financeiro?.getResumo) {
+      // Sem permissão no financeiro, o resumo nem é consultado (CAF-000167 / CA18)
+      const semFinanceiro = this.session.isLoggedIn && !this.podeAcessarPagina('financeiro');
+      if (semFinanceiro && dashAlerta) dashAlerta.style.display = 'none';
+
+      if (!semFinanceiro && dashAlerta && window.cafeteriaDB?.financeiro?.getResumo) {
         window.cafeteriaDB.financeiro.getResumo().then(resumo => {
           if (!resumo) return;
           const vencidas = Number(resumo.qtd_vencidas) || 0;
@@ -619,12 +663,16 @@
     }
   };
 
+  // Resolvida depois que os demais módulos registraram suas abas
+  admin.quandoPronto = new Promise(resolve => {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(resolve, 0), { once: true });
+  });
+
   // Bind renderDashboard to window so navigateTo can find it
   window.renderDashboard = () => admin.renderDashboard();
 
   // Exportar para window
   window.cafeteriaAdmin = admin;
-  window.admin = admin;
 
   // Iniciar listeners globais
   document.addEventListener('DOMContentLoaded', () => {
@@ -650,12 +698,19 @@
     document.querySelectorAll('.sidebar__link[data-page]').forEach(btn => {
       btn.addEventListener('click', () => admin.navigateTo(btn.dataset.page));
     });
-    ['modal-produto-overlay', 'modal-cat-overlay', 'modal-promo-overlay', 'modal-mesa-overlay', 'modal-usuario-overlay', 'modal-movimento-caixa-overlay', 'modal-fechar-caixa-overlay', 'modal-estoque-item-overlay', 'modal-estoque-movimento-overlay', 'modal-estoque-extrato-overlay', 'modal-barcode-scanner-overlay'].forEach(id => {
-      document.getElementById(id)?.addEventListener('click', e => {
-        if (e.target.id === id) admin.closeModal(id);
-      });
-    });
 
+    // Voltar/avançar do navegador (e edição do endereço) trocam de aba
+    window.addEventListener('popstate', () => {
+      if (!admin.session.isLoggedIn) return;
+      const atual = document.querySelector('.sidebar__link.active')?.dataset.page;
+      // Com um modal aberto, "voltar" fecha o modal e a aba é mantida
+      if (admin.fecharModalDoTopo?.()) {
+        if (atual) admin.atualizarEndereco(atual, 'push');
+        return;
+      }
+      const destino = admin.paginaDoEndereco();
+      if (destino !== atual) admin.navigateTo(destino, { historico: 'replace' });
+    });
     // CAF-000118: Exibir versão do app no rodapé da sidebar do Admin (CA07)
     const updateAdminVersionDisplay = () => {
       const verEl = document.getElementById('app-version-val');

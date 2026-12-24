@@ -44,8 +44,6 @@
   const btnExportCSV = document.getElementById('btn-export-clientes');
   const btnSolicitacoesLgpd = document.getElementById('btn-solicitacoes-lgpd');
   const modalLgpdOverlay = document.getElementById('modal-lgpd-titulares-overlay');
-  const modalLgpdClose = document.getElementById('modal-lgpd-titulares-close');
-  const modalLgpdFechar = document.getElementById('modal-lgpd-titulares-fechar');
   const listaLgpdSolicitacoes = document.getElementById('lista-lgpd-solicitacoes');
   const btnCrmTags = document.getElementById('btn-crm-tags');
   const btnCrmCampanhas = document.getElementById('btn-crm-campanhas');
@@ -67,8 +65,6 @@
 
   // Modal Novo / Editar
   const modalClienteOverlay = document.getElementById('modal-cliente-overlay');
-  const modalClienteClose = document.getElementById('modal-cliente-close');
-  const btnCancelarCliente = document.getElementById('btn-cancelar-cliente');
   const formCliente = document.getElementById('form-cliente');
   const formClienteId = document.getElementById('form-cliente-id');
   const formClienteNome = document.getElementById('form-cliente-nome');
@@ -86,7 +82,6 @@
 
   // Modal Conta Corrente (CAF-000034)
   const modalContaOverlay = document.getElementById('modal-conta-cliente-overlay');
-  const modalContaClose = document.getElementById('modal-conta-cliente-close');
   const modalContaNome = document.getElementById('modal-conta-cliente-nome');
   const modalContaBadgeStatus = document.getElementById('modal-conta-badge-status');
   const modalContaSub = document.getElementById('modal-conta-cliente-sub');
@@ -112,8 +107,6 @@
 
   // Modal Ficha 360
   const modalFichaOverlay = document.getElementById('modal-ficha-cliente-overlay');
-  const modalFichaClose = document.getElementById('modal-ficha-cliente-close');
-  const btnFecharFicha = document.getElementById('btn-fechar-ficha-cliente');
   const modalFichaNome = document.getElementById('modal-ficha-cliente-nome');
   const modalFichaContato = document.getElementById('modal-ficha-cliente-contato');
   const modalFichaBadgeWhatsapp = document.getElementById('modal-ficha-badge-whatsapp');
@@ -134,8 +127,6 @@
 
   // Modal Mesclar
   const modalMesclarOverlay = document.getElementById('modal-mesclar-cliente-overlay');
-  const modalMesclarClose = document.getElementById('modal-mesclar-cliente-close');
-  const btnCancelarMesclar = document.getElementById('btn-cancelar-mesclar');
   const btnConfirmarMesclar = document.getElementById('btn-confirmar-mesclar');
   const mesclarOrigemNome = document.getElementById('mesclar-origem-nome');
   const mesclarOrigemId = document.getElementById('mesclar-origem-id');
@@ -143,10 +134,20 @@
 
   // Modais CRM (Tags e Campanhas)
   const modalCrmTagsOverlay = document.getElementById('modal-crm-tags-overlay');
-  const modalCrmTagsClose = document.getElementById('modal-crm-tags-close');
   const formCriarTagCrm = document.getElementById('form-criar-tag-crm');
   const modalCrmCampanhasOverlay = document.getElementById('modal-crm-campanhas-overlay');
-  const modalCrmCampanhasClose = document.getElementById('modal-crm-campanhas-close');
+
+  function abrirOverlay(overlay) {
+    if (!overlay) return;
+    if (window.cafeteriaAdmin?.openModal) window.cafeteriaAdmin.openModal(overlay.id);
+    else overlay.classList.add('open');
+  }
+
+  function fecharOverlay(overlay) {
+    if (!overlay) return;
+    if (window.cafeteriaAdmin?.closeModal) window.cafeteriaAdmin.closeModal(overlay.id);
+    else overlay.classList.remove('open');
+  }
 
   const SEGMENTO_STYLES = {
     'Novo': { bg: '#dbeafe', color: '#1d4ed8', icon: '🌱' },
@@ -230,7 +231,7 @@
   }
 
   async function carregarConfigECrmAuxiliar() {
-    const sb = window.cafeteriaSupabase || window.supabaseClient;
+    const sb = window.getSupabase();
     if (!sb) return;
 
     // 1. Parâmetros configuráveis de CRM
@@ -259,7 +260,10 @@
     try {
       const [{ data: tagsData }, { data: vincData }] = await Promise.all([
         sb.from('cliente_tags').select('*').order('nome'),
-        sb.from('cliente_tag_vinculos').select('cliente_id, tag_id')
+        window.cafeteriaDB.buscarEmLotes(() => sb.from('cliente_tag_vinculos')
+          .select('cliente_id, tag_id', { count: 'exact' })
+          .order('cliente_id', { ascending: true })
+          .order('tag_id', { ascending: true }))
       ]);
       if (Array.isArray(tagsData)) tagsCache = tagsData;
       if (Array.isArray(vincData)) {
@@ -295,8 +299,8 @@
     }
 
     // Produtos para filtro
-    const prods = (window.admin && window.admin.appData && Array.isArray(window.admin.appData.produtos))
-      ? window.admin.appData.produtos
+    const prods = (window.cafeteriaAdmin && window.cafeteriaAdmin.appData && Array.isArray(window.cafeteriaAdmin.appData.produtos))
+      ? window.cafeteriaAdmin.appData.produtos
       : [];
     const prodOptionsHtml = prods
       .slice()
@@ -323,7 +327,7 @@
 
     try {
       await carregarConfigECrmAuxiliar();
-      const sb = window.cafeteriaSupabase || window.supabaseClient;
+      const sb = window.getSupabase();
 
       // 1. Carregar todos os clientes
       const clientes = await window.cafeteriaDB.clientes.all({ apenasAtivos: false });
@@ -336,7 +340,10 @@
       let rfvCarregada = false;
       if (sb) {
         try {
-          const { data: rfvData, error: rfvErr } = await sb.from('v_clientes_rfv').select('*');
+          const { data: rfvData, error: rfvErr } = await window.cafeteriaDB.buscarEmLotes(() => sb
+            .from('v_clientes_rfv')
+            .select('*', { count: 'exact' })
+            .order('cliente_id', { ascending: true }));
           if (!rfvErr && Array.isArray(rfvData)) {
             rfvCarregada = true;
             rfvData.forEach(r => {
@@ -363,34 +370,22 @@
       // Fallback caso a view v_clientes_rfv ainda não tenha sido aplicada no banco
       if (!rfvCarregada && sb) {
         try {
-          const { data: pedidosData, error: pedidosErr } = await sb
-            .from('pedidos')
-            .select('id, cliente_id, total, created_at, status')
-            .not('cliente_id', 'is', null)
-            .neq('status', 'cancelado');
-
-          const limite90d = Date.now() - 90 * 24 * 60 * 60 * 1000;
-          if (!pedidosErr && Array.isArray(pedidosData)) {
-            pedidosData.forEach(p => {
-              const cid = p.cliente_id;
-              const item = pedidosResumoMap.get(cid) || {
-                visitas: 0, pedidos90d: 0, totalGasto: 0, ultimaVisita: null, primeiraCompra: null,
-                produtoFavorito: null, produtosCompradosIds: [], segmento: 'Perdido', segmentoMesAnterior: null
-              };
-              item.visitas += 1;
-              if (new Date(p.created_at).getTime() >= limite90d) item.pedidos90d += 1;
-              item.totalGasto += (Number(p.total) || 0);
-              if (!item.ultimaVisita || new Date(p.created_at) > new Date(item.ultimaVisita)) {
-                item.ultimaVisita = p.created_at;
-              }
-              if (!item.primeiraCompra || new Date(p.created_at) < new Date(item.primeiraCompra)) {
-                item.primeiraCompra = p.created_at;
-              }
-              pedidosResumoMap.set(cid, item);
+          // CAF-000139: agregado no banco em vez de trazer os pedidos brutos
+          const { data: resumo, error: resumoErr } = await sb.rpc('resumo_pedidos_clientes', {});
+          if (resumoErr) throw resumoErr;
+          (resumo || []).forEach(r => {
+            pedidosResumoMap.set(r.cliente_id, {
+              visitas: Number(r.qtd_pedidos) || 0,
+              pedidos90d: Number(r.pedidos_90d) || 0,
+              totalGasto: Number(r.valor_total) || 0,
+              ultimaVisita: r.ultimo_pedido || null,
+              primeiraCompra: r.primeiro_pedido || null,
+              produtoFavorito: null, produtosCompradosIds: [], segmento: null, segmentoMesAnterior: null
             });
-          }
+          });
         } catch (errPedidos) {
           console.warn('[Clientes] Falha ao agregar compras dos clientes:', errPedidos);
+          window.cafeteriaAdmin?.toast?.('Aviso', 'Não foi possível calcular o histórico de compras dos clientes.', 'warn');
         }
       }
 
@@ -569,7 +564,7 @@
     tbody.innerHTML = '';
 
     if (lista.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:30px; color:#64748b;">Nenhum cliente encontrado com os filtros aplicados.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:30px; color:var(--admin-text-sub);">Nenhum cliente encontrado com os filtros aplicados.</td></tr>';
       atualizarBarraBatch();
       return;
     }
@@ -606,29 +601,29 @@
       const saldoVal = sInfo ? (Number(sInfo.saldo) || 0) : 0;
       const limiteDisp = sInfo ? (Number(sInfo.limite_disponivel) || 0) : (Number(c.limite_credito) || 0);
 
-      let contaTdHtml = '<span style="color:#94a3b8; font-size:12px;">Desabilitada</span>';
+      let contaTdHtml = '<span style="color:var(--admin-text-sub); font-size:12px;">Desabilitada</span>';
       if (isContaHab) {
         if (saldoVal > 0) {
           contaTdHtml = `
             <span class="badge" style="background:#dcfce7; color:#15803d; font-weight:700; font-size:11px; padding:2px 8px; border-radius:12px;" title="Crédito pré-pago">+ ${formatarMoeda(saldoVal)}</span>
-            <div style="font-size:10px; color:#64748b; margin-top:2px;">Disp: ${formatarMoeda(limiteDisp)}</div>
+            <div style="font-size:10px; color:var(--admin-text-sub); margin-top:2px;">Disp: ${formatarMoeda(limiteDisp)}</div>
           `;
         } else if (saldoVal < 0) {
           contaTdHtml = `
             <span class="badge" style="background:#fee2e2; color:#b91c1c; font-weight:700; font-size:11px; padding:2px 8px; border-radius:12px;" title="Débito / Fiado a pagar">${formatarMoeda(saldoVal)}</span>
-            <div style="font-size:10px; color:#64748b; margin-top:2px;">Disp: ${formatarMoeda(limiteDisp)}</div>
+            <div style="font-size:10px; color:var(--admin-text-sub); margin-top:2px;">Disp: ${formatarMoeda(limiteDisp)}</div>
           `;
         } else {
           contaTdHtml = `
             <span class="badge" style="background:#f1f5f9; color:#475569; font-size:11px; padding:2px 8px; border-radius:12px;">R$ 0,00</span>
-            <div style="font-size:10px; color:#64748b; margin-top:2px;">Disp: ${formatarMoeda(limiteDisp)}</div>
+            <div style="font-size:10px; color:var(--admin-text-sub); margin-top:2px;">Disp: ${formatarMoeda(limiteDisp)}</div>
           `;
         }
       }
 
       const checkedAttr = selectedClienteIds.has(c.id) ? 'checked' : '';
       const favHtml = res.produtoFavorito
-        ? `<div style="font-size:11px; color:#64748b; margin-top:2px;">☕ Fav: ${window.escapeHtml(res.produtoFavorito)}</div>`
+        ? `<div style="font-size:11px; color:var(--admin-text-sub); margin-top:2px;">☕ Fav: ${window.escapeHtml(res.produtoFavorito)}</div>`
         : '';
 
       tr.innerHTML = `
@@ -648,23 +643,23 @@
         </td>
         <td>
           <div>${formatarTelefone(c.telefone)}</div>
-          ${c.email ? `<div style="font-size:11px; color:#64748b;">${window.escapeHtml(c.email)}</div>` : ''}
+          ${c.email ? `<div style="font-size:11px; color:var(--admin-text-sub);">${window.escapeHtml(c.email)}</div>` : ''}
         </td>
         <td style="text-align:center; font-weight:600;">
           <span title="Pedidos nos últimos 90 dias">${res.pedidos90d || 0}</span>
-          <span style="color:#94a3b8; font-weight:400;"> / ${res.visitas}</span>
+          <span style="color:var(--admin-text-sub); font-weight:400;"> / ${res.visitas}</span>
         </td>
-        <td style="text-align:right; font-weight:600; color:#15803d;">${formatarMoeda(res.totalGasto)}</td>
+        <td style="text-align:right; font-weight:600; color:var(--success);">${formatarMoeda(res.totalGasto)}</td>
         <td style="text-align:center;">${contaTdHtml}</td>
-        <td style="font-size:12px; color:#475569;">${formatarDataHora(res.ultimaVisita)}</td>
+        <td style="font-size:12px; color:var(--admin-text-dim);">${formatarDataHora(res.ultimaVisita)}</td>
         <td style="text-align:center;">${zapBadge}</td>
         <td style="text-align:center; white-space:nowrap;">
           <div style="display:flex; justify-content:center; gap:4px;">
-            <button class="btn btn--ghost btn--small btn-conta-cliente" data-id="${c.id}" title="Gerenciar Conta Corrente e Extrato" style="color:#0284c7;">💳 Conta</button>
-            <button class="btn btn--ghost btn--small btn-ver-ficha" data-id="${c.id}" title="Ver Ficha 360 e Tags do Cliente">👁️ Ficha</button>
-            <button class="btn btn--ghost btn--small btn-editar-cliente" data-id="${c.id}" title="Editar dados">✏️</button>
-            <button class="btn btn--ghost btn--small btn-mesclar-cliente" data-id="${c.id}" title="Mesclar duplicado">🔗</button>
-            ${!c.anonimizado ? `<button class="btn btn--ghost btn--small btn-anonimizar-cliente" data-id="${c.id}" title="Anonimizar dados (LGPD)" style="color:#b91c1c;">🗑️</button>` : ''}
+            <button aria-label="Conta de ${window.escapeHtml(c.nome)}" class="btn btn--ghost btn--small btn-conta-cliente" data-id="${c.id}" title="Gerenciar Conta Corrente e Extrato" style="color:#5B9BD5;">💳 Conta</button>
+            <button aria-label="Ficha de ${window.escapeHtml(c.nome)}" class="btn btn--ghost btn--small btn-ver-ficha" data-id="${c.id}" title="Ver Ficha 360 e Tags do Cliente">👁️ Ficha</button>
+            <button aria-label="Editar ${window.escapeHtml(c.nome)}" class="btn btn--ghost btn--small btn-editar-cliente" data-id="${c.id}" title="Editar dados">✏️</button>
+            <button aria-label="Mesclar ${window.escapeHtml(c.nome)}" class="btn btn--ghost btn--small btn-mesclar-cliente" data-id="${c.id}" title="Mesclar duplicado">🔗</button>
+            ${!c.anonimizado ? `<button aria-label="Anonimizar ${window.escapeHtml(c.nome)}" class="btn btn--ghost btn--small btn-anonimizar-cliente" data-id="${c.id}" title="Anonimizar dados (LGPD)" style="color:var(--danger);">🗑️</button>` : ''}
           </div>
         </td>
       `;
@@ -727,19 +722,19 @@
   async function manipularTagEmLote(acao) {
     const tagId = Number(batchTagSelect?.value);
     if (!tagId) {
-      window.admin.toast('Aviso', 'Selecione uma tag primeiro.', 'warn');
+      window.cafeteriaAdmin.toast('Aviso', 'Selecione uma tag primeiro.', 'warn');
       return;
     }
     const ids = Array.from(selectedClienteIds);
     if (!ids.length) return;
 
-    const sb = window.cafeteriaSupabase || window.supabaseClient;
+    const sb = window.getSupabase();
     try {
       if (acao === 'aplicar') {
         const rows = ids.map(cid => ({ cliente_id: cid, tag_id: tagId }));
         const { error } = await sb.from('cliente_tag_vinculos').upsert(rows, { onConflict: 'cliente_id,tag_id' });
         if (error) throw error;
-        window.admin.toast('Sucesso', `Tag aplicada em ${ids.length} cliente(s)!`, 'success');
+        window.cafeteriaAdmin.toast('Sucesso', `Tag aplicada em ${ids.length} cliente(s)!`, 'success');
       } else {
         const { error } = await sb
           .from('cliente_tag_vinculos')
@@ -747,11 +742,11 @@
           .eq('tag_id', tagId)
           .in('cliente_id', ids);
         if (error) throw error;
-        window.admin.toast('Sucesso', `Tag removida de ${ids.length} cliente(s)!`, 'success');
+        window.cafeteriaAdmin.toast('Sucesso', `Tag removida de ${ids.length} cliente(s)!`, 'success');
       }
       await loadData();
     } catch (err) {
-      window.admin.toast('Erro', err.message || 'Falha ao atualizar tags em lote.', 'error');
+      window.cafeteriaAdmin.toast('Erro', err.message || 'Falha ao atualizar tags em lote.', 'error');
     }
   }
 
@@ -802,12 +797,12 @@
       formClienteAtivo.checked = true;
     }
 
-    modalClienteOverlay.classList.add('open');
+    abrirOverlay(modalClienteOverlay);
     if (formClienteNome) formClienteNome.focus();
   }
 
   function fecharModalForm() {
-    if (modalClienteOverlay) modalClienteOverlay.classList.remove('open');
+    fecharOverlay(modalClienteOverlay);
   }
 
   if (formClienteContaHabilitada) {
@@ -818,8 +813,6 @@
     });
   }
 
-  if (modalClienteClose) modalClienteClose.addEventListener('click', fecharModalForm);
-  if (btnCancelarCliente) btnCancelarCliente.addEventListener('click', fecharModalForm);
   if (btnNovoCliente) btnNovoCliente.addEventListener('click', () => abrirModalForm());
 
   if (formCliente) {
@@ -838,16 +831,19 @@
       const ativo = formClienteAtivo.checked;
 
       if (!nome) {
-        window.admin.toast('Erro', 'Informe o nome do cliente.', 'error');
+        window.cafeteriaAdmin.toast('Erro', 'Informe o nome do cliente.', 'error');
         return;
       }
       if (!telefone || telefone.replace(/\D/g, '').length < 10) {
-        window.admin.toast('Erro', 'Informe um telefone válido com DDD (mínimo 10 dígitos).', 'error');
+        window.cafeteriaAdmin.toast('Erro', 'Informe um telefone válido com DDD (mínimo 10 dígitos).', 'error');
         return;
       }
 
       const btnSalvar = document.getElementById('btn-salvar-cliente');
-      if (btnSalvar) btnSalvar.disabled = true;
+      if (btnSalvar) {
+        btnSalvar.disabled = true;
+        btnSalvar.textContent = 'Salvando...';
+      }
 
       try {
         const dados = {
@@ -865,10 +861,10 @@
 
         if (id) {
           await window.cafeteriaDB.clientes.update(id, dados);
-          window.admin.toast('Sucesso', 'Cliente atualizado com sucesso!', 'success');
+          window.cafeteriaAdmin.toast('Sucesso', 'Cliente atualizado com sucesso!', 'success');
         } else {
           await window.cafeteriaDB.clientes.create(dados);
-          window.admin.toast('Sucesso', 'Cliente cadastrado com sucesso!', 'success');
+          window.cafeteriaAdmin.toast('Sucesso', 'Cliente cadastrado com sucesso!', 'success');
         }
 
         fecharModalForm();
@@ -878,9 +874,12 @@
         const msg = (err.message && err.message.includes('unique'))
           ? 'Este telefone já está cadastrado para outro cliente.'
           : (err.message || 'Erro ao salvar cliente.');
-        window.admin.toast('Erro', msg, 'error');
+        window.cafeteriaAdmin.toast('Erro', msg, 'error');
       } finally {
-        if (btnSalvar) btnSalvar.disabled = false;
+        if (btnSalvar) {
+          btnSalvar.disabled = false;
+          btnSalvar.textContent = 'Salvar Cliente';
+        }
       }
     });
   }
@@ -901,7 +900,7 @@
     if (contaDiaVencimento) contaDiaVencimento.textContent = '...';
     if (tbodyExtratoConta) tbodyExtratoConta.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:15px; color:#94a3b8;">Carregando extrato...</td></tr>';
 
-    modalContaOverlay.classList.add('open');
+    abrirOverlay(modalContaOverlay);
 
     try {
       const data = await window.cafeteriaDB.clientes.getExtrato(clienteId);
@@ -940,7 +939,7 @@
       renderExtratoTabela(data.movimentos || []);
     } catch (err) {
       console.error('[Conta Extrato] Erro:', err);
-      window.admin.toast('Erro', 'Falha ao carregar extrato: ' + (err.message || 'tente novamente'), 'error');
+      window.cafeteriaAdmin.toast('Erro', 'Falha ao carregar extrato: ' + (err.message || 'tente novamente'), 'error');
     }
   }
 
@@ -1014,12 +1013,6 @@
     });
   }
 
-  if (modalContaClose) {
-    modalContaClose.addEventListener('click', () => {
-      if (modalContaOverlay) modalContaOverlay.classList.remove('open');
-    });
-  }
-
   if (formLancamentoConta) {
     formLancamentoConta.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1031,12 +1024,15 @@
       const motivo = lancamentoMotivo.value.trim();
 
       if (!valor || valor <= 0) {
-        window.admin.toast('Erro', 'Informe um valor válido maior que zero.', 'error');
+        window.cafeteriaAdmin.toast('Erro', 'Informe um valor válido maior que zero.', 'error');
         return;
       }
 
       const btnConfirmar = document.getElementById('btn-confirmar-lancamento');
-      if (btnConfirmar) btnConfirmar.disabled = true;
+      if (btnConfirmar) {
+        btnConfirmar.disabled = true;
+        btnConfirmar.textContent = 'Salvando...';
+      }
 
       try {
         await window.cafeteriaDB.clientes.lancarMovimento({
@@ -1047,16 +1043,20 @@
           motivo
         });
 
-        window.admin.toast('Sucesso', `${tipo === 'deposito' ? 'Créditos adicionados' : 'Pagamento registrado'} com sucesso!`, 'success');
+        window.cafeteriaAdmin.toast('Sucesso', `${tipo === 'deposito' ? 'Créditos adicionados' : 'Pagamento registrado'} com sucesso!`, 'success');
         if (boxLancamentoConta) boxLancamentoConta.style.display = 'none';
         if (formLancamentoConta) formLancamentoConta.reset();
         await abrirModalConta(activeClienteConta);
+        window.cafeteriaAdmin?.marcarFormularioLimpo?.('modal-conta-cliente-overlay');
         await loadData();
       } catch (err) {
         console.error('[Lançar Movimento] Erro:', err);
-        window.admin.toast('Erro', 'Falha ao registrar movimento: ' + (err.message || 'tente novamente'), 'error');
+        window.cafeteriaAdmin.toast('Erro', 'Falha ao registrar movimento: ' + (err.message || 'tente novamente'), 'error');
       } finally {
-        if (btnConfirmar) btnConfirmar.disabled = false;
+        if (btnConfirmar) {
+          btnConfirmar.disabled = false;
+          btnConfirmar.textContent = 'Confirmar Lançamento';
+        }
       }
     });
   }
@@ -1066,7 +1066,7 @@
       if (!activeExtratoData) return;
       const tel = (activeExtratoData.cliente_telefone || '').replace(/\D/g, '');
       if (!tel || tel.length < 10) {
-        window.admin.toast('Aviso', 'Cliente não possui telefone válido para WhatsApp.', 'warn');
+        window.cafeteriaAdmin.toast('Aviso', 'Cliente não possui telefone válido para WhatsApp.', 'warn');
         return;
       }
       const numDestino = tel.startsWith('55') ? tel : `55${tel}`;
@@ -1091,7 +1091,7 @@
       if (!activeExtratoData) return;
       const win = window.open('', '_blank', 'width=700,height=800');
       if (!win) {
-        window.admin.toast('Erro', 'Pop-up bloqueado pelo navegador.', 'error');
+        window.cafeteriaAdmin.toast('Erro', 'Pop-up bloqueado pelo navegador.', 'error');
         return;
       }
       const saldo = Number(activeExtratoData.saldo) || 0;
@@ -1166,7 +1166,7 @@
     fichaTagsContainer.innerHTML = tags.map(t => renderTagChip(t, true, clienteId)).join('');
     fichaTagsContainer.querySelectorAll('.btn-rm-tag-ficha').forEach(btn => {
       btn.addEventListener('click', async () => {
-        const sb = window.cafeteriaSupabase || window.supabaseClient;
+        const sb = window.getSupabase();
         const tagId = Number(btn.dataset.tag);
         await sb.from('cliente_tag_vinculos').delete().eq('cliente_id', clienteId).eq('tag_id', tagId);
         await loadData();
@@ -1195,12 +1195,12 @@
     if (fichaSegmentoBadge) fichaSegmentoBadge.innerHTML = renderSegmentoBadge(resRfv.segmento);
     renderTagsNaFicha(clienteId);
 
-    modalFichaOverlay.classList.add('open');
+    abrirOverlay(modalFichaOverlay);
 
     try {
       const ficha = await window.cafeteriaDB.clientes.getFicha(clienteId);
       if (!ficha || !ficha.cliente) {
-        window.admin.toast('Erro', 'Não foi possível carregar a ficha do cliente.', 'error');
+        window.cafeteriaAdmin.toast('Erro', 'Não foi possível carregar a ficha do cliente.', 'error');
         fecharFicha();
         return;
       }
@@ -1283,7 +1283,7 @@
       }
     } catch (err) {
       console.error('[Clientes Ficha] Erro:', err);
-      window.admin.toast('Erro', 'Falha ao buscar ficha: ' + (err.message || 'tente novamente'), 'error');
+      window.cafeteriaAdmin.toast('Erro', 'Falha ao buscar ficha: ' + (err.message || 'tente novamente'), 'error');
     }
   }
 
@@ -1292,7 +1292,7 @@
       if (!activeFichaClienteId) return;
       const tagId = Number(fichaSelectNovaTag?.value);
       if (!tagId) return;
-      const sb = window.cafeteriaSupabase || window.supabaseClient;
+      const sb = window.getSupabase();
       await sb.from('cliente_tag_vinculos').upsert({ cliente_id: activeFichaClienteId, tag_id: tagId }, { onConflict: 'cliente_id,tag_id' });
       fichaSelectNovaTag.value = '';
       await loadData();
@@ -1305,21 +1305,19 @@
       if (!activeFichaClienteId) return;
       try {
         await window.cafeteriaDB.clientes.update(activeFichaClienteId, { aceita_contato: false });
-        window.admin.toast('LGPD', 'Opt-out registrado: este cliente não receberá mais campanhas.', 'info');
+        window.cafeteriaAdmin.toast('LGPD', 'Opt-out registrado: este cliente não receberá mais campanhas.', 'info');
         await loadData();
         await abrirFicha(activeFichaClienteId);
       } catch (e) {
-        window.admin.toast('Erro', 'Não foi possível atualizar o consentimento.', 'error');
+        window.cafeteriaAdmin.toast('Erro', 'Não foi possível atualizar o consentimento.', 'error');
       }
     });
   }
 
   function fecharFicha() {
-    if (modalFichaOverlay) modalFichaOverlay.classList.remove('open');
+    fecharOverlay(modalFichaOverlay);
   }
 
-  if (modalFichaClose) modalFichaClose.addEventListener('click', fecharFicha);
-  if (btnFecharFicha) btnFecharFicha.addEventListener('click', fecharFicha);
 
   // --- Modal Tags & Regras RFV (CAF-000041) ---
   function renderListaTagsModal() {
@@ -1338,7 +1336,7 @@
 
     container.querySelectorAll('.btn-del-tag-crm').forEach(btn => {
       btn.addEventListener('click', async () => {
-        const sb = window.cafeteriaSupabase || window.supabaseClient;
+        const sb = window.getSupabase();
         await sb.from('cliente_tags').delete().eq('id', Number(btn.dataset.id));
         await loadData();
         renderListaTagsModal();
@@ -1357,13 +1355,11 @@
       if (elFiel) elFiel.value = crmConfig.pedidos_fiel_90d;
       if (elSpam) elSpam.value = crmConfig.antispam_dias;
       renderListaTagsModal();
-      if (modalCrmTagsOverlay) modalCrmTagsOverlay.classList.add('open');
+      abrirOverlay(modalCrmTagsOverlay);
     });
   }
 
-  if (modalCrmTagsClose) {
-    modalCrmTagsClose.addEventListener('click', () => modalCrmTagsOverlay?.classList.remove('open'));
-  }
+
 
   if (formCriarTagCrm) {
     formCriarTagCrm.addEventListener('submit', async (e) => {
@@ -1371,16 +1367,16 @@
       const nome = document.getElementById('crm-nova-tag-nome')?.value.trim();
       const cor = document.getElementById('crm-nova-tag-cor')?.value || '#c9973a';
       if (!nome) return;
-      const sb = window.cafeteriaSupabase || window.supabaseClient;
+      const sb = window.getSupabase();
       const { error } = await sb.from('cliente_tags').insert({ nome, cor });
       if (error) {
-        window.admin.toast('Erro', error.message || 'Erro ao criar tag.', 'error');
+        window.cafeteriaAdmin.toast('Erro', error.message || 'Erro ao criar tag.', 'error');
         return;
       }
       document.getElementById('crm-nova-tag-nome').value = '';
       await loadData();
       renderListaTagsModal();
-      window.admin.toast('Sucesso', `Tag "${nome}" criada!`, 'success');
+      window.cafeteriaAdmin.toast('Sucesso', `Tag "${nome}" criada!`, 'success');
     });
   }
 
@@ -1392,16 +1388,21 @@
       const pedidosFiel = Math.max(2, parseInt(document.getElementById('cfg-crm-pedidos-fiel')?.value, 10) || 4);
       const diasSpam = Math.max(1, parseInt(document.getElementById('cfg-crm-antispam')?.value, 10) || 7);
 
-      const sb = window.cafeteriaSupabase || window.supabaseClient;
-      await sb.from('configuracoes_sistema').upsert([
+      const sb = window.getSupabase();
+      const resposta = await sb.from('configuracoes_sistema').upsert([
         { chave: 'crm_dias_ativo', valor: diasAtivo },
         { chave: 'crm_dias_perdido', valor: diasPerdido },
         { chave: 'crm_pedidos_fiel_90d', valor: pedidosFiel },
         { chave: 'crm_antispam_dias', valor: diasSpam }
       ], { onConflict: 'chave' });
+      if (resposta?.error) {
+        window.cafeteriaAdmin.toast('Erro', 'Falha ao salvar os limites RFV: ' + resposta.error.message, 'error');
+        return;
+      }
 
       await loadData();
-      window.admin.toast('Sucesso', 'Limites RFV atualizados e base reclassificada!', 'success');
+      window.cafeteriaAdmin?.marcarFormularioLimpo?.('modal-crm-tags-overlay');
+      window.cafeteriaAdmin.toast('Sucesso', 'Limites RFV atualizados e base reclassificada!', 'success');
     });
   }
 
@@ -1472,13 +1473,14 @@
     const tbodyDest = document.getElementById('camp-destinatarios-tbody');
     if (!box || !tbodyDest) return;
 
-    const sb = window.cafeteriaSupabase || window.supabaseClient;
+    const sb = window.getSupabase();
     activeCampanhaEnviosSet.clear();
     if (sb && campanha.id) {
-      const { data: envios } = await sb
+      const { data: envios } = await window.cafeteriaDB.buscarEmLotes(() => sb
         .from('campanha_envios')
-        .select('cliente_id')
-        .eq('campanha_id', campanha.id);
+        .select('cliente_id', { count: 'exact' })
+        .eq('campanha_id', campanha.id)
+        .order('cliente_id', { ascending: true }));
       if (Array.isArray(envios)) {
         envios.forEach(e => activeCampanhaEnviosSet.add(e.cliente_id));
       }
@@ -1531,7 +1533,7 @@
     tbodyDest.querySelectorAll('.btn-disparar-wa-campanha').forEach(btn => {
       btn.addEventListener('click', async () => {
         const clienteId = btn.dataset.clienteId;
-        const sbClient = window.cafeteriaSupabase || window.supabaseClient;
+        const sbClient = window.getSupabase();
         if (sbClient && campanha.id) {
           await sbClient.from('campanha_envios').upsert({
             campanha_id: campanha.id,
@@ -1551,7 +1553,7 @@
   async function carregarHistoricoCampanhas() {
     const tbodyHist = document.getElementById('camp-historico-tbody');
     if (!tbodyHist) return;
-    const sb = window.cafeteriaSupabase || window.supabaseClient;
+    const sb = window.getSupabase();
     if (!sb) return;
 
     try {
@@ -1613,12 +1615,8 @@
     btnCrmCampanhas.addEventListener('click', () => {
       atualizarPreviaElegiveisCampanha();
       carregarHistoricoCampanhas();
-      if (modalCrmCampanhasOverlay) modalCrmCampanhasOverlay.classList.add('open');
+      abrirOverlay(modalCrmCampanhasOverlay);
     });
-  }
-
-  if (modalCrmCampanhasClose) {
-    modalCrmCampanhasClose.addEventListener('click', () => modalCrmCampanhasOverlay?.classList.remove('open'));
   }
 
   // --- Solicitações de Titulares LGPD (CAF-000132) ---
@@ -1685,10 +1683,10 @@
               a.click();
               URL.revokeObjectURL(url);
             }
-            window.admin?.toast ? window.admin.toast('Sucesso', 'Relatório compilado e baixado!', 'success') : null;
+            window.cafeteriaAdmin?.toast ? window.cafeteriaAdmin.toast('Sucesso', 'Relatório compilado e baixado!', 'success') : null;
             carregarSolicitacoesLgpd();
           } catch (e) {
-            window.admin?.toast ? window.admin.toast('Erro', e.message, 'error') : null;
+            window.cafeteriaAdmin?.toast ? window.cafeteriaAdmin.toast('Erro', e.message, 'error') : null;
           } finally {
             btn.disabled = false;
           }
@@ -1702,11 +1700,11 @@
           btn.disabled = true;
           try {
             await window.cafeteriaDB.titular.processar(Number(id), 'anonimizar');
-            window.admin?.toast ? window.admin.toast('Sucesso', 'Cliente anonimizado com sucesso!', 'success') : null;
+            window.cafeteriaAdmin?.toast ? window.cafeteriaAdmin.toast('Sucesso', 'Cliente anonimizado com sucesso!', 'success') : null;
             carregarSolicitacoesLgpd();
             await loadData();
           } catch (e) {
-            window.admin?.toast ? window.admin.toast('Erro', e.message, 'error') : null;
+            window.cafeteriaAdmin?.toast ? window.cafeteriaAdmin.toast('Erro', e.message, 'error') : null;
           } finally {
             btn.disabled = false;
           }
@@ -1721,10 +1719,10 @@
           btn.disabled = true;
           try {
             await window.cafeteriaDB.titular.processar(Number(id), 'rejeitar', motivo);
-            window.admin?.toast ? window.admin.toast('Sucesso', 'Solicitação rejeitada.', 'info') : null;
+            window.cafeteriaAdmin?.toast ? window.cafeteriaAdmin.toast('Sucesso', 'Solicitação rejeitada.', 'info') : null;
             carregarSolicitacoesLgpd();
           } catch (e) {
-            window.admin?.toast ? window.admin.toast('Erro', e.message, 'error') : null;
+            window.cafeteriaAdmin?.toast ? window.cafeteriaAdmin.toast('Erro', e.message, 'error') : null;
           } finally {
             btn.disabled = false;
           }
@@ -1739,16 +1737,10 @@
   if (btnSolicitacoesLgpd) {
     btnSolicitacoesLgpd.addEventListener('click', () => {
       carregarSolicitacoesLgpd();
-      if (modalLgpdOverlay) modalLgpdOverlay.classList.add('open');
+      abrirOverlay(modalLgpdOverlay);
     });
   }
 
-  if (modalLgpdClose) {
-    modalLgpdClose.addEventListener('click', () => modalLgpdOverlay?.classList.remove('open'));
-  }
-  if (modalLgpdFechar) {
-    modalLgpdFechar.addEventListener('click', () => modalLgpdOverlay?.classList.remove('open'));
-  }
 
   ['camp-segmento', 'camp-tag', 'camp-produto'].forEach(id => {
     const el = document.getElementById(id);
@@ -1769,11 +1761,11 @@
       const msgTemplate = document.getElementById('camp-mensagem')?.value.trim();
 
       if (!nome || !msgTemplate) {
-        window.admin.toast('Atenção', 'Informe o nome da campanha e a mensagem do WhatsApp.', 'warn');
+        window.cafeteriaAdmin.toast('Atenção', 'Informe o nome da campanha e a mensagem do WhatsApp.', 'warn');
         return;
       }
 
-      const sb = window.cafeteriaSupabase || window.supabaseClient;
+      const sb = window.getSupabase();
       let novaCampanha = {
         id: null,
         nome,
@@ -1811,7 +1803,8 @@
 
       await renderizarListaDisparoCampanha(novaCampanha);
       await carregarHistoricoCampanhas();
-      window.admin.toast('Campanha Pronta', 'Clique em "Enviar WhatsApp" em cada cliente para disparar a mensagem.', 'success');
+      window.cafeteriaAdmin?.marcarFormularioLimpo?.('modal-crm-campanhas-overlay');
+      window.cafeteriaAdmin.toast('Campanha Pronta', 'Clique em "Enviar WhatsApp" em cada cliente para disparar a mensagem.', 'success');
     });
   }
 
@@ -1831,15 +1824,13 @@
         mesclarDestinoSelect.appendChild(opt);
       });
 
-    modalMesclarOverlay.classList.add('open');
+    abrirOverlay(modalMesclarOverlay);
   }
 
   function fecharModalMesclar() {
-    if (modalMesclarOverlay) modalMesclarOverlay.classList.remove('open');
+    fecharOverlay(modalMesclarOverlay);
   }
 
-  if (modalMesclarClose) modalMesclarClose.addEventListener('click', fecharModalMesclar);
-  if (btnCancelarMesclar) btnCancelarMesclar.addEventListener('click', fecharModalMesclar);
 
   if (btnConfirmarMesclar) {
     btnConfirmarMesclar.addEventListener('click', async () => {
@@ -1847,19 +1838,19 @@
       const destinoId = mesclarDestinoSelect.value;
 
       if (!destinoId) {
-        window.admin.toast('Atenção', 'Selecione o cliente de destino para receber os pedidos.', 'warn');
+        window.cafeteriaAdmin.toast('Atenção', 'Selecione o cliente de destino para receber os pedidos.', 'warn');
         return;
       }
 
       btnConfirmarMesclar.disabled = true;
       try {
         const res = await window.cafeteriaDB.clientes.mesclar(origemId, destinoId);
-        window.admin.toast('Sucesso', `Clientes mesclados! ${res.pedidos_migrados || 0} pedido(s) transferidos.`, 'success');
+        window.cafeteriaAdmin.toast('Sucesso', `Clientes mesclados! ${res.pedidos_migrados || 0} pedido(s) transferidos.`, 'success');
         fecharModalMesclar();
         await loadData();
       } catch (err) {
         console.error('[Clientes Mesclar] Erro:', err);
-        window.admin.toast('Erro', 'Falha ao mesclar clientes: ' + (err.message || 'tente novamente'), 'error');
+        window.cafeteriaAdmin.toast('Erro', 'Falha ao mesclar clientes: ' + (err.message || 'tente novamente'), 'error');
       } finally {
         btnConfirmarMesclar.disabled = false;
       }
@@ -1868,7 +1859,7 @@
 
   // --- Anonimizar Cliente (LGPD) ---
   async function anonimizarCliente(cliente) {
-    const ok = await window.admin.confirm({
+    const ok = await window.cafeteriaAdmin.confirm({
       icon: '🛡️',
       title: 'Anonimizar Dados do Cliente (LGPD)',
       msg: `Deseja anonimizar permanentemente os dados de "${cliente.nome}"? O nome, telefone e email serão apagados para conformidade com a LGPD. Os pedidos serão mantidos sem identificação para garantir a integridade dos relatórios financeiros. Esta ação é irreversível.`,
@@ -1880,21 +1871,21 @@
 
     try {
       await window.cafeteriaDB.clientes.anonimizar(cliente.id);
-      window.admin.toast('Sucesso', 'Dados do cliente anonimizados com sucesso em conformidade com a LGPD.', 'success');
+      window.cafeteriaAdmin.toast('Sucesso', 'Dados do cliente anonimizados com sucesso em conformidade com a LGPD.', 'success');
       await loadData();
     } catch (err) {
       console.error('[Clientes Anonimizar] Erro:', err);
-      window.admin.toast('Erro', 'Falha ao anonimizar: ' + (err.message || 'tente novamente'), 'error');
+      window.cafeteriaAdmin.toast('Erro', 'Falha ao anonimizar: ' + (err.message || 'tente novamente'), 'error');
     }
   }
 
   // --- Exportar CSV (Restrito a Admin conforme LGPD CAF-000041) ---
   if (btnExportCSV) {
     btnExportCSV.addEventListener('click', () => {
-      const role = window.admin?.session?.user?.role;
+      const role = window.cafeteriaAdmin?.session?.user?.role;
       if (role !== 'admin') {
-        if (window.admin?.toast) {
-          window.admin.toast('Acesso Restrito (LGPD)', 'A exportação da base de clientes é permitida apenas para administradores.', 'error');
+        if (window.cafeteriaAdmin?.toast) {
+          window.cafeteriaAdmin.toast('Acesso Restrito (LGPD)', 'A exportação da base de clientes é permitida apenas para administradores.', 'error');
         } else {
           alert('Acesso restrito: permissão de administrador necessária.');
         }
@@ -1903,18 +1894,12 @@
 
       const lista = getClientesFiltrados();
       if (lista.length === 0) {
-        window.admin?.toast ? window.admin.toast('Aviso', 'Não há clientes para exportar com os filtros atuais.', 'warn') : null;
+        window.cafeteriaAdmin?.toast ? window.cafeteriaAdmin.toast('Aviso', 'Não há clientes para exportar com os filtros atuais.', 'warn') : null;
         return;
       }
 
-      const esc = window.escapeCSV || function(val) {
-        if (val === null || val === undefined) return '';
-        const s = String(val);
-        const starts = ['=', '+', '-', '@', '\t', '\r'].some(c => s.startsWith(c));
-        const num = typeof val === 'number' || /^[+-]?\d+(?:[.,]\d+)?$/.test(s.trim());
-        const clean = (starts && !num) ? "'" + s : s;
-        return clean.includes(';') || clean.includes('"') || clean.includes('\n') ? `"${clean.replace(/"/g, '""')}"` : clean;
-      };
+      // csv-export.js é carregado pelo main.js do admin
+      const esc = window.escapeCSV;
 
       const cabecalho = ['ID', 'Nome', 'Segmento_RFV', 'Produto_Favorito', 'Telefone', 'Email', 'Data_Nascimento', 'Autoriza_WhatsApp_LGPD', 'Ativo', 'Visitas', 'Pedidos_90d', 'Total_Gasto_RS', 'Ultima_Visita', 'Criado_Em'];
       const linhas = lista.map(c => {
@@ -1938,8 +1923,8 @@
       });
 
       const csvContent = [cabecalho.map(c => esc(c)).join(';'), ...linhas].join('\r\n');
-      window.admin.downloadCSV(`clientes_crm_cafeteria_${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + csvContent);
-      window.admin?.toast ? window.admin.toast('Sucesso', `${lista.length} clientes exportados para CSV!`, 'success') : null;
+      window.cafeteriaAdmin.downloadCSV(`clientes_crm_cafeteria_${new Date().toISOString().slice(0, 10)}.csv`, '\uFEFF' + csvContent);
+      window.cafeteriaAdmin?.toast ? window.cafeteriaAdmin.toast('Sucesso', `${lista.length} clientes exportados para CSV!`, 'success') : null;
     });
   }
 

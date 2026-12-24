@@ -511,6 +511,8 @@ export function registrarSessaoPDV() {
       navBtnMesas?.classList.add('active');
       viewNovoPedido?.classList.add('hidden');
       viewMesasPedidos?.classList.remove('hidden');
+      // CAF-000165: a aba abre no topo, onde ficam os pedidos prontos
+      if (viewMesasPedidos) viewMesasPedidos.scrollTop = 0;
       estadoPDV.fn.loadActivePedidos?.();
     }
   }
@@ -615,6 +617,7 @@ export function registrarSessaoPDV() {
     await loadInitialData();
     estadoPDV.fn.setupRealtime?.();
     estadoPDV.fn.processarFilaOffline?.();
+    estadoPDV.fn.iniciarDisplay?.(); // CAF-000145: sem espera
   }
 
   async function checkSession() {

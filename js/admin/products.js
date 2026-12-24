@@ -2,12 +2,10 @@
    ADMIN/PRODUCTS.JS — Gestão de Produtos
    ========================================================= */
 
+import { escapeCSV } from '../utils/csv-export.js';
+
 (function () {
   'use strict';
-
-  // --- Constantes de Processamento de Imagem ---
-  const MAX_SIDE   = 1080;
-  const WEBP_QUAL  = 0.85;
 
   const admin = window.cafeteriaAdmin;
 
@@ -20,6 +18,7 @@
       btnNew:      document.getElementById('btn-novo-produto'),
       modal:       'modal-produto-overlay',
       form:        document.getElementById('form-produto'),
+      selectCategoria: document.getElementById('produto-categoria'),
       btnSave:     document.getElementById('btn-salvar-produto'),
       // Upload
       zone:        document.getElementById('upload-zone'),
@@ -128,7 +127,7 @@
               <input type="number" class="field__input grupo-min-input" min="0" max="10" value="${g.min_escolhas ?? 1}" style="width:55px; min-height:36px; padding:4px;" data-change="combo-grupo-min" data-gidx="${gIdx}" />
               <label style="font-size:11px; color:var(--admin-text-sub);">Máx:</label>
               <input type="number" class="field__input grupo-max-input" min="1" max="10" value="${g.max_escolhas ?? 1}" style="width:55px; min-height:36px; padding:4px;" data-change="combo-grupo-max" data-gidx="${gIdx}" />
-              <button type="button" class="btn btn--icon btn--ghost" style="padding:4px 8px; color:#ef4444;" data-action="combo-remover-grupo" data-gidx="${gIdx}" title="Excluir Etapa">🗑️</button>
+              <button type="button" class="btn btn--icon btn--ghost" style="padding:4px 8px; color:#ef4444;" aria-label="Excluir etapa ${window.escapeHtml(g.nome || '')}" data-action="combo-remover-grupo" data-gidx="${gIdx}" title="Excluir Etapa">🗑️</button>
             </div>
           </div>
 
@@ -156,7 +155,7 @@
                       <span style="font-size:11px; color:var(--admin-text-sub);">+ R$</span>
                       <input type="number" step="0.50" min="0" class="field__input opcao-preco-input" value="${op.preco_adicional || 0}" placeholder="0,00" style="width:75px; min-height:32px; font-size:12px; padding:2px 6px;" data-change="combo-opcao-preco" data-gidx="${gIdx}" data-opidx="${opIdx}" title="Acréscimo no preço do combo para esta opção" />
                     </div>
-                    <button type="button" class="btn btn--icon btn--ghost" style="padding:2px 6px; font-size:11px; color:#ef4444;" data-action="combo-remover-opcao" data-gidx="${gIdx}" data-opidx="${opIdx}" title="Remover Opção">✕</button>
+                    <button type="button" class="btn btn--icon btn--ghost" style="padding:2px 6px; font-size:11px; color:#ef4444;" aria-label="Remover opção ${opIdx + 1} da etapa ${window.escapeHtml(g.nome || '')}" data-action="combo-remover-opcao" data-gidx="${gIdx}" data-opidx="${opIdx}" title="Remover Opção">✕</button>
                   </div>
                 `;
               }).join('')}
@@ -340,8 +339,8 @@
             </td>
             <td>
               <div class="td-actions">
-                <button class="btn btn--icon btn--ghost" data-action="admin-open-produto-modal" data-id="${p.id}">✏️</button>
-                <button class="btn btn--icon btn--danger" data-action="admin-delete-produto" data-id="${p.id}">🗑️</button>
+                <button class="btn btn--icon btn--ghost" aria-label="Editar ${window.escapeHtml(p.nome)}" data-action="admin-open-produto-modal" data-id="${p.id}">✏️</button>
+                <button class="btn btn--icon btn--danger" aria-label="Excluir ${window.escapeHtml(p.nome)}" data-action="admin-delete-produto" data-id="${p.id}">🗑️</button>
               </div>
             </td>
           </tr>`;
@@ -419,7 +418,7 @@
             <td style="padding: 6px 8px;">R$ ${custoUnit.toFixed(2)}</td>
             <td style="padding: 6px 8px; font-weight: 600;">R$ ${subtotal.toFixed(2)}</td>
             <td style="padding: 6px 8px; text-align: right;">
-              <button type="button" class="btn btn--icon btn--ghost" style="padding:2px 6px; font-size:12px;" data-action="admin-remover-insumo-ficha" data-idx="${idx}">🗑️</button>
+              <button type="button" class="btn btn--icon btn--ghost" style="padding:2px 6px; font-size:12px;" aria-label="Remover ${window.escapeHtml(item.nome)} da ficha técnica" data-action="admin-remover-insumo-ficha" data-idx="${idx}">🗑️</button>
             </td>
           </tr>`;
       }).join('');
@@ -638,6 +637,9 @@
     }
     renderComboGrupos();
 
+    // Grupos de opções (CAF-000143)
+    await window.cafeteriaOpcoesAdmin?.abrir(isEdit ? id : null);
+
     updateTempoAlvoPlaceholder();
     if (el.selectCategoria) {
       el.selectCategoria.onchange = () => {
@@ -687,6 +689,12 @@
     const cfop = (document.getElementById('produto-cfop')?.value || '').replace(/\D/g, '').slice(0, 4) || null;
     const csosn = (document.getElementById('produto-csosn')?.value || '').replace(/\D/g, '').slice(0, 4) || null;
     
+    if (admin.validarCampos && !admin.validarCampos([
+      { id: 'produto-nome', erro: 'err-produto-nome', valido: !!nome, mensagem: 'Informe o nome do produto.' },
+      { id: 'produto-categoria', erro: 'err-produto-categoria', valido: !!categoria_id, mensagem: 'Selecione uma categoria.' },
+      { id: 'produto-preco', erro: 'err-produto-preco', valido: !isNaN(preco), mensagem: 'Informe o preço.' }
+    ])) return;
+
     if (!nome || !categoria_id || isNaN(preco)) {
       return admin.toast('Erro', 'Preencha os campos obrigatórios (*)', 'error');
     }
@@ -708,6 +716,9 @@
         }
       }
     }
+
+    const erroOpcoes = window.cafeteriaOpcoesAdmin?.validar();
+    if (erroOpcoes) return admin.toast('Erro', erroOpcoes, 'error');
 
     const dataUrl = el.dataInput.value;
     const isNewImage = dataUrl.startsWith('data:');
@@ -742,6 +753,9 @@
       if (tipo_montagem === 'combo' && window.cafeteriaDB?.combos?.saveGrupos) {
         await window.cafeteriaDB.combos.saveGrupos(id, activeComboGrupos);
       }
+
+      // Salva Grupos de Opções (CAF-000143), depois da ficha base
+      await window.cafeteriaOpcoesAdmin?.salvar(id);
 
       // Salva Preços por Faixa de Horário (CAF-000151)
       if (window.cafeteriaDB?.faixasHorario?.salvarPrecosProduto) {
@@ -1036,20 +1050,7 @@
         'Ordem'
       ];
 
-      const escapeCSV = (val) => {
-        if (window.escapeCSV) return window.escapeCSV(val, ';');
-        if (val === null || val === undefined) return '';
-        const str = String(val);
-        const starts = ['=', '+', '-', '@', '\t', '\r'].some(c => str.startsWith(c));
-        const num = typeof val === 'number' || /^[+-]?\d+(?:[.,]\d+)?$/.test(str.trim());
-        const clean = (starts && !num) ? "'" + str : str;
-        if (clean.includes(';') || clean.includes('"') || clean.includes('\n') || clean.includes('\r')) {
-          return `"${clean.replace(/"/g, '""')}"`;
-        }
-        return clean;
-      };
-
-      const rows = [headers.map(escapeCSV).join(';')];
+      const rows = [headers.map(h => escapeCSV(h)).join(';')];
 
       filtered.forEach(p => {
         const catObj = catMap[p.categoria_id || p.categoriaId];

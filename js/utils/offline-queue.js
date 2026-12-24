@@ -72,7 +72,7 @@ export async function dbSalvarPedidoOffline(pedidoData, options = {}) {
     }
   }
 
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     try {
       const tx = db.transaction(IDB_STORE, 'readwrite');
       const store = tx.objectStore(IDB_STORE);
@@ -80,10 +80,11 @@ export async function dbSalvarPedidoOffline(pedidoData, options = {}) {
       tx.oncomplete = () => resolve(true);
       tx.onerror = (e) => {
         console.error('[OfflineDB] Erro ao gravar pedido:', e);
-        reject(e);
+        resolve(false);
       };
     } catch (err) {
-      reject(err);
+      console.error('[OfflineDB] Exceção ao gravar pedido:', err);
+      resolve(false);
     }
   });
 }
@@ -136,17 +137,20 @@ export async function dbRemoverPedidoOffline(clientId, options = {}) {
   const storage = options.localStorage || (typeof window !== 'undefined' ? window.localStorage : null);
   const db = options.db !== undefined ? options.db : await openOfflineDB(options.indexedDB);
 
-  if (!db) {
-    if (!storage) return false;
+  // O pedido pode ter caído no fallback enquanto o IndexedDB falhava: limpa os dois.
+  let limpouFallback = false;
+  if (storage) {
     try {
-      let list = JSON.parse(storage.getItem(FALLBACK_KEY) || '[]');
-      list = list.filter(item => item.client_id !== clientId);
-      storage.setItem(FALLBACK_KEY, JSON.stringify(list));
-      return true;
+      const list = JSON.parse(storage.getItem(FALLBACK_KEY) || '[]');
+      const restantes = list.filter(item => item.client_id !== clientId);
+      if (restantes.length !== list.length) storage.setItem(FALLBACK_KEY, JSON.stringify(restantes));
+      limpouFallback = true;
     } catch {
-      return false;
+      limpouFallback = false;
     }
   }
+
+  if (!db) return limpouFallback;
 
   return new Promise((resolve) => {
     try {
@@ -161,35 +165,53 @@ export async function dbRemoverPedidoOffline(clientId, options = {}) {
   });
 }
 
-/**
- * Atualiza status e último erro de um pedido na fila offline
- * @param {string} clientId
- * @param {string} status
- * @param {string|null} [ultimoErro]
- * @param {Object} [options]
- * @returns {Promise<boolean>}
- */
-export async function dbAtualizarStatusPedidoOffline(clientId, status, ultimoErro = null, options = {}) {
+export const MAX_TENTATIVAS = 5;
+
+/** Espera antes da próxima tentativa automática: 30s, 60s, 2min e depois 5min. */
+export function getBackoffMs(tentativas) {
+  if (tentativas === 1) return 30 * 1000;
+  if (tentativas === 2) return 60 * 1000;
+  if (tentativas === 3) return 120 * 1000;
+  return 300 * 1000;
+}
+
+function aplicarStatus(item, status, ultimoErro) {
+  item.status = status;
+  if (ultimoErro !== null) item.ultimo_erro = ultimoErro;
+  if (status === 'falha') {
+    item.tentativas = (item.tentativas || 0) + 1;
+    if (item.tentativas >= MAX_TENTATIVAS) {
+      item.status = 'falha_manual';
+      item.proxima_tentativa_em = null;
+    } else {
+      item.proxima_tentativa_em = Date.now() + getBackoffMs(item.tentativas);
+    }
+  } else if (status === 'aguardando_envio') {
+    item.proxima_tentativa_em = null;
+  }
+}
+
+async function alterarPedidoOffline(clientId, alterar, options = {}) {
   if (!clientId) return false;
   const storage = options.localStorage || (typeof window !== 'undefined' ? window.localStorage : null);
   const db = options.db !== undefined ? options.db : await openOfflineDB(options.indexedDB);
 
-  if (!db) {
-    if (!storage) return false;
+  let alterouFallback = false;
+  if (storage) {
     try {
-      let list = JSON.parse(storage.getItem(FALLBACK_KEY) || '[]');
+      const list = JSON.parse(storage.getItem(FALLBACK_KEY) || '[]');
       const item = list.find(p => p.client_id === clientId);
       if (item) {
-        item.status = status;
-        if (ultimoErro !== null) item.ultimo_erro = ultimoErro;
+        alterar(item);
         storage.setItem(FALLBACK_KEY, JSON.stringify(list));
-        return true;
+        alterouFallback = true;
       }
-      return false;
     } catch {
-      return false;
+      alterouFallback = false;
     }
   }
+
+  if (!db) return alterouFallback;
 
   return new Promise((resolve) => {
     try {
@@ -199,13 +221,12 @@ export async function dbAtualizarStatusPedidoOffline(clientId, status, ultimoErr
       req.onsuccess = () => {
         if (req.result) {
           const item = req.result;
-          item.status = status;
-          if (ultimoErro !== null) item.ultimo_erro = ultimoErro;
+          alterar(item);
           store.put(item);
           tx.oncomplete = () => resolve(true);
           tx.onerror = () => resolve(false);
         } else {
-          resolve(false);
+          resolve(alterouFallback);
         }
       };
       req.onerror = () => resolve(false);
@@ -213,4 +234,26 @@ export async function dbAtualizarStatusPedidoOffline(clientId, status, ultimoErr
       resolve(false);
     }
   });
+}
+
+/**
+ * Atualiza status e último erro de um pedido na fila offline.
+ * O status 'falha' conta uma tentativa e agenda a próxima.
+ * @param {string} clientId
+ * @param {string} status
+ * @param {string|null} [ultimoErro]
+ * @param {Object} [options]
+ * @returns {Promise<boolean>}
+ */
+export function dbAtualizarStatusPedidoOffline(clientId, status, ultimoErro = null, options = {}) {
+  return alterarPedidoOffline(clientId, item => aplicarStatus(item, status, ultimoErro), options);
+}
+
+/** Reenvio manual: zera as tentativas e libera o pedido para envio imediato. */
+export function dbReiniciarPedidoOffline(clientId, options = {}) {
+  return alterarPedidoOffline(clientId, item => {
+    item.status = 'aguardando_envio';
+    item.tentativas = 0;
+    item.proxima_tentativa_em = null;
+  }, options);
 }

@@ -2,10 +2,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const tableBody = document.getElementById('promocoes-table-body');
   const btnNova = document.getElementById('btn-nova-promocao');
   
-  const modal = document.getElementById('modal-promocao');
   const overlay = document.getElementById('modal-promocao-overlay');
-  const btnClose = document.getElementById('modal-promocao-close');
-  const btnCancel = document.getElementById('modal-promocao-cancel');
   
   const form = document.getElementById('form-promocao');
   const inId = document.getElementById('promo-id');
@@ -27,19 +24,24 @@ document.addEventListener('DOMContentLoaded', () => {
   const inFim = document.getElementById('promo-fim');
   const inAtivo = document.getElementById('promo-ativo');
   
-  let currentPromocoes = [];
   let produtos = [];
   let categorias = [];
 
-  // Listen for navigation
-  document.getElementById('nav-promocoes').addEventListener('click', () => {
+  // Carregada pela navegação (menu ou endereço #promocoes)
+  window.initAdminPromocoes = () => {
     loadPromocoes();
     loadAlvos();
-  });
+  };
+
+  function ui() {
+    return window.cafeteriaAdmin;
+  }
+
+  function avisar(msg, tipo = 'success') {
+    ui()?.toast?.(tipo === 'error' ? 'Erro' : 'Sucesso', msg, tipo);
+  }
 
   btnNova.addEventListener('click', openModal);
-  btnClose.addEventListener('click', closeModal);
-  btnCancel.addEventListener('click', closeModal);
 
   inTipo.addEventListener('change', () => {
     const v = inTipo.value;
@@ -64,6 +66,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const porPercentual = inTipo.value === 'percentual' || inTipo.value === 'segunda_unidade';
+    const porQuantidade = inTipo.value === 'compre_leve';
+    if (ui()?.validarCampos && !ui().validarCampos([
+      { id: 'promo-nome', valido: !!inNome.value.trim(), mensagem: 'Informe o nome da promoção.' },
+      { id: 'promo-percentual', valido: !porPercentual || Number(inPercent.value) > 0, mensagem: 'Informe o percentual de desconto.' },
+      { id: 'promo-qtd-compra', valido: !porQuantidade || Number(inQtdCompra.value) >= 1, mensagem: 'Informe a quantidade comprada.' },
+      { id: 'promo-qtd-leva', valido: !porQuantidade || Number(inQtdLeva.value) >= 1, mensagem: 'Informe a quantidade levada.' },
+      { id: 'promo-aplicar-alvo', valido: !!inAplicarAlvo.value, mensagem: 'Selecione um alvo (produto ou categoria).' },
+      { id: 'promo-dias', valido: Array.from(diasCheckbox).some(cb => cb.checked), mensagem: 'Selecione pelo menos um dia da semana.' }
+    ])) return;
     if (!form.checkValidity()) {
       form.reportValidity();
       return;
@@ -72,7 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // gather data
     const dias_semana = Array.from(diasCheckbox).filter(cb => cb.checked).map(cb => parseInt(cb.value));
     if (dias_semana.length === 0) {
-      window.cafeteriaToast.show('Selecione pelo menos um dia da semana.', 'error');
+      avisar('Selecione pelo menos um dia da semana.', 'error');
       return;
     }
 
@@ -93,7 +105,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const alvoId = inAplicarAlvo.value;
     
     if (!alvoId) {
-      window.cafeteriaToast.show('Selecione um alvo (produto ou categoria).', 'error');
+      avisar('Selecione um alvo (produto ou categoria).', 'error');
       return;
     }
 
@@ -132,13 +144,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const { error: errItem } = await window.cafeteriaSupabase.from('promocao_itens').insert([itemPayload]);
       if (errItem) throw errItem;
       
-      window.cafeteriaToast.show('Promoção salva com sucesso!');
+      avisar('Promoção salva com sucesso!');
       closeModal();
       loadPromocoes();
       
     } catch(err) {
       console.error(err);
-      window.cafeteriaToast.show('Erro ao salvar promoção.', 'error');
+      avisar('Erro ao salvar promoção.', 'error');
     } finally {
       btn.disabled = false;
       btn.textContent = 'Salvar Promoção';
@@ -162,7 +174,6 @@ document.addEventListener('DOMContentLoaded', () => {
         .order('id', { ascending: false });
         
       if (error) throw error;
-      currentPromocoes = data;
       renderTable(data);
     } catch(err) {
       console.error(err);
@@ -205,6 +216,8 @@ document.addEventListener('DOMContentLoaded', () => {
         </td>
       `;
       
+      tr.querySelector('.btn-edit').setAttribute('aria-label', `Editar ${promo.nome}`);
+      tr.querySelector('.btn-del').setAttribute('aria-label', `Excluir ${promo.nome}`);
       tr.querySelector('.btn-edit').addEventListener('click', () => editPromo(promo));
       tr.querySelector('.btn-del').addEventListener('click', () => deletePromo(promo.id));
       
@@ -288,17 +301,17 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function deletePromo(id) {
-    const admin = window.cafeteriaAdmin || window.admin;
+    const admin = window.cafeteriaAdmin;
     const ok = await admin.confirm({ title: 'Excluir promoção?', msg: 'Tem certeza que deseja excluir esta promoção?', okLabel: 'Excluir' });
     if (ok) {
       try {
         const { error } = await window.cafeteriaSupabase.from('promocoes').delete().eq('id', id);
         if (error) throw error;
-        window.cafeteriaToast.show('Promoção excluída!');
+        avisar('Promoção excluída!');
         loadPromocoes();
       } catch(err) {
         console.error(err);
-        window.cafeteriaToast.show('Erro ao excluir', 'error');
+        avisar('Erro ao excluir', 'error');
       }
     }
   }
@@ -312,13 +325,13 @@ document.addEventListener('DOMContentLoaded', () => {
       diasCheckbox.forEach(cb => cb.checked = true); // select all by default
       document.getElementById('modal-promocao-title').textContent = 'Nova Promoção';
     }
-    modal.classList.add('active');
-    overlay.classList.add('active');
+    if (ui()?.openModal) ui().openModal(overlay.id);
+    else overlay.classList.add('open');
   }
 
   function closeModal() {
-    modal.classList.remove('active');
-    overlay.classList.remove('active');
+    if (ui()?.closeModal) ui().closeModal(overlay.id);
+    else overlay.classList.remove('open');
   }
 
   function formatTipo(tipo) {

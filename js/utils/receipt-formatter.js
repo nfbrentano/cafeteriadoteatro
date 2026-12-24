@@ -22,7 +22,6 @@ export function formatDigitalReceipt(options = {}) {
   const mesaCodigo = options.mesaCodigo || options.mesa_codigo || null;
   const numeroPedido = options.numeroPedido || options.numero_pedido || null;
   const clienteNome = options.clienteNome || options.cliente_nome || null;
-  const clienteTelefone = options.clienteTelefone || options.cliente_telefone || null;
   const itens = options.itens || [];
   const subtotal = options.subtotal || 0;
   const desconto = options.desconto || 0;

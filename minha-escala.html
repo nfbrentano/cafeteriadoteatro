@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://nyretgvzbnbtiyeioeju.supabase.co wss://nyretgvzbnbtiyeioeju.supabase.co https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Minha escala | Cafeteria do Teatro</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1C1008">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Minha escala">
+  <link rel="manifest" href="manifest-operacao-escala.json" vite-ignore>
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="icon" type="image/png" href="assets/icons/favicon.png">
+  <link rel="stylesheet" href="css/minha-escala.css">
+</head>
+<body>
+
+  <p class="carregando" id="carregando" role="status">Carregando…</p>
+
+  <main class="login" id="login-screen" hidden>
+    <h1>Minha escala</h1>
+    <p>Entre com o mesmo e-mail e senha do PDV ou da Cozinha.</p>
+    <p class="erro" id="login-error" role="alert"></p>
+    <form id="login-form" novalidate>
+      <label for="login-email">E-mail</label>
+      <input type="email" id="login-email" autocomplete="username" required />
+      <label for="login-pass">Senha</label>
+      <input type="password" id="login-pass" autocomplete="current-password" required />
+      <button type="submit" class="primario" id="login-btn">Entrar</button>
+    </form>
+    <a href="/privacidade.html">Política de Privacidade</a>
+  </main>
+
+  <div id="app" hidden>
+    <header class="topo">
+      <h1>Minha escala</h1>
+      <div>
+        <a href="pedidos.html" class="link-topo">PDV</a>
+        <button type="button" id="btn-sair" class="link-topo">Sair</button>
+      </div>
+    </header>
+
+    <main>
+      <nav class="semana" aria-label="Semana">
+        <button type="button" id="btn-anterior" aria-label="Semana anterior">◀</button>
+        <strong id="semana-rotulo" aria-live="polite">—</strong>
+        <button type="button" id="btn-proxima" aria-label="Próxima semana">▶</button>
+      </nav>
+
+      <p class="aviso" id="aviso" role="status" aria-live="polite" hidden></p>
+
+      <section id="secao-pedidos-recebidos" hidden>
+        <h2>Pedidos de troca para você</h2>
+        <ul id="trocas-recebidas"></ul>
+      </section>
+
+      <section>
+        <h2>Meus turnos</h2>
+        <ul id="meus-turnos"></ul>
+      </section>
+
+      <form id="form-troca" class="cartao" hidden novalidate>
+        <h2>Pedir troca</h2>
+        <p id="troca-turno"></p>
+        <label for="troca-colega">Quem vai assumir?</label>
+        <select id="troca-colega"></select>
+        <label for="troca-motivo">Motivo (opcional)</label>
+        <input type="text" id="troca-motivo" maxlength="280" />
+        <div class="acoes">
+          <button type="submit" class="primario" id="btn-troca-enviar">Enviar pedido</button>
+          <button type="button" id="btn-troca-fechar">Voltar</button>
+        </div>
+      </form>
+
+      <section id="secao-meus-pedidos" hidden>
+        <h2>Meus pedidos de troca</h2>
+        <ul id="trocas-enviadas"></ul>
+      </section>
+
+      <section>
+        <h2>Escala da equipe</h2>
+        <ul id="equipe"></ul>
+      </section>
+    </main>
+  </div>
+
+  <script crossorigin="anonymous" integrity="sha384-gnyZit14c5lnGcarmA166QQjjJXpucw25ogZXuwH3HxxY904zHkBqmxVpelsPorb" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+  <script src="js/supabase-client.js"></script>
+  <script type="module" src="js/minha-escala.js"></script>
+  <script defer src="js/sw-register.js"></script>
+</body>
+</html>

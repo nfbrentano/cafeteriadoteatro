@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://nyretgvzbnbtiyeioeju.supabase.co https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://nyretgvzbnbtiyeioeju.supabase.co wss://nyretgvzbnbtiyeioeju.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0 https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://nyretgvzbnbtiyeioeju.supabase.co https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://nyretgvzbnbtiyeioeju.supabase.co wss://nyretgvzbnbtiyeioeju.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self'; form-action 'self';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
   <title>Avalie seu Pedido | Cafeteria do Teatro</title>
@@ -200,7 +200,7 @@
       padding: 10px 12px;
       color: var(--text-main);
       font-family: inherit;
-      font-size: 14px;
+      font-size: 16px;
       resize: vertical;
     }
     .field__textarea:focus,
@@ -274,6 +274,30 @@
       margin-bottom: 12px;
       display: none;
     }
+    .campo-erro {
+      color: #fecaca;
+      font-size: 13px;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+    .rating-group:has([aria-invalid="true"]) {
+      border-color: var(--danger);
+    }
+    .stars:not(.stars--sm) .star-btn {
+      min-width: 44px;
+      min-height: 44px;
+    }
+    .star-btn:focus-visible {
+      outline: 2px solid var(--gold-light);
+    }
     .hidden {
       display: none !important;
     }
@@ -306,31 +330,33 @@
 
     <!-- Formulário de Avaliação -->
     <form id="eval-form" class="hidden" novalidate>
-      <div id="eval-error" class="error-msg" role="alert"></div>
-
       <!-- Nota Produtos -->
       <div class="rating-group">
         <label class="rating-group__label">Qualidade dos Produtos *</label>
-        <div class="stars" data-target="nota_produto" role="radiogroup" aria-label="Nota para os produtos">
-          <button type="button" class="star-btn" data-val="1" aria-label="1 estrela">★</button>
-          <button type="button" class="star-btn" data-val="2" aria-label="2 estrelas">★</button>
-          <button type="button" class="star-btn" data-val="3" aria-label="3 estrelas">★</button>
-          <button type="button" class="star-btn" data-val="4" aria-label="4 estrelas">★</button>
-          <button type="button" class="star-btn" data-val="5" aria-label="5 estrelas">★</button>
+        <div class="stars" data-target="nota_produto" role="radiogroup" aria-label="Nota para os produtos" aria-required="true">
+          <button type="button" class="star-btn" role="radio" aria-checked="false" data-val="1" aria-label="1 estrela">★</button>
+          <button type="button" class="star-btn" role="radio" aria-checked="false" data-val="2" aria-label="2 estrelas">★</button>
+          <button type="button" class="star-btn" role="radio" aria-checked="false" data-val="3" aria-label="3 estrelas">★</button>
+          <button type="button" class="star-btn" role="radio" aria-checked="false" data-val="4" aria-label="4 estrelas">★</button>
+          <button type="button" class="star-btn" role="radio" aria-checked="false" data-val="5" aria-label="5 estrelas">★</button>
         </div>
+        <p class="campo-erro hidden" id="erro-nota_produto" role="alert"></p>
       </div>
 
       <!-- Nota Atendimento -->
       <div class="rating-group">
         <label class="rating-group__label">Atendimento e Experiência *</label>
-        <div class="stars" data-target="nota_atendimento" role="radiogroup" aria-label="Nota para o atendimento">
-          <button type="button" class="star-btn" data-val="1" aria-label="1 estrela">★</button>
-          <button type="button" class="star-btn" data-val="2" aria-label="2 estrelas">★</button>
-          <button type="button" class="star-btn" data-val="3" aria-label="3 estrelas">★</button>
-          <button type="button" class="star-btn" data-val="4" aria-label="4 estrelas">★</button>
-          <button type="button" class="star-btn" data-val="5" aria-label="5 estrelas">★</button>
+        <div class="stars" data-target="nota_atendimento" role="radiogroup" aria-label="Nota para o atendimento" aria-required="true">
+          <button type="button" class="star-btn" role="radio" aria-checked="false" data-val="1" aria-label="1 estrela">★</button>
+          <button type="button" class="star-btn" role="radio" aria-checked="false" data-val="2" aria-label="2 estrelas">★</button>
+          <button type="button" class="star-btn" role="radio" aria-checked="false" data-val="3" aria-label="3 estrelas">★</button>
+          <button type="button" class="star-btn" role="radio" aria-checked="false" data-val="4" aria-label="4 estrelas">★</button>
+          <button type="button" class="star-btn" role="radio" aria-checked="false" data-val="5" aria-label="5 estrelas">★</button>
         </div>
+        <p class="campo-erro hidden" id="erro-nota_atendimento" role="alert"></p>
       </div>
+
+      <p id="eval-anuncio" class="sr-only" role="status" aria-live="polite"></p>
 
       <!-- Avaliação opcional por item do pedido -->
       <div id="eval-items-wrap" class="items-section hidden">
@@ -352,6 +378,7 @@
           <input type="checkbox" id="eval-aceita-contato" />
           <span>Autorizo a Cafeteria do Teatro a entrar em contato pelo WhatsApp/telefone informado para conversar sobre este pedido.</span>
         </label>
+        <p class="campo-erro hidden" id="erro-aceita-contato" role="alert"></p>
       </div>
 
       <!-- Comentário opcional -->
@@ -368,6 +395,8 @@
           placeholder="Conte o que você mais gostou ou como podemos melhorar..."
         ></textarea>
       </div>
+
+      <div id="eval-error" class="error-msg" role="alert"></div>
 
       <button type="submit" id="btn-submit-eval" class="btn btn--primary">
         Enviar Avaliação
@@ -408,6 +437,7 @@
 
   <script defer crossorigin="anonymous" integrity="sha384-gnyZit14c5lnGcarmA166QQjjJXpucw25ogZXuwH3HxxY904zHkBqmxVpelsPorb" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
   <script defer src="js/supabase-client.js"></script>
+  <script defer src="js/utils/url-segura.js"></script>
   <script defer src="js/avaliar.js"></script>
   <script defer src="js/sw-register.js"></script>
 </body>

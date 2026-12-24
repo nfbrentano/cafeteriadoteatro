@@ -8,12 +8,11 @@ const STATIC_CACHE = `cafeteria-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `cafeteria-runtime-${CACHE_VERSION}`;
 const MAX_RUNTIME_ITEMS = 60;
 
+// CAF-000140: só o que o site público usa. No build as três listas são geradas a partir do dist/.
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/cardapio.html',
-  '/pedidos.html',
-  '/cozinha.html',
   '/404.html',
   '/manifest.json',
   '/css/main.css',
@@ -25,9 +24,6 @@ const STATIC_ASSETS = [
   '/css/cardapio.css',
   '/css/promocoes.css',
   '/css/curtain.css',
-  '/css/pedidos.css',
-  '/css/cozinha.css',
-  '/css/cozinha-itens-prontos.css',
   '/js/supabase-client.js',
   '/js/db.js',
   '/js/home-dynamic.js',
@@ -35,16 +31,60 @@ const STATIC_ASSETS = [
   '/js/main.js',
   '/js/cardapio-dynamic.js',
   '/js/cardapio.js',
-  '/js/pedidos.js',
-  '/js/cozinha.js',
-  '/js/pedido-print.js',
-  '/assets/audio/ding.wav',
   '/assets/icons/favicon.png',
   '/assets/icons/icon-192.png',
-  '/assets/icons/icon-512.png',
   '/assets/images/logo-cafeteria-do-teatro.webp',
   '/assets/images/logo-cafeteria-do-teatro-escura.webp'
 ];
+
+// Pacote de operação: baixado só em quem abre admin, PDV, KDS, totem ou retirada
+const OPERATION_ASSETS = [
+  '/pedidos.html',
+  '/cozinha.html',
+  '/minha-escala.html',
+  '/css/minha-escala.css',
+  '/js/minha-escala.js',
+  '/css/pedidos.css',
+  '/css/cozinha.css',
+  '/css/cozinha-itens-prontos.css',
+  '/js/pedidos.js',
+  '/js/cozinha.js',
+  '/js/pedido-print.js',
+  '/assets/audio/ding.wav'
+];
+const OPERATION_EXTERNAL_ASSETS = [];
+
+// Não leva a versão no prefixo de propósito: a existência do cache marca o aparelho como de operação
+const OPERATION_CACHE_PREFIX = 'cafeteria-operacao-';
+const OPERATION_CACHE = `${OPERATION_CACHE_PREFIX}${CACHE_VERSION}`;
+const OPERATION_PATH = /\/(admin|pedidos|cozinha|totem|retirada|minha-escala|display)(\.html)?$/;
+
+async function cacheOperationAssets() {
+  const cache = await caches.open(OPERATION_CACHE);
+  await Promise.all([...OPERATION_ASSETS, ...OPERATION_EXTERNAL_ASSETS].map(async (url) => {
+    try {
+      if (!(await cache.match(url))) await cache.add(url);
+    } catch (err) {
+      console.warn('[SW] Aviso ao pré-cachear ativo de operação:', url, err);
+    }
+  }));
+}
+
+// Aparelho que já usou uma tela de operação recebe o pacote já na instalação da versão nova
+async function isOperationDevice() {
+  const keys = await caches.keys();
+  if (keys.some((key) => key.startsWith(OPERATION_CACHE_PREFIX))) return true;
+
+  const ehOperacao = (item) => OPERATION_PATH.test(new URL(item.url).pathname);
+  for (const key of keys.filter((k) => k.startsWith('cafeteria-runtime-'))) {
+    const cache = await caches.open(key);
+    if ((await cache.keys()).some(ehOperacao)) return true;
+  }
+
+  if (!self.clients || typeof self.clients.matchAll !== 'function') return false;
+  const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  return janelas.some(ehOperacao);
+}
 
 /**
  * Limita o número de itens armazenados em um cache
@@ -69,6 +109,8 @@ self.addEventListener('install', (event) => {
       return cache.addAll(STATIC_ASSETS).catch((err) => {
         console.warn('[SW] Aviso ao pré-cachear alguns ativos:', err);
       });
+    }).then(async () => {
+      if (await isOperationDevice()) await cacheOperationAssets();
     })
   );
 });
@@ -79,7 +121,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== STATIC_CACHE && key !== RUNTIME_CACHE) {
+          if (key !== STATIC_CACHE && key !== RUNTIME_CACHE && key !== OPERATION_CACHE) {
             return caches.delete(key);
           }
         })
@@ -92,6 +134,9 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+  }
+  if (event.data && event.data.type === 'CACHE_OPERATION') {
+    event.waitUntil(cacheOperationAssets());
   }
 });
 

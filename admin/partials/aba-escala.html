@@ -1,0 +1,201 @@
+      <!-- ── ESCALA DA EQUIPE (CAF-000154) ──────────────── -->
+      <section class="page" id="page-escala">
+        <div class="page-header">
+          <div>
+            <div class="page-header__title">Escala da Equipe</div>
+            <div class="page-header__sub">Turnos da semana, sugestão por faixa de horário e pedidos de troca. A escala é informativa: não bloqueia o login de ninguém.</div>
+          </div>
+          <div class="escala-acoes">
+            <button type="button" class="btn btn--ghost" id="btn-escala-copiar">📋 Copiar semana anterior</button>
+            <button type="button" class="btn btn--secondary" id="btn-escala-publicar">📣 Publicar semana</button>
+            <button type="button" class="btn btn--primary" id="btn-escala-novo">+ Novo turno</button>
+          </div>
+        </div>
+
+        <div class="escala-semana">
+          <button type="button" class="btn btn--ghost btn--sm" id="btn-escala-anterior" aria-label="Semana anterior">◀</button>
+          <strong id="escala-semana-rotulo" aria-live="polite">—</strong>
+          <button type="button" class="btn btn--ghost btn--sm" id="btn-escala-proxima" aria-label="Próxima semana">▶</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="btn-escala-hoje">Esta semana</button>
+          <span id="escala-resumo-status" class="escala-nota"></span>
+        </div>
+
+        <ul class="escala-alertas" id="escala-alertas" role="status" hidden></ul>
+
+        <div class="section-card" id="escala-trocas-card" hidden>
+          <div class="section-card__header">
+            <span class="section-card__title">Pedidos de troca</span>
+          </div>
+          <ul class="escala-lista" id="escala-trocas"></ul>
+        </div>
+
+        <div class="section-card">
+          <div class="table-scroll">
+            <table class="escala-grade">
+              <thead id="escala-grade-head"></thead>
+              <tbody id="escala-grade-body">
+                <tr><td class="text-center">Carregando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-card__header">
+            <span class="section-card__title">Equipe sugerida por faixa</span>
+            <select class="filter-select" id="escala-sugestao-dia" aria-label="Dia da sugestão"></select>
+          </div>
+          <p class="escala-nota" id="escala-sugestao-base"></p>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Faixa</th><th>Média de pedidos</th><th>Sugeridas</th><th>Escaladas</th><th>Situação</th></tr>
+              </thead>
+              <tbody id="escala-sugestao-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-card__header">
+            <span class="section-card__title">🎭 Agenda de espetáculos</span>
+          </div>
+          <ul class="escala-lista" id="escala-agenda"></ul>
+          <form class="escala-form" id="form-escala-agenda" novalidate data-ignora-descarte>
+            <div class="field">
+              <label class="field__label" for="escala-agenda-nome">Espetáculo</label>
+              <input class="field__input" type="text" id="escala-agenda-nome" maxlength="120" />
+            </div>
+            <div class="field">
+              <label class="field__label" for="escala-agenda-data">Data</label>
+              <input class="field__input" type="date" id="escala-agenda-data" />
+            </div>
+            <div class="field">
+              <label class="field__label" for="escala-agenda-horario">Início</label>
+              <input class="field__input" type="time" id="escala-agenda-horario" />
+            </div>
+            <div class="field">
+              <label class="field__label" for="escala-agenda-intervalo">Intervalo</label>
+              <input class="field__input" type="time" id="escala-agenda-intervalo" />
+            </div>
+            <button type="submit" class="btn btn--secondary" id="btn-escala-agenda">Adicionar à agenda</button>
+          </form>
+        </div>
+
+        <div class="section-card">
+          <div class="section-card__header">
+            <span class="section-card__title">Turnos modelo</span>
+          </div>
+          <ul class="escala-lista" id="escala-modelos"></ul>
+          <form class="escala-form" id="form-escala-modelo" novalidate data-ignora-descarte>
+            <div class="field">
+              <label class="field__label" for="escala-modelo-nome">Nome</label>
+              <input class="field__input" type="text" id="escala-modelo-nome" maxlength="60" />
+            </div>
+            <div class="field">
+              <label class="field__label" for="escala-modelo-inicio">Início</label>
+              <input class="field__input" type="time" id="escala-modelo-inicio" />
+            </div>
+            <div class="field">
+              <label class="field__label" for="escala-modelo-fim">Fim</label>
+              <input class="field__input" type="time" id="escala-modelo-fim" />
+            </div>
+            <div class="field">
+              <label class="field__label" for="escala-modelo-estacao">Estação</label>
+              <input class="field__input" type="text" id="escala-modelo-estacao" list="escala-estacoes" maxlength="40" />
+            </div>
+            <button type="submit" class="btn btn--secondary" id="btn-escala-modelo">Salvar modelo</button>
+          </form>
+        </div>
+
+        <div class="section-card">
+          <div class="section-card__header">
+            <span class="section-card__title">Regras da escala</span>
+          </div>
+          <form class="escala-form" id="form-escala-config" novalidate data-ignora-descarte>
+            <div class="field">
+              <label class="field__label" for="escala-cfg-descanso">Descanso mínimo entre jornadas (h)</label>
+              <input class="field__input" type="number" id="escala-cfg-descanso" min="0" max="48" step="0.5" />
+            </div>
+            <div class="field">
+              <label class="field__label" for="escala-cfg-jornada">Jornada diária máxima (h)</label>
+              <input class="field__input" type="number" id="escala-cfg-jornada" min="0" max="24" step="0.5" placeholder="Sem alerta" />
+            </div>
+            <div class="field">
+              <label class="field__label" for="escala-cfg-pedidos">Pedidos por pessoa/hora</label>
+              <input class="field__input" type="number" id="escala-cfg-pedidos" min="0" step="0.5" placeholder="Sem sugestão" />
+            </div>
+            <button type="submit" class="btn btn--secondary" id="btn-escala-config">Salvar regras</button>
+          </form>
+        </div>
+
+        <div class="section-card">
+          <div class="section-card__header">
+            <span class="section-card__title">Horas escaladas</span>
+          </div>
+          <form class="escala-form" id="form-escala-exportar" novalidate data-ignora-descarte>
+            <div class="field">
+              <label class="field__label" for="escala-export-inicio">De</label>
+              <input class="field__input" type="date" id="escala-export-inicio" />
+            </div>
+            <div class="field">
+              <label class="field__label" for="escala-export-fim">Até</label>
+              <input class="field__input" type="date" id="escala-export-fim" />
+            </div>
+            <button type="submit" class="btn btn--ghost" id="btn-escala-exportar">📄 Exportar horas (CSV)</button>
+          </form>
+        </div>
+
+        <datalist id="escala-estacoes">
+          <option value="Bar"></option>
+          <option value="Cozinha"></option>
+          <option value="Caixa"></option>
+          <option value="Salão"></option>
+        </datalist>
+      </section>
+
+      <div class="modal-overlay" id="modal-turno-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-turno-title">
+        <div class="modal">
+          <div class="modal__header">
+            <h3 class="modal__title" id="modal-turno-title">Novo turno</h3>
+            <button type="button" class="modal__close" id="modal-turno-close" data-modal-close aria-label="Fechar modal">✕</button>
+          </div>
+          <div class="modal__body">
+            <form id="form-turno" novalidate>
+              <div class="field">
+                <label class="field__label" for="turno-colaborador">Colaborador</label>
+                <select class="field__select" id="turno-colaborador"></select>
+              </div>
+              <div class="field">
+                <label class="field__label" for="turno-data">Data</label>
+                <input class="field__input" type="date" id="turno-data" />
+              </div>
+              <div class="field">
+                <label class="field__label" for="turno-modelo">Turno modelo</label>
+                <select class="field__select" id="turno-modelo"></select>
+              </div>
+              <div class="field">
+                <label class="field__label" for="turno-inicio">Início</label>
+                <input class="field__input" type="time" id="turno-inicio" />
+              </div>
+              <div class="field">
+                <label class="field__label" for="turno-fim">Fim (menor que o início = dia seguinte)</label>
+                <input class="field__input" type="time" id="turno-fim" />
+              </div>
+              <div class="field">
+                <label class="field__label" for="turno-estacao">Estação</label>
+                <input class="field__input" type="text" id="turno-estacao" list="escala-estacoes" maxlength="40" />
+              </div>
+              <div class="field">
+                <label class="field__label" for="turno-observacao">Observação (só a gestão e a própria pessoa veem)</label>
+                <input class="field__input" type="text" id="turno-observacao" maxlength="280" />
+              </div>
+            </form>
+          </div>
+          <div class="modal__footer">
+            <button type="button" class="btn btn--danger" id="btn-turno-remover">Remover turno</button>
+            <button type="button" class="btn btn--ghost" id="modal-turno-cancel" data-modal-close>Fechar</button>
+            <button type="button" class="btn btn--primary" id="btn-turno-salvar">Salvar turno</button>
+          </div>
+        </div>
+      </div>

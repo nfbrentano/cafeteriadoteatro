@@ -68,7 +68,7 @@ describe('CAF-000114 — Atualização de Dependências (vite, vitest, @vitest/c
       expect(viteConfig.build.outDir).toBe('dist');
 
       const inputs = viteConfig.build.rollupOptions.input;
-      const expectedPages = ['main', 'cardapio', 'admin', 'pedidos', 'cozinha', 'retirada', 'totem', 'avaliar', 'notfound'];
+      const expectedPages = ['main', 'cardapio', 'admin', 'pedidos', 'cozinha', 'retirada', 'display', 'totem', 'avaliar', 'privacidade', 'minhaEscala', 'notfound'];
       expect(Object.keys(inputs)).toEqual(expectedPages);
 
       for (const [, htmlPath] of Object.entries(inputs)) {

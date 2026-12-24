@@ -593,6 +593,61 @@
       "arquivo": "migration_caf_000151_dayparting_cardapio_expresso.sql",
       "checksum": "edbf9fb22d9c08bf35ae422afb5a4029f67ca55e991fc6160b3394a1cc6471d5",
       "rollback": "rollback_caf_000151.sql"
+    },
+    {
+      "versao": "170",
+      "arquivo": "migration_caf_000170_painel_retirada.sql",
+      "checksum": "16abd6803f0b6e9afffa585dac9c19128a6d43c7bdea529a06e2b9c834efb1db",
+      "rollback": "rollback_caf_000170.sql"
+    },
+    {
+      "versao": "168",
+      "arquivo": "migration_caf_000168_totem_preco_meio_a_meio_simulacao.sql",
+      "checksum": "57b3ef506b4d11120e0f3644db5a157bb0b8a0c784eb31b26dbac1cc2b749977",
+      "rollback": "rollback_caf_000168.sql"
+    },
+    {
+      "versao": "171",
+      "arquivo": "migration_caf_000171_pedido_adicional_id_textual.sql",
+      "checksum": "a156a1a5060a4a7baab691852b963bab79adf292a5e793b494612c871b766b12",
+      "rollback": "rollback_caf_000171.sql"
+    },
+    {
+      "versao": "139",
+      "arquivo": "migration_caf_000139_realtime_catalogo_resumo_clientes.sql",
+      "checksum": "41574f312c171336ed71db4c0e7fbbc68bdeb08d33d4ffae227bced8f0137a04",
+      "rollback": "rollback_caf_000139.sql"
+    },
+    {
+      "versao": "141",
+      "arquivo": "migration_caf_000141_retencao_telemetria.sql",
+      "checksum": "df0770d04be07e4f8e13fefef8a7271303486c07e909107e9ba4eaa3d328b2fd",
+      "rollback": "rollback_caf_000141.sql"
+    },
+    {
+      "versao": "143",
+      "arquivo": "migration_caf_000143_opcoes_produto.sql",
+      "checksum": "66b26e9a821311ad45645357f2f81e1ff836f775b5fa2f8c1890d9edfc8f3d5a",
+      "rollback": "rollback_caf_000143.sql",
+      "exigida_producao": true
+    },
+    {
+      "versao": "155",
+      "arquivo": "migration_caf_000155_entrada_estoque_nfe_compra.sql",
+      "checksum": "db23b56fa165730a2d33fa53f4ee265843edecc5bce56efdeb5a9ba06d4a3a9b",
+      "rollback": "rollback_caf_000155.sql"
+    },
+    {
+      "versao": "154",
+      "arquivo": "migration_caf_000154_escala_equipe.sql",
+      "checksum": "58cc828370d9539bb43effc2b4fb3afad837709e8fca2b447e8cbf7fa620962b",
+      "rollback": "rollback_caf_000154.sql"
+    },
+    {
+      "versao": "145",
+      "arquivo": "migration_caf_000145_display_cliente.sql",
+      "checksum": "91561142e16758090018bef065d960bb63f4cea32c5ce592deb1177deaea4be6",
+      "rollback": "rollback_caf_000145.sql"
     }
   ]
 }

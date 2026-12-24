@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://nyretgvzbnbtiyeioeju.supabase.co https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://nyretgvzbnbtiyeioeju.supabase.co wss://nyretgvzbnbtiyeioeju.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0 https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://nyretgvzbnbtiyeioeju.supabase.co https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://nyretgvzbnbtiyeioeju.supabase.co wss://nyretgvzbnbtiyeioeju.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self'; form-action 'self';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#3B2314" />
@@ -10,11 +10,12 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <title>Autoatendimento · Cafeteria do Teatro</title>
   <link rel="icon" type="image/webp" href="assets/images/logo-cafeteria-do-teatro.webp" />
-  <link rel="manifest" href="manifest.json" />
+  <link rel="manifest" href="manifest-operacao-totem.json" vite-ignore />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/totem.css" />
+  <link rel="stylesheet" href="css/opcoes-produto.css" />
 </head>
 <body class="totem-body">
 
@@ -54,6 +55,10 @@
       <div id="totem-pairing-error" class="hidden" style="color:var(--totem-danger); font-weight:700; margin-bottom:14px;" role="alert"></div>
       <button type="button" id="btn-totem-pair-submit" class="totem-btn totem-btn--primary btn--full">
         🔗 Parear Dispositivo
+      </button>
+      <!-- CAF-000168 (CA32): tela cheia é ajuste da equipe, fora do cabeçalho do cliente -->
+      <button type="button" class="totem-btn totem-btn--ghost btn--full totem-btn-tela-cheia" id="btn-totem-fullscreen">
+        ⛶ Tela cheia (equipe)
       </button>
     </div>
   </div>
@@ -104,12 +109,9 @@
       <button type="button" class="totem-btn-a11y" id="btn-totem-font-toggle" title="Aumentar tamanho das letras e alto contraste" aria-pressed="false">
         🔠 Texto maior / Alto contraste
       </button>
-      <button type="button" class="totem-btn-a11y" id="btn-totem-fullscreen" title="Tela Cheia">
-        ⛶
-      </button>
-      <a href="/privacidade.html" target="_blank" rel="noopener" class="totem-btn-a11y" style="color:inherit; text-decoration:none; display:inline-flex; align-items:center;" title="Política de Privacidade">
+      <button type="button" class="totem-btn-a11y" id="btn-totem-privacidade" data-fonte="/privacidade.html">
         🛡️ Privacidade
-      </a>
+      </button>
       <!-- CAF-000103 (RF12): Recomeçar no canto superior direito -->
       <button type="button" class="totem-btn totem-btn--danger btn--danger" id="btn-totem-limpar" disabled title="Limpar sacola e recomeçar pedido">
         ↺ Recomeçar
@@ -164,7 +166,7 @@
 
   <!-- ── BARRA INFERIOR DO CARRINHO ── -->
   <footer class="totem-bottom-bar">
-    <button type="button" class="totem-cart-summary" id="btn-totem-ver-sacola" aria-label="Ver sacola de pedidos, 0 itens, total R$ 0,00">
+    <button type="button" class="totem-cart-summary" id="btn-totem-ver-sacola" aria-label="Ver meu pedido, 0 itens, total R$ 0,00">
       <div class="totem-cart-badge">
         <span id="totem-cart-count" style="font-size:1.3rem;">0</span>
         <small style="font-size:0.72rem;">itens</small>
@@ -173,6 +175,7 @@
         <span class="totem-cart-total-lbl">Total do seu pedido</span>
         <span class="totem-cart-total-val" id="totem-cart-total">R$ 0,00</span>
       </div>
+      <span class="totem-cart-ver">Ver meu pedido ›</span>
     </button>
 
     <div class="totem-bottom-actions">
@@ -193,6 +196,7 @@
       <div class="totem-modal__body" id="totem-item-modal-body">
         <!-- Conteúdo dinâmico -->
       </div>
+      <p id="totem-item-falta" class="totem-item-falta hidden" aria-live="polite"></p>
       <div class="totem-modal__footer">
         <button type="button" class="totem-btn totem-btn--ghost" id="btn-cancel-item-modal">Voltar</button>
         <button type="button" class="totem-btn totem-btn--primary btn--flex" id="btn-confirm-item-modal">
@@ -233,6 +237,17 @@
         <button type="button" class="totem-modal__close" id="btn-close-checkout-modal" aria-label="Fechar finalização">✕</button>
       </div>
       <div class="totem-modal__body">
+        <div class="totem-resumo">
+          <div style="font-weight:800; margin-bottom:10px;">Itens do seu pedido:</div>
+          <div id="totem-checkout-items-list" class="totem-lista"></div>
+          <div class="totem-desfazer hidden" role="status"></div>
+          <div id="totem-checkout-descontos"></div>
+          <div class="totem-total">
+            <span>Total a pagar:</span>
+            <span id="totem-checkout-total-lbl">R$ 0,00</span>
+          </div>
+        </div>
+
         <div style="margin-bottom:20px;">
           <label style="display:block; font-weight:800; margin-bottom:10px; font-size:1.1rem;">1. Onde você vai consumir?</label>
           <div class="totem-choice-grid" role="radiogroup" aria-label="Onde você vai consumir?">
@@ -256,14 +271,16 @@
             id="totem-input-nome"
             maxlength="40"
             placeholder="Ex: Ana"
+            aria-describedby="totem-nome-erro"
             style="width:100%; height:68px; border-radius:16px; border:3px solid var(--totem-border); padding:0 18px; font-size:1.35rem; font-weight:700;"
           />
+          <div id="totem-nome-erro" class="totem-field-erro hidden" role="alert">Digite seu primeiro nome</div>
           <div id="totem-cashback-prompt" style="display:none; margin-top:8px; font-size:1rem; color:#15803d; background:#f0fdf4; border:2px solid #bbf7d0; padding:10px 14px; border-radius:12px; font-weight:700;"></div>
         </div>
 
         <div style="margin-bottom:20px;">
-          <label style="display:block; font-weight:800; margin-bottom:10px; font-size:1.1rem;">3. Como prefere pagar no caixa?</label>
-          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;" id="totem-pagamento-choices" role="radiogroup" aria-label="Como prefere pagar no caixa?">
+          <label style="display:block; font-weight:800; margin-bottom:10px; font-size:1.1rem;">3. Como prefere pagar?</label>
+          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;" id="totem-pagamento-choices" role="radiogroup" aria-label="Como prefere pagar?">
             <button type="button" class="totem-choice-btn is-selected" data-forma="pix" role="radio" aria-checked="true">
               <span>💠 PIX</span>
             </button>
@@ -293,15 +310,6 @@
           </div>
           <div id="totem-cupom-feedback" style="font-size:1rem; margin-top:8px; font-weight:700; display:none;" role="status" aria-live="polite"></div>
         </div>
-
-        <div style="background:var(--totem-surface-alt); border-radius:16px; padding:16px; border:2px solid var(--totem-border);">
-          <div style="font-weight:800; margin-bottom:10px;">Itens do seu pedido:</div>
-          <div id="totem-checkout-items-list" style="display:flex; flex-direction:column; gap:10px; max-height:190px; overflow-y:auto;"></div>
-          <div style="display:flex; justify-content:space-between; align-items:center; border-top:2px dashed var(--totem-border); margin-top:12px; padding-top:12px; font-size:1.4rem; font-weight:900;">
-            <span>Total a pagar no caixa:</span>
-            <span id="totem-checkout-total-lbl">R$ 0,00</span>
-          </div>
-        </div>
       </div>
       <div class="totem-modal__footer">
         <button type="button" class="totem-btn totem-btn--ghost" id="btn-back-checkout-modal">← Adicionar mais</button>
@@ -317,12 +325,12 @@
     <div id="totem-success-bg-layer" class="totem-bg-layer">
       <div class="totem-bg-overlay"></div>
     </div>
-    <div class="totem-modal" style="position:relative; z-index:5; max-width:620px; text-align:center; padding:32px 26px;">
+    <div class="totem-modal totem-modal--senha" style="position:relative; z-index:5; max-width:620px; text-align:center; padding:32px 26px 0;">
       <div id="totem-success-title" style="font-size:1.1rem; font-weight:800; color:var(--totem-success); text-transform:uppercase; letter-spacing:1px;">
         🎉 Pedido Registrado com Sucesso!
       </div>
       <h2 style="margin:6px 0 4px; font-size:1.6rem;" id="totem-success-cliente-lbl">Olá!</h2>
-      <p style="margin:0; color:var(--totem-text-sub); font-size:1.05rem;">
+      <p id="totem-success-instrucao" style="margin:0; color:var(--totem-text-sub); font-size:1.05rem;">
         Guarde sua senha abaixo e <strong>dirija-se ao caixa</strong> para realizar o pagamento:
       </p>
 
@@ -333,8 +341,9 @@
       </div>
 
       <div id="totem-success-pix-box" class="hidden" style="background:#f0fdf4; border:2px solid #86efac; border-radius:18px; padding:14px; margin-bottom:14px;">
-        <div id="totem-pix-status-badge" style="font-weight:800; color:#166534; font-size:0.95rem; margin-bottom:6px;">
-          💠 Escaneie o QR Code PIX abaixo (<span id="totem-pix-timer">10:00</span>):
+        <div id="totem-pix-status-badge" class="totem-pix-status">
+          💠 <span id="totem-pix-status-texto" role="status">Escaneie o QR Code PIX abaixo</span>
+          <span id="totem-pix-timer-wrap">(válido por <span id="totem-pix-timer">10:00</span>)</span>
         </div>
         <div id="totem-success-pix-qr" style="display:inline-flex; background:#fff; padding:8px; border-radius:12px;"></div>
         <div style="margin-top:8px;">
@@ -356,7 +365,7 @@
         </div>
       </div>
 
-      <div style="background:var(--totem-surface-alt); border-radius:14px; padding:12px 16px; margin-bottom:18px; font-weight:700; color:var(--totem-text);">
+      <div id="totem-success-tv" style="background:var(--totem-surface-alt); border-radius:14px; padding:12px 16px; margin-bottom:8px; font-weight:700; color:var(--totem-text);">
         📺 Após pagar no caixa, acompanhe sua senha na <strong>TV de Retirada</strong>!
       </div>
 
@@ -364,12 +373,85 @@
         <button type="button" class="totem-btn totem-btn--ghost" id="btn-totem-print-senha">
           🖨️ Imprimir Senha
         </button>
+        <button type="button" class="totem-btn totem-btn--ghost hidden" id="btn-totem-mais-tempo">
+          ⏱️ Preciso de mais tempo
+        </button>
         <button type="button" class="totem-btn totem-btn--primary btn--flex" id="btn-totem-novo-pedido">
-          Novo Pedido (<span id="totem-success-countdown">15</span>s)
+          <span id="totem-success-acao-lbl">Novo Pedido</span> (<span id="totem-success-countdown">15</span>s)
         </button>
       </div>
     </div>
   </div>
+
+  <!-- CAF-000168 (RF06): revisão do carrinho -->
+  <div id="totem-modal-pedido" class="totem-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="totem-pedido-title">
+    <div class="totem-modal">
+      <div class="totem-modal__header">
+        <h3 class="totem-modal__title" id="totem-pedido-title">Meu pedido</h3>
+        <button type="button" class="totem-modal__close" id="btn-close-pedido-modal" aria-label="Fechar meu pedido">✕</button>
+      </div>
+      <div class="totem-modal__body">
+        <div id="totem-pedido-items" class="totem-lista"></div>
+        <div class="totem-desfazer hidden" role="status"></div>
+        <div id="totem-pedido-descontos"></div>
+        <div class="totem-total">
+          <span>Total:</span>
+          <span id="totem-pedido-total">R$ 0,00</span>
+        </div>
+      </div>
+      <div class="totem-modal__footer">
+        <button type="button" class="totem-btn totem-btn--ghost" id="btn-totem-pedido-voltar">← Adicionar mais</button>
+        <button type="button" class="totem-btn totem-btn--primary btn--flex" id="btn-totem-pedido-finalizar">Finalizar Pedido →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CAF-000168 (CA18): confirmação do Recomeçar -->
+  <div id="totem-modal-recomecar" class="totem-modal-backdrop totem-modal-confirmacao hidden" role="alertdialog" aria-modal="true" aria-labelledby="totem-recomecar-title" aria-describedby="totem-recomecar-desc">
+    <div class="totem-modal totem-modal--aviso">
+      <h3 id="totem-recomecar-title">Apagar seu pedido?</h3>
+      <p id="totem-recomecar-desc">Todos os itens serão removidos.</p>
+      <div class="totem-aviso__acoes">
+        <button type="button" class="totem-btn totem-btn--ghost" id="btn-totem-recomecar-voltar">Voltar</button>
+        <button type="button" class="totem-btn totem-btn--primary" id="btn-totem-recomecar-confirmar">Sim, apagar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CAF-000168 (CA15): aviso de inatividade -->
+  <div id="totem-modal-inatividade" class="totem-modal-backdrop totem-modal-inatividade hidden" role="alertdialog" aria-modal="true" aria-labelledby="totem-inatividade-title" aria-describedby="totem-inatividade-desc">
+    <div class="totem-modal totem-modal--aviso">
+      <h3 id="totem-inatividade-title">Você ainda está aí?</h3>
+      <p id="totem-inatividade-desc">Seu pedido será apagado em <strong id="totem-inatividade-contagem">30</strong> segundos.</p>
+      <div class="totem-aviso__acoes">
+        <button type="button" class="totem-btn totem-btn--primary" id="btn-totem-inatividade-continuar">Continuar pedido</button>
+        <button type="button" class="totem-btn totem-btn--ghost" id="btn-totem-inatividade-limpar">Começar do zero</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CAF-000168 (CA31): privacidade sem sair do Totem -->
+  <div id="totem-modal-privacidade" class="totem-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="totem-privacidade-title">
+    <div class="totem-modal">
+      <div class="totem-modal__header">
+        <h3 class="totem-modal__title" id="totem-privacidade-title">Privacidade</h3>
+        <button type="button" class="totem-modal__close" id="btn-close-privacidade-modal" aria-label="Fechar privacidade">✕</button>
+      </div>
+      <div class="totem-modal__body">
+        <div id="totem-privacidade-texto" class="totem-privacidade">
+          <p>No autoatendimento pedimos apenas o seu primeiro nome, para chamar sua senha, além dos itens e das observações do pedido.</p>
+          <p>Os dados são usados para preparar e cobrar o pedido (Lei 13.709/2018 — LGPD). Não vendemos dados pessoais.</p>
+        </div>
+        <p>Para pedir cópia ou exclusão dos seus dados, fale no caixa ou acesse cafeteriadoteatro.com.br/privacidade.html no seu celular.</p>
+      </div>
+      <div class="totem-modal__footer">
+        <button type="button" class="totem-btn totem-btn--primary btn--full" id="btn-totem-privacidade-voltar">← Voltar ao pedido</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="totem-toast" class="totem-toast hidden" aria-hidden="true"></div>
+  <div id="totem-print-area" class="totem-print-area" aria-hidden="true"></div>
 
   <!-- Scripts -->
   <script crossorigin="anonymous" integrity="sha384-gnyZit14c5lnGcarmA166QQjjJXpucw25ogZXuwH3HxxY904zHkBqmxVpelsPorb" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
@@ -386,6 +468,7 @@
   <script type="module" src="js/utils/smart-search.js"></script>
   <script type="module" src="js/utils/error-reporter.js"></script>
   <script type="module" src="js/utils/alergenicos.js"></script>
+  <script type="module" src="js/utils/opcoes-produto.js"></script>
   <script type="module" src="js/utils/sugestoes.js"></script>
   <script src="js/totem.js"></script>
   <script defer src="js/sw-register.js"></script>

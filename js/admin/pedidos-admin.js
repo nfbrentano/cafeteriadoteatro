@@ -2,6 +2,11 @@
  * js/admin/pedidos-admin.js
  * Lógica para listagem, gestão e métricas de pedidos na tela de Admin.
  */
+import { escapeCSV } from '../utils/csv-export.js';
+import { hojeSP, inicioDoDiaSP } from '../utils/datas-sp.js';
+import { renderizarPaginacao } from '../utils/paginacao.js';
+import { descreverOpcoes, linhaOpcoesHtml } from '../utils/opcoes-produto.js';
+
 (function() {
   if (!window.escapeHtml) {
     window.escapeHtml = function(unsafe) {
@@ -57,19 +62,27 @@
 
   // Modal
   const modalOverlay = document.getElementById('modal-pedido-overlay');
-  const btnClose = document.getElementById('modal-pedido-close');
-  const btnCancel = document.getElementById('modal-pedido-cancel');
   const modalBody = document.getElementById('modal-pedido-body');
 
   let realtimeChannel = null;
 
+  // CAF-000139: lista paginada no servidor; exportação em lotes
+  const POR_PAGINA = 50;
+  const LOTE_EXPORTACAO = 1000;
+  const paginacao = document.getElementById('pedidos-paginacao');
+  let paginaAtual = 0;
+  let sequenciaCarga = 0;
+
   function openModal() {
-    modalOverlay.style.display = 'flex';
+    const ui = window.cafeteriaAdmin;
+    if (ui?.openModal) ui.openModal(modalOverlay.id);
+    else modalOverlay.classList.add('open');
   }
   function closeModal() {
-    modalOverlay.style.display = 'none';
+    const ui = window.cafeteriaAdmin;
+    if (ui?.closeModal) ui.closeModal(modalOverlay.id);
+    else modalOverlay.classList.remove('open');
   }
-  [btnClose, btnCancel].forEach(el => el && el.addEventListener('click', closeModal));
 
   // Utils
   function formatStatus(status) {
@@ -100,14 +113,14 @@
   }
 
   async function updateKPIs() {
-    // Buscar todos os pedidos de hoje para calcular métricas
-    const hojeStart = new Date();
-    hojeStart.setHours(0, 0, 0, 0);
+    // Buscar todos os pedidos de hoje (dia de São Paulo) para calcular métricas
+    const hojeStart = inicioDoDiaSP(hojeSP());
 
-    const { data: pedidosHoje, error } = await window.cafeteriaSupabase
+    const { data: pedidosHoje, error } = await window.cafeteriaDB.buscarEmLotes(() => window.cafeteriaSupabase
       .from('pedidos')
-      .select('id, total, status, created_at')
-      .gte('created_at', hojeStart.toISOString());
+      .select('id, total, status, created_at', { count: 'exact' })
+      .gte('created_at', hojeStart)
+      .order('id', { ascending: true }));
 
     // Buscar pedidos abertos gerais
     const { count: abertosCount } = await window.cafeteriaSupabase
@@ -128,18 +141,22 @@
     }
   }
 
-  function buildPedidosQuery() {
-    let query = window.cafeteriaSupabase
-      .from('pedidos')
-      .select(`
+  const COLUNAS_PEDIDO = `
         *,
         pedido_itens (
           *,
           pedido_item_adicionais (*),
+          pedido_item_opcoes (*),
           pedido_item_sabores (*)
         )
-      `)
-      .order('created_at', { ascending: false });
+      `;
+
+  function buildPedidosQuery({ colunas = COLUNAS_PEDIDO, opcoes = { count: 'exact' } } = {}) {
+    let query = window.cafeteriaSupabase
+      .from('pedidos')
+      .select(colunas, opcoes)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false });
 
     // Filtro Período (CAF-000080: Sempre ancorado em America/Sao_Paulo)
     const periodoVal = filterPeriodo ? filterPeriodo.value : 'hoje';
@@ -202,52 +219,71 @@
       }
     }
 
+    // Busca no servidor (a lista é paginada). Caracteres que a sintaxe do
+    // .or() reserva viram "_", o curinga de um caractere do ILIKE.
+    const termoBusca = (filterBusca ? filterBusca.value : '').trim().toLowerCase();
+    if (termoBusca) {
+      const termo = termoBusca.replace(/[",()\\%*:]/g, '_');
+      const condicoes = [`cliente_nome.ilike.%${termo}%`, `mesa_codigo.ilike.%${termo}%`];
+      const numero = termoBusca.replace(/^#/, '');
+      if (/^\d{1,9}$/.test(numero)) condicoes.push(`numero_pedido.eq.${numero}`);
+      query = query.or(condicoes.join(','));
+    }
+
     return { query, inicio, fim };
   }
 
-  function escapeCSV(val) {
-    if (window.escapeCSV) return window.escapeCSV(val, ';');
-    if (val === null || val === undefined) return '""';
-    const str = String(val);
-    const starts = ['=', '+', '-', '@', '\t', '\r'].some(c => str.startsWith(c));
-    const num = typeof val === 'number' || /^[+-]?\d+(?:[.,]\d+)?$/.test(str.trim());
-    const clean = (starts && !num) ? "'" + str : str;
-    if (clean.includes(';') || clean.includes('"') || clean.includes('\n') || clean.includes('\r')) {
-      return `"${clean.replace(/"/g, '""')}"`;
-    }
-    return clean;
+  // inicio e fim chegam como texto ISO; o nome do arquivo usa o dia de São Paulo
+  function formatDateFile(d) {
+    return hojeSP(new Date(d));
   }
 
-  function formatDateFile(d) {
-    return d.toISOString().split('T')[0];
+  function mostrarPaginacao(total) {
+    renderizarPaginacao(paginacao, {
+      pagina: paginaAtual,
+      porPagina: POR_PAGINA,
+      total,
+      rotulo: 'pedidos',
+      aoMudar: (destino) => {
+        paginaAtual = destino;
+        loadPedidos();
+      }
+    });
   }
 
   async function loadPedidos() {
+    const sequencia = ++sequenciaCarga;
     tbody.innerHTML = '<tr><td colspan="10" class="text-center">Carregando pedidos...</td></tr>';
     
     updateKPIs();
 
-    const { query } = buildPedidosQuery();
+    const de = paginaAtual * POR_PAGINA;
+    const { data, error, count } = await buildPedidosQuery().query.range(de, de + POR_PAGINA - 1);
 
-    const { data, error } = await query;
+    // Resposta de um filtro ou página que o usuário já abandonou
+    if (sequencia !== sequenciaCarga) return;
 
     if (error) {
-      tbody.innerHTML = `<tr><td colspan="10" class="text-center" style="color:red;">Erro: ${error.message}</td></tr>`;
+      // Página além do fim (pedidos saíram do filtro): volta ao começo
+      if (error.code === 'PGRST103' && paginaAtual > 0) {
+        paginaAtual = 0;
+        return loadPedidos();
+      }
+      tbody.innerHTML = `<tr><td colspan="10" class="text-center" style="color:red;">Erro: ${window.escapeHtml(error.message)}</td></tr>`;
+      mostrarPaginacao(0);
       return;
     }
 
-    let pedidosLista = data || [];
-    const termoBusca = (filterBusca ? filterBusca.value : '').trim().toLowerCase();
-    if (termoBusca) {
-      pedidosLista = pedidosLista.filter(p =>
-        (p.cliente_nome && p.cliente_nome.toLowerCase().includes(termoBusca)) ||
-        (p.mesa_codigo && p.mesa_codigo.toLowerCase().includes(termoBusca)) ||
-        (String(p.numero_pedido || p.id).includes(termoBusca))
-      );
+    const pedidosLista = data || [];
+    const total = typeof count === 'number' ? count : de + pedidosLista.length;
+    if (pedidosLista.length === 0 && paginaAtual > 0) {
+      paginaAtual = Math.max(0, Math.ceil(total / POR_PAGINA) - 1);
+      return loadPedidos();
     }
+    mostrarPaginacao(total);
 
     if (pedidosLista.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="10" class="text-center" style="color:#888; padding:24px;">Nenhum pedido encontrado para os filtros selecionados.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" class="text-center" style="color:var(--admin-text-sub); padding:24px;">Nenhum pedido encontrado para os filtros selecionados.</td></tr>';
       return;
     }
 
@@ -260,23 +296,23 @@
       let statusExtra = '';
       if (pedido.status === 'cancelado') {
         const cancelador = pedido.cancelado_por_nome ? ` por ${window.escapeHtml(pedido.cancelado_por_nome)}` : '';
-        const motivo = pedido.motivo_cancelamento ? `<div style="font-size:11px; color:#c62828; margin-top:3px; max-width:180px; line-height:1.2;">↳ Motivo: ${window.escapeHtml(pedido.motivo_cancelamento)}</div>` : '';
-        statusExtra = `<div style="font-size:10px; color:#888; margin-top:2px;">${cancelador}</div>${motivo}`;
+        const motivo = pedido.motivo_cancelamento ? `<div style="font-size:11px; color:var(--danger); margin-top:3px; max-width:180px; line-height:1.2;">↳ Motivo: ${window.escapeHtml(pedido.motivo_cancelamento)}</div>` : '';
+        statusExtra = `<div style="font-size:10px; color:var(--admin-text-sub); margin-top:2px;">${cancelador}</div>${motivo}`;
       }
 
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td><strong>#${pedido.numero_pedido || pedido.id}</strong></td>
         <td><span style="font-weight:bold; font-size:14px;">${window.escapeHtml(pedido.mesa_codigo)}</span></td>
-        <td>${pedido.cliente_nome ? window.escapeHtml(pedido.cliente_nome) : '<span style="color:#aaa;">—</span>'}</td>
+        <td>${pedido.cliente_nome ? window.escapeHtml(pedido.cliente_nome) : '<span style="color:var(--admin-text-sub);">—</span>'}</td>
         <td>${qtdItens} un</td>
         <td><strong style="color:var(--admin-primary, #C07F43);">R$ ${total}</strong></td>
         <td>${formatPagamento(pedido.forma_pagamento, pedido.status_pagamento)}</td>
         <td>${formatStatus(pedido.status)}${statusExtra}</td>
         <td>${pedido.criado_por_nome ? window.escapeHtml(pedido.criado_por_nome) : '—'}</td>
-        <td style="font-size:12px; color:#555;">${dataCriacao}</td>
+        <td style="font-size:12px; color:var(--admin-text-dim);">${dataCriacao}</td>
         <td class="table-actions">
-          <button class="btn btn--outline-dark btn-small btn-detalhes" title="Ver Detalhes">👁️</button>
+          <button aria-label="Ver detalhes do pedido ${pedido.numero_pedido || pedido.id}" class="btn btn--outline-dark btn-small btn-detalhes" title="Ver Detalhes">👁️</button>
         </td>
       `;
       
@@ -298,7 +334,7 @@
         let adicHtml = '';
         if (item.pedido_item_adicionais && item.pedido_item_adicionais.length > 0) {
           adicHtml = item.pedido_item_adicionais.map(ad => 
-            `<div style="font-size:12px; color:#666; margin-left:14px;">+ ${window.escapeHtml(ad.nome_adicional)}</div>`
+            `<div style="font-size:12px; color:#666; margin-left:14px;">+ ${window.escapeHtml(ad.nome || ad.nome_adicional)}</div>`
           ).join('');
         }
 
@@ -306,6 +342,8 @@
         if (item.pedido_item_sabores && item.pedido_item_sabores.length === 2) {
           saboresHtml = `<div style="font-size:12px; color:#555; margin-left:14px;">½ ${window.escapeHtml(item.pedido_item_sabores[0].nome)} / ½ ${window.escapeHtml(item.pedido_item_sabores[1].nome)}</div>`;
         }
+        
+        const opcoesHtml = linhaOpcoesHtml(item.pedido_item_opcoes, window.escapeHtml);
         
         let descHtml = '';
         if (item.desconto > 0) {
@@ -333,7 +371,8 @@
             </div>
             <div ${cancelClass}>
               ${saboresHtml}
-              ${adicHtml}
+              ${opcoesHtml}
+            ${adicHtml}
               ${descHtml}
               ${obsItem}
             </div>
@@ -399,7 +438,7 @@
     btnsCancelarItem.forEach(btn => {
       btn.addEventListener('click', async (e) => {
         const itemId = e.target.getAttribute('data-item-id');
-        const motivo = await (window.cafeteriaAdmin?.prompt || window.admin?.prompt)({
+        const motivo = await window.cafeteriaAdmin.prompt({
           title: 'Cancelar Item do Pedido',
           msg: 'Motivo do cancelamento:',
           options: ['Cliente desistiu', 'Lançado errado', 'Em falta'],
@@ -411,19 +450,19 @@
         btn.textContent = 'Cancelando...';
 
         try {
-          const { data, error } = await window.cafeteriaSupabase.rpc('cancelar_item', {
+          const { error } = await window.cafeteriaSupabase.rpc('cancelar_item', {
             p_item_id: itemId,
             p_motivo: motivo
           });
 
           if (error) throw error;
           
-          (window.cafeteriaAdmin?.toast || window.admin?.toast)?.('Sucesso', 'Item cancelado com sucesso!', 'success');
+          window.cafeteriaAdmin?.toast?.('Sucesso', 'Item cancelado com sucesso!', 'success');
           closeModal();
           loadPedidos();
         } catch (err) {
           console.error(err);
-          (window.cafeteriaAdmin?.toast || window.admin?.toast)?.('Erro', 'Erro ao cancelar item: ' + err.message, 'error');
+          window.cafeteriaAdmin?.toast?.('Erro', 'Erro ao cancelar item: ' + err.message, 'error');
           btn.disabled = false;
           btn.innerHTML = '✕ Cancelar Item';
         }
@@ -433,7 +472,7 @@
     const btnCancelar = modalBody.querySelector('#btn-cancelar-pedido');
     if (btnCancelar) {
       btnCancelar.addEventListener('click', async () => {
-        const motivo = await (window.cafeteriaAdmin?.prompt || window.admin?.prompt)({
+        const motivo = await window.cafeteriaAdmin.prompt({
           title: `Cancelar Pedido #${pedido.numero_pedido || pedido.id}`,
           msg: 'Informe o motivo do cancelamento do pedido (obrigatório):',
           options: ['Cliente desistiu', 'Pedido duplicado', 'Erro de lançamento'],
@@ -442,7 +481,7 @@
         if (motivo === null) return;
         const motivoTrimmed = motivo.trim();
         if (!motivoTrimmed) {
-          (window.cafeteriaAdmin?.toast || window.admin?.toast)?.('Aviso', 'É obrigatório informar o motivo do cancelamento.', 'warn');
+          window.cafeteriaAdmin?.toast?.('Aviso', 'É obrigatório informar o motivo do cancelamento.', 'warn');
           return;
         }
 
@@ -465,11 +504,11 @@
           .eq('id', pedido.id);
           
         if (error) {
-          (window.cafeteriaAdmin?.toast || window.admin?.toast)?.('Erro', 'Erro ao cancelar: ' + error.message, 'error');
+          window.cafeteriaAdmin?.toast?.('Erro', 'Erro ao cancelar: ' + error.message, 'error');
           btnCancelar.disabled = false;
           btnCancelar.textContent = 'Cancelar Pedido';
         } else {
-          if (window.showToast) window.showToast('Pedido cancelado com sucesso.');
+          window.cafeteriaAdmin?.toast?.('Sucesso', 'Pedido cancelado com sucesso.', 'success');
           closeModal();
           loadPedidos();
         }
@@ -647,12 +686,21 @@
   });
 
   // Eventos
+  function refiltrar() {
+    paginaAtual = 0;
+    loadPedidos();
+  }
+  let buscaTimeout = null;
+
   if (btnRefresh) btnRefresh.addEventListener('click', loadPedidos);
-  if (filterStatus) filterStatus.addEventListener('change', loadPedidos);
-  if (filterPeriodo) filterPeriodo.addEventListener('change', loadPedidos);
-  if (filterPagamento) filterPagamento.addEventListener('change', loadPedidos);
-  if (filterUsuario) filterUsuario.addEventListener('change', loadPedidos);
-  if (filterBusca) filterBusca.addEventListener('input', loadPedidos);
+  if (filterStatus) filterStatus.addEventListener('change', refiltrar);
+  if (filterPeriodo) filterPeriodo.addEventListener('change', refiltrar);
+  if (filterPagamento) filterPagamento.addEventListener('change', refiltrar);
+  if (filterUsuario) filterUsuario.addEventListener('change', refiltrar);
+  if (filterBusca) filterBusca.addEventListener('input', () => {
+    clearTimeout(buscaTimeout);
+    buscaTimeout = setTimeout(refiltrar, 300);
+  });
 
   // Expor init
   window.initAdminPedidos = () => {
@@ -665,12 +713,52 @@
   const btnExportPedidos = document.getElementById('btn-export-pedidos');
   const btnExportItens = document.getElementById('btn-export-itens');
 
+  /** Avisa o total, busca em lotes e mostra o progresso no botão. */
+  async function buscarPedidosParaExportar(botao) {
+    const admin = window.cafeteriaAdmin;
+    const falhar = () => {
+      admin.toast('Erro', 'Não foi possível buscar dados para exportação', 'error');
+      return null;
+    };
+    // Pedidos criados durante a exportação não deslocam os lotes
+    const ate = new Date().toISOString();
+    const rotulo = botao.innerHTML;
+    const numero = (v) => v.toLocaleString('pt-BR');
+    botao.disabled = true;
+    try {
+      const contagem = buildPedidosQuery({ colunas: 'id', opcoes: { count: 'exact', head: true } });
+      const { error: erroContagem, count } = await contagem.query.lte('created_at', ate);
+      if (erroContagem) return falhar();
+      const temTotal = typeof count === 'number';
+      if (temTotal) admin.toast('Exportação', `Exportando ${numero(count)} pedido(s)...`, 'info');
+
+      const { inicio, fim } = contagem;
+      const { data, error } = await window.cafeteriaDB.buscarEmLotes(
+        () => buildPedidosQuery().query.lte('created_at', ate),
+        {
+          lote: LOTE_EXPORTACAO,
+          aoProgredir: (feitos, total) => {
+            botao.textContent = `Exportando ${numero(feitos)} de ${numero(total ?? feitos)}...`;
+          }
+        }
+      );
+      if (error || !data) return falhar();
+      return { data, inicio, fim };
+    } catch (err) {
+      console.error('Erro na exportação:', err);
+      return falhar();
+    } finally {
+      botao.disabled = false;
+      botao.innerHTML = rotulo;
+    }
+  }
+
   if (btnExportPedidos) {
     btnExportPedidos.addEventListener('click', async () => {
-      const admin = window.cafeteriaAdmin || window.admin;
-      const { query, inicio, fim } = buildPedidosQuery();
-      const { data, error } = await query;
-      if (error || !data) return admin.toast('Erro', 'Não foi possível buscar dados para exportação', 'error');
+      const admin = window.cafeteriaAdmin;
+      const resultado = await buscarPedidosParaExportar(btnExportPedidos);
+      if (!resultado) return;
+      const { data, inicio, fim } = resultado;
       
       const linhas = [];
       // Cabeçalho: nº, data/hora, mesa, status, pagamento, total
@@ -694,15 +782,16 @@
 
       const fileName = `pedidos_${formatDateFile(inicio)}_a_${formatDateFile(fim)}.csv`;
       admin.downloadCSV(fileName, linhas.join('\n'));
+      admin.toast?.('Sucesso', 'Arquivo CSV exportado.', 'success');
     });
   }
 
   if (btnExportItens) {
     btnExportItens.addEventListener('click', async () => {
-      const admin = window.cafeteriaAdmin || window.admin;
-      const { query, inicio, fim } = buildPedidosQuery();
-      const { data, error } = await query;
-      if (error || !data) return admin.toast('Erro', 'Não foi possível buscar dados para exportação', 'error');
+      const admin = window.cafeteriaAdmin;
+      const resultado = await buscarPedidosParaExportar(btnExportItens);
+      if (!resultado) return;
+      const { data, inicio, fim } = resultado;
       
       const linhas = [];
       // Cabeçalho: nº do pedido, produto, quantidade, preço, adicionais, desconto, cortesia, cancelado
@@ -716,7 +805,8 @@
             const desc = Number(item.desconto || 0).toFixed(2).replace('.', ',');
             const adds = (item.pedido_item_adicionais || []).map(a => `${a.nome} (+R$ ${Number(a.preco).toFixed(2).replace('.',',')})`).join(' | ');
             const sabs = (item.pedido_item_sabores || []).map(s => s.nome).join(' | ');
-            const prodStr = item.produto_nome + (sabs ? ` [${sabs}]` : '');
+            const opcs = descreverOpcoes(item.pedido_item_opcoes);
+            const prodStr = item.nome_produto + (opcs ? ` (${opcs})` : '') + (sabs ? ` [${sabs}]` : '');
 
             linhas.push([
               escapeCSV(num),
@@ -725,9 +815,9 @@
               escapeCSV(preco),
               escapeCSV(adds),
               escapeCSV(desc),
-              escapeCSV(item.cortesia ? 'Sim' : 'Não'),
+              escapeCSV(item.cortesia_de_item_id ? 'Sim' : 'Não'),
               escapeCSV(item.cancelado ? 'Sim' : 'Não'),
-              escapeCSV(item.observacao || '')
+              escapeCSV(item.observacoes || '')
             ].join(';'));
           });
         }
@@ -735,6 +825,7 @@
 
       const fileName = `itens_pedidos_${formatDateFile(inicio)}_a_${formatDateFile(fim)}.csv`;
       admin.downloadCSV(fileName, linhas.join('\n'));
+      admin.toast?.('Sucesso', 'Arquivo CSV exportado.', 'success');
     });
   }
 

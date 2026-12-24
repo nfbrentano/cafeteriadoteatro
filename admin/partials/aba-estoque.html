@@ -9,6 +9,7 @@
             <button class="btn btn--secondary" id="btn-estoque-lista-compras" title="Lista de compras e reposição por fornecedor">📋 Lista de Compras</button>
             <button class="btn btn--ghost" id="btn-estoque-exportar-csv" title="Exportar inventário completo para CSV">📄 Exportar Inventário</button>
             <button class="btn btn--ghost" id="btn-estoque-exportar-perdas" title="Exportar relatório de perdas para CSV">🗑️ Exportar Perdas</button>
+            <button class="btn btn--secondary" id="btn-estoque-importar-nfe" title="Entrada pelo XML da NF-e de compra">📥 Importar NF-e (XML)</button>
             <button class="btn btn--secondary" id="btn-estoque-movimentar" title="Registrar Entrada, Ajuste ou Perda">⚡ Movimentar</button>
             <button class="btn btn--primary" id="btn-novo-estoque-item">+ Novo Item</button>
           </div>
@@ -66,7 +67,7 @@
         </div>
 
         <div class="table-wrap">
-          <table>
+          <table data-cards>
             <thead>
               <tr>
                 <th>Item / Insumo</th>
@@ -74,7 +75,7 @@
                 <th>Saldo Atual</th>
                 <th>Estoque Mínimo</th>
                 <th>Custo Médio</th>
-                <th>Próxima Validade</th>
+                <th>Valor Total</th>
                 <th>Status</th>
                 <th>Ações</th>
               </tr>

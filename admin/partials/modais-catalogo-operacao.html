@@ -6,7 +6,7 @@
   <div class="modal" id="modal-produto">
     <div class="modal__header">
       <span class="modal__title" id="modal-produto-title">Novo Produto</span>
-      <button class="modal__close" id="modal-produto-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-produto-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
       <form id="form-produto" novalidate>
@@ -231,7 +231,7 @@
                   <th class="adm-s-279"></th>
                 </tr>
               </thead>
-              <tbody id="ficha-insumos-body">
+              <tbody id="ficha-insumos-body" data-dirty-track>
                 <tr><td class="adm-s-280" colspan="5">Nenhum insumo na ficha técnica.</td></tr>
               </tbody>
             </table>
@@ -247,9 +247,31 @@
             </div>
             <button type="button" class="btn btn--secondary btn--sm" id="btn-add-combo-grupo">+ Adicionar Grupo</button>
           </div>
-          <div class="adm-s-283" id="combo-grupos-container">
+          <div class="adm-s-283" id="combo-grupos-container" data-dirty-track>
             <!-- Renderizado dinamicamente pelo JS -->
           </div>
+        </div>
+
+        <!-- GRUPOS DE OPÇÕES (CAF-000143) -->
+        <div class="field adm-s-281" id="field-produto-opcoes">
+          <div class="adm-s-282">
+            <div>
+              <span class="field__label adm-s-265">Grupos de opções (tamanho, leite, temperatura...)</span>
+              <div class="hint adm-s-098">O cliente escolhe antes de adicionar. Sem grupos, o produto é pedido como hoje.</div>
+            </div>
+            <button type="button" class="btn btn--secondary btn--sm" id="btn-add-opcao-grupo">+ Grupo de opções</button>
+          </div>
+          <div class="opc-adm-linha">
+            <select class="field__input opc-adm-nome" id="opc-copiar-origem" aria-label="Produto de origem da cópia">
+              <option value="">Copiar grupos de outro produto...</option>
+            </select>
+            <button type="button" class="btn btn--ghost btn--sm" id="btn-copiar-opcoes">Copiar</button>
+          </div>
+          <div class="adm-s-283" id="opc-grupos-lista" data-dirty-track></div>
+          <details class="opc-adm-previa">
+            <summary>Prévia do que o cliente vê</summary>
+            <div id="opc-previa"></div>
+          </details>
         </div>
 
         <!-- ENCOMENDAS / PEDIDO ONLINE (CAF-000038) -->
@@ -302,7 +324,7 @@
       </form>
     </div>
     <div class="modal__footer">
-      <button class="btn btn--ghost" id="modal-produto-cancel">Cancelar</button>
+      <button class="btn btn--ghost" id="modal-produto-cancel" data-modal-close>Cancelar</button>
       <button class="btn btn--primary" id="btn-salvar-produto">
         Salvar Produto
       </button>
@@ -318,7 +340,7 @@
   <div class="modal" id="modal-cat">
     <div class="modal__header">
       <span class="modal__title" id="modal-cat-title">Nova Categoria</span>
-      <button class="modal__close" id="modal-cat-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-cat-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
       <form id="form-categoria" novalidate>
@@ -463,7 +485,7 @@
       </form>
     </div>
     <div class="modal__footer">
-      <button class="btn btn--ghost" id="modal-cat-cancel">Cancelar</button>
+      <button class="btn btn--ghost" id="modal-cat-cancel" data-modal-close>Cancelar</button>
       <button class="btn btn--primary" id="btn-salvar-categoria">
         Salvar Categoria
       </button>
@@ -479,7 +501,7 @@
   <div class="modal" id="modal-promo">
     <div class="modal__header">
       <span class="modal__title" id="modal-promo-title">Nova Campanha</span>
-      <button class="modal__close" id="modal-promo-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-promo-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
       <form id="form-campanha" novalidate>
@@ -562,7 +584,7 @@
       </form>
     </div>
     <div class="modal__footer">
-      <button class="btn btn--ghost" id="modal-promo-cancel">Cancelar</button>
+      <button class="btn btn--ghost" id="modal-promo-cancel" data-modal-close>Cancelar</button>
       <button class="btn btn--primary" id="btn-salvar-promo">
         Salvar Campanha
       </button>
@@ -577,7 +599,7 @@
   <div class="modal" id="modal-adicional">
     <div class="modal__header">
       <h3 class="modal__title" id="modal-adicional-title">Novo Adicional</h3>
-      <button class="modal__close" id="modal-adicional-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-adicional-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
       <form id="form-adicional" class="form-grid">
@@ -619,7 +641,7 @@
       </form>
     </div>
     <div class="modal__footer">
-      <button class="btn btn--ghost" id="modal-adicional-cancel">Cancelar</button>
+      <button class="btn btn--ghost" id="modal-adicional-cancel" data-modal-close>Cancelar</button>
       <button class="btn btn--primary" id="btn-salvar-adicional">
         Salvar Adicional
       </button>
@@ -634,10 +656,10 @@
   <div class="modal" id="modal-mesa">
     <div class="modal__header">
       <span class="modal__title" id="modal-mesa-title">Nova Mesa</span>
-      <button class="modal__close" id="modal-mesa-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-mesa-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
-      <form id="form-mesa">
+      <form id="form-mesa" novalidate>
         <input type="hidden" id="mesa-id" />
         
         <div class="form-group">
@@ -660,8 +682,8 @@
       </form>
     </div>
     <div class="modal__footer">
-      <button class="btn btn--ghost" id="modal-mesa-cancel">Cancelar</button>
-      <button class="btn btn--primary" id="btn-salvar-mesa">Salvar Mesa</button>
+      <button class="btn btn--ghost" id="modal-mesa-cancel" data-modal-close>Cancelar</button>
+      <button class="btn btn--primary" id="btn-salvar-mesa" type="submit" form="form-mesa">Salvar Mesa</button>
     </div>
   </div>
 </div>
@@ -669,11 +691,11 @@
 <!-- ═══════════════════════════════════════════════════════════
      MODAL QR CODE DA MESA (CAF-000037)
 ════════════════════════════════════════════════════════════ -->
-<div class="modal-overlay adm-s-295" id="modal-qr-mesa-overlay" role="dialog" aria-modal="true" style="display:none;">
+<div class="modal-overlay adm-s-295" id="modal-qr-mesa-overlay" role="dialog" aria-modal="true" data-sem-rascunho>
   <div class="modal adm-s-296" id="modal-qr-mesa">
     <div class="modal__header">
       <span class="modal__title" id="modal-qr-mesa-title">🔳 QR Code da Mesa</span>
-      <button class="modal__close" id="modal-qr-mesa-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-qr-mesa-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body adm-s-297">
       <div class="adm-s-298" id="qr-code-display">
@@ -699,7 +721,7 @@
       </div>
     </div>
     <div class="modal__footer adm-s-305">
-      <button class="btn btn--ghost" id="modal-qr-mesa-cancel">Fechar</button>
+      <button class="btn btn--ghost" id="modal-qr-mesa-cancel" data-modal-close>Fechar</button>
     </div>
   </div>
 </div>
@@ -711,13 +733,13 @@
   <div class="modal adm-s-306" id="modal-pedido">
     <div class="modal__header">
       <span class="modal__title" id="modal-pedido-title">Detalhes do Pedido</span>
-      <button class="modal__close" id="modal-pedido-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-pedido-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body" id="modal-pedido-body">
       <!-- Injetado via JS -->
     </div>
     <div class="modal__footer">
-      <button class="btn btn--ghost" id="modal-pedido-cancel">Fechar</button>
+      <button class="btn btn--ghost" id="modal-pedido-cancel" data-modal-close>Fechar</button>
     </div>
   </div>
 </div>
@@ -729,7 +751,7 @@
   <div class="modal" id="modal-usuario">
     <div class="modal__header">
       <span class="modal__title" id="modal-usuario-title">Novo Usuário</span>
-      <button class="modal__close" id="modal-usuario-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-usuario-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
       <form id="form-usuario" novalidate>
@@ -779,7 +801,7 @@
       </form>
     </div>
     <div class="modal__footer">
-      <button class="btn btn--ghost" id="modal-usuario-cancel">Cancelar</button>
+      <button class="btn btn--ghost" id="modal-usuario-cancel" data-modal-close>Cancelar</button>
       <button class="btn btn--primary" id="btn-salvar-usuario">Salvar Usuário</button>
     </div>
   </div>
@@ -792,7 +814,7 @@
   <div class="modal adm-s-309" id="modal-cargo">
     <div class="modal__header">
       <span class="modal__title" id="modal-cargo-title">Novo Cargo</span>
-      <button class="modal__close" id="modal-cargo-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-cargo-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body adm-s-310">
       <form id="form-cargo" novalidate>
@@ -899,6 +921,10 @@
                 <span><strong>Clientes & Fiado</strong></span>
               </label>
               <label class="adm-s-318">
+                <input type="checkbox" class="cargo-perm-chk" value="admin.escala" />
+                <span><strong>Escala da Equipe</strong></span>
+              </label>
+              <label class="adm-s-318">
                 <input type="checkbox" class="cargo-perm-chk" id="chk-perm-admin-usuarios" value="admin.usuarios" />
                 <span><strong>Usuários & Cargos</strong></span>
               </label>
@@ -916,7 +942,7 @@
       </form>
     </div>
     <div class="modal__footer adm-s-325">
-      <button class="btn btn--ghost" id="modal-cargo-cancel" type="button">Cancelar</button>
+      <button class="btn btn--ghost" id="modal-cargo-cancel" data-modal-close type="button">Cancelar</button>
       <button class="btn btn--primary" id="btn-salvar-cargo" type="button">Salvar Cargo</button>
     </div>
   </div>
@@ -929,7 +955,7 @@
   <div class="modal adm-s-326" id="modal-pin-usuario">
     <div class="modal__header">
       <span class="modal__title" id="modal-pin-usuario-title">Definir PIN de Supervisor</span>
-      <button class="modal__close" id="modal-pin-usuario-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-pin-usuario-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
       <form id="form-pin-usuario" novalidate>
@@ -946,7 +972,7 @@
       </form>
     </div>
     <div class="modal__footer adm-s-329">
-      <button class="btn btn--ghost" id="modal-pin-usuario-cancel" type="button">Cancelar</button>
+      <button class="btn btn--ghost" id="modal-pin-usuario-cancel" data-modal-close type="button">Cancelar</button>
       <button class="btn btn--primary" id="btn-salvar-pin-usuario" type="button">Salvar PIN</button>
     </div>
   </div>
@@ -959,7 +985,7 @@
   <div class="modal" id="modal-promocao">
     <div class="modal__header">
       <span class="modal__title" id="modal-promocao-title">Nova Promoção</span>
-      <button class="modal__close" id="modal-promocao-close" aria-label="Fechar modal">✕</button>
+      <button class="modal__close" id="modal-promocao-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
       <form id="form-promocao" novalidate>
@@ -1017,7 +1043,7 @@
 
         <div class="field">
           <label class="field__label">Dias da Semana *</label>
-          <div class="adm-s-332">
+          <div class="adm-s-332" id="promo-dias" tabindex="-1">
             <label><input type="checkbox" class="promo-dia" value="0"> Dom</label>
             <label><input type="checkbox" class="promo-dia" value="1"> Seg</label>
             <label><input type="checkbox" class="promo-dia" value="2"> Ter</label>
@@ -1046,8 +1072,8 @@
       </form>
     </div>
     <div class="modal__footer">
-      <button class="btn btn--ghost" id="modal-promocao-cancel">Cancelar</button>
-      <button class="btn btn--primary" id="btn-salvar-promocao">Salvar Promoção</button>
+      <button class="btn btn--ghost" id="modal-promocao-cancel" data-modal-close>Cancelar</button>
+      <button class="btn btn--primary" id="btn-salvar-promocao" type="submit" form="form-promocao">Salvar Promoção</button>
     </div>
   </div>
 </div>
@@ -1059,7 +1085,7 @@
   <div class="modal" id="modal-movimento-caixa">
     <div class="modal__header">
       <span class="modal__title" id="modal-movimento-caixa-title">Novo Movimento</span>
-      <button class="modal__close" id="modal-movimento-caixa-close">✕</button>
+      <button class="modal__close" id="modal-movimento-caixa-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
       <form id="form-movimento-caixa" novalidate>
@@ -1075,7 +1101,7 @@
       </form>
     </div>
     <div class="modal__footer">
-      <button class="btn btn--ghost" id="modal-movimento-caixa-cancel">Cancelar</button>
+      <button class="btn btn--ghost" id="modal-movimento-caixa-cancel" data-modal-close>Cancelar</button>
       <button class="btn btn--primary" id="btn-salvar-movimento">Salvar</button>
     </div>
   </div>
@@ -1088,7 +1114,7 @@
   <div class="modal adm-s-306" id="modal-fechar-caixa">
     <div class="modal__header">
       <span class="modal__title" id="modal-fechar-caixa-title">Fechamento de Caixa</span>
-      <button class="modal__close" id="modal-fechar-caixa-close">✕</button>
+      <button class="modal__close" id="modal-fechar-caixa-close" data-modal-close aria-label="Fechar modal">✕</button>
     </div>
     <div class="modal__body">
       <div id="alerta-mesas-abertas" class="alert alert--warn adm-s-010" style="display:none;">
@@ -1162,12 +1188,12 @@
       </div>
     </div>
     <div class="modal__footer" id="fechar-caixa-footer-contagem">
-      <button class="btn btn--ghost" id="modal-fechar-caixa-cancel">Cancelar</button>
+      <button class="btn btn--ghost" id="modal-fechar-caixa-cancel" data-modal-close>Cancelar</button>
       <button class="btn btn--primary" id="btn-confirmar-fechar-caixa">Confirmar Fechamento</button>
     </div>
     <div class="modal__footer" id="fechar-caixa-footer-resultado" style="display:none;">
       <button class="btn btn--outline-dark" id="btn-imprimir-resumo-caixa">🖨️ Imprimir Resumo</button>
-      <button class="btn btn--primary" id="btn-concluir-fechar-caixa">Concluir</button>
+      <button class="btn btn--primary" id="btn-concluir-fechar-caixa" data-modal-close>Concluir</button>
     </div>
   </div>
 </div>

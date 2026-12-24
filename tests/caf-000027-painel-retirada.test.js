@@ -9,7 +9,9 @@ describe('CAF-000027 — Painel de senhas e retirada', () => {
   const retiradaJs = fs.readFileSync('js/retirada.js', 'utf8');
 
   it('CA01: retirada.html contém áreas para pedidos Prontos e Em Preparo', () => {
-    expect(retiradaHtml).toMatch(/prontos|preparo/i);
+    // CAF-000170 / CA08: antes da carga a tela não fala em "preparo"; o que importa são as áreas
+    expect(retiradaHtml).toContain('id="grid-preparando"');
+    expect(retiradaHtml).toContain('id="grid-pronto"');
   });
 
   it('CA02: filtra apenas pedidos do dia atual para exibição no painel de TV', () => {

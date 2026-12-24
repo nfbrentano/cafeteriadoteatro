@@ -9,11 +9,14 @@
       } catch {
         hero = JSON.parse(raw);
       }
-      if (hero && hero.image_url) {
-        document.documentElement.style.setProperty('--dynamic-hero-bg', 'url(' + hero.image_url + ')');
+      // CAF-000142: o cache guarda dado do banco, então passa pelo mesmo validador
+      const imagemHero = window.cafeteriaUrl?.css(hero?.image_url);
+      if (imagemHero) {
+        document.documentElement.style.setProperty('--dynamic-hero-bg', imagemHero);
       }
-      if (hero && hero.blur_data_url) {
-        document.documentElement.style.setProperty('--hero-blur-bg', 'url(' + hero.blur_data_url + ')');
+      const blur = window.cafeteriaUrl?.css(hero?.blur_data_url);
+      if (blur) {
+        document.documentElement.style.setProperty('--hero-blur-bg', blur);
       }
     }
   } catch(e) {}

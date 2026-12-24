@@ -5,11 +5,9 @@
 (function () {
   'use strict';
 
-  // Fallback em caso de falha TOTAL de conexão
-  const FALLBACK_DATA = {
-    categorias: [{ id: 'cafes', nome: 'Cafés', icone: '☕', ativo: true, ordem: 0, descricao: 'Nossos cafés especiais.' }],
-    produtos: [{ id: '1', nome: 'Café Espresso', preco: 5.0, categoria_id: 'cafes', ativo: true }]
-  };
+  // CAF-000142: todo dado do banco vira texto; imagens passam pelo validador de URL
+  const esc = (valor) => window.escapeHtml(valor);
+  const imagemSegura = (url) => window.cafeteriaUrl?.imagem(url) || '';
 
   let allCategorias = [];
   let allProdutos = [];
@@ -19,8 +17,56 @@
   let allPrecosFaixa = [];
   let espetaculoConfigCardapio = null;
   let daypartTimerId = null;
+  let cardapioRenderizado = false;
+  let erroDeCarga = false;
+  let dadosRenderizados = null;
 
-  async function loadAndRender() {
+  // CAF-000139: tabelas exibidas pelo catálogo
+  const TABELAS_CARDAPIO = [
+    'categorias', 'produtos', 'adicionais', 'adicional_vinculos', 'promocoes', 'promocao_itens',
+    'faixas_horario', 'produto_precos_faixa', 'configuracoes_sistema'
+  ];
+
+  // CAF-000169 (RF09): no máximo 10 s de espera antes de oferecer "Tentar novamente"
+  const LIMITE_CATALOGO_MS = 7000;
+  const LIMITE_ESPETACULO_MS = 2500;
+
+  function comLimite(promise, ms) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('timeout')), ms);
+      Promise.resolve(promise).then(
+        (v) => { clearTimeout(timer); resolve(v); },
+        (e) => { clearTimeout(timer); reject(e); }
+      );
+    });
+  }
+
+  function exibirErroCarga(root, nav) {
+    erroDeCarga = true;
+    if (nav) nav.innerHTML = '';
+    if (!root) return;
+    root.innerHTML = `
+      <div class="container text-center cardapio-erro-carga" role="alert" style="padding:60px 16px;">
+        <h3>Não foi possível carregar o cardápio.</h3>
+        <p style="color:var(--caramelo); margin:12px 0 20px;">Verifique sua conexão e tente novamente.</p>
+        <button type="button" class="btn btn--primary" id="btn-recarregar-cardapio" style="min-height:48px;">Tentar novamente</button>
+      </div>
+    `;
+    root.querySelector('#btn-recarregar-cardapio').addEventListener('click', recarregarCatalogo);
+  }
+
+  async function recarregarCatalogo() {
+    erroDeCarga = false;
+    const root = document.getElementById('cardapio-root');
+    if (root) {
+      root.innerHTML = '<div class="container" style="padding:100px 0; text-align:center;"><div class="loading-spinner"></div><p style="margin-top:20px;">Carregando delícias…</p></div>';
+    }
+    await loadAndRender();
+    if (cardapioRenderizado) document.dispatchEvent(new Event('cardapio:catalogo-carregado'));
+  }
+
+  // soSeMudou: não redesenha a lista quando a releitura trouxe os mesmos dados
+  async function loadAndRender({ soSeMudou = false } = {}) {
     // Se o PDF estiver ativo, não faz nada
     if (window.cafeteriaPdfActive) {
       console.log('[dynamic] PDF ativo detectado. Abortando carga de itens individuais.');
@@ -31,23 +77,25 @@
     const nav = document.getElementById('dyn-cat-nav');
 
     try {
-      const [cats, prods, promosData, faixasData, precosData] = await Promise.all([
+      if (!window.cafeteriaSupabase) throw new Error('Supabase indisponível');
+
+      const [cats, prods, promosData, faixasData, precosData] = await comLimite(Promise.all([
         window.cafeteriaDB.categories.all(),
         window.cafeteriaDB.products.all(),
         window.cafeteriaDB.promocoesCardapio ? window.cafeteriaDB.promocoesCardapio.all() : [],
         window.cafeteriaDB.faixasHorario ? window.cafeteriaDB.faixasHorario.all() : [],
         window.cafeteriaDB.faixasHorario ? window.cafeteriaDB.faixasHorario.precosAll() : []
-      ]);
+      ]), LIMITE_CATALOGO_MS);
 
       allFaixasHorario = faixasData || [];
       allPrecosFaixa = precosData || [];
 
       if (window.cafeteriaSupabase) {
         try {
-          const { data: espRows } = await window.cafeteriaSupabase
+          const { data: espRows } = await comLimite(window.cafeteriaSupabase
             .from('configuracoes_sistema')
             .select('chave, valor')
-            .in('chave', ['espetaculo_ativo', 'espetaculo_nome', 'espetaculo_data', 'espetaculo_horario_intervalo']);
+            .in('chave', ['espetaculo_ativo', 'espetaculo_nome', 'espetaculo_data', 'espetaculo_horario_intervalo']), LIMITE_ESPETACULO_MS);
           const cfg = {};
           (espRows || []).forEach(r => {
             cfg[r.chave] = typeof r.valor === 'string' ? r.valor.replace(/^"|"$/g, '') : r.valor;
@@ -55,6 +103,12 @@
           espetaculoConfigCardapio = cfg;
         } catch (_) { }
       }
+
+      const dados = JSON.stringify([
+        cats, prods, promosData, faixasData, precosData, espetaculoConfigCardapio, window.datasSP?.hojeSP?.()
+      ]);
+      if (soSeMudou && cardapioRenderizado && dados === dadosRenderizados) return false;
+      dadosRenderizados = dados;
 
       // Processa Promoções (CAF-000080: Fuso America/Sao_Paulo sem distorção UTC)
       const currentDayOfWeek = (window.datasSP && window.datasSP.diaSemanaSP)
@@ -101,6 +155,9 @@
         produtos: allProdutos
       };
 
+      cardapioRenderizado = true;
+      erroDeCarga = false;
+
       if (data.categorias.length === 0) {
         root.innerHTML = `<div class="container text-center" style="padding:100px 0"><h3>Opa! O cardápio está em manutenção.</h3><p>Volte em instantes.</p></div>`;
         return;
@@ -117,13 +174,16 @@
           aplicarFiltrosCardapio();
         }, 60000);
       }
+      return true;
     } catch (err) {
       console.error('Erro na carga dinâmica:', err);
-      // Opcional: carregar do cache se falhar
+      // Uma recarga que falha não apaga a lista que já está na tela
+      if (!cardapioRenderizado) exibirErroCarga(root, nav);
     }
   }
 
   function aplicarFiltrosCardapio() {
+    if (erroDeCarga) return;
     const inputBusca = document.getElementById('input-busca-cardapio');
     const termo = inputBusca ? inputBusca.value : '';
     filtrarCardapio(termo);
@@ -303,8 +363,8 @@
   function renderNav(cats, container) {
     if (!container) return;
     container.innerHTML = cats.map((c, i) => `
-      <button class="cat-nav__btn ${i === 0 ? 'active' : ''}" data-cat="${c.id}">
-        <span class="cat-nav__icon">${c.icone}</span> ${c.nome}
+      <button class="cat-nav__btn ${i === 0 ? 'active' : ''}" data-cat="${esc(c.id)}">
+        <span class="cat-nav__icon">${esc(c.icone || '☕')}</span> ${esc(c.nome)}
       </button>
     `).join('');
 
@@ -314,7 +374,8 @@
         const targetId = btn.dataset.cat;
         const targetEl = document.getElementById(targetId);
         if (targetEl) {
-          const offset = 120; // Compensar sticky nav
+          const faixaTopo = parseFloat(document.documentElement.style.getPropertyValue('--altura-faixa-topo')) || 0;
+          const offset = 120 + faixaTopo; // Compensar sticky nav e faixa da mesa
           window.scrollTo({
             top: targetEl.offsetTop - offset,
             behavior: 'smooth'
@@ -336,21 +397,20 @@
       if (catProducts.length === 0) return '';
 
       const isCombo = cat.id === 'combos' || cat.nome.toLowerCase().includes('combo');
-      const isEspecial = cat.id === 'especiais' || cat.nome.toLowerCase().includes('especial');
 
       const gridClass = isCombo ? 'combo-grid' : 'produto-grid';
       const sectionClass = isCombo ? 'cat-section section--dark' : 'cat-section';
 
       return `
-        <section class="${sectionClass}" id="${cat.id}">
+        <section class="${sectionClass}" id="${esc(cat.id)}">
           <div class="container">
             <div class="cat-section__header fade-in">
               <div class="cat-section__title-group">
-                <div class="cat-section__icon">${cat.icone}</div>
-                <h2 class="cat-section__title ${isCombo ? 'section-title--light' : ''}">${cat.nome}</h2>
+                <div class="cat-section__icon">${esc(cat.icone || '☕')}</div>
+                <h2 class="cat-section__title ${isCombo ? 'section-title--light' : ''}">${esc(cat.nome)}</h2>
               </div>
               <p class="cat-section__description" ${isCombo ? 'style="color:rgba(237,224,196,0.6)"' : ''}>
-                ${cat.descricao || ''}
+                ${esc(cat.descricao || '')}
               </p>
             </div>
             <div class="${gridClass}">
@@ -399,19 +459,21 @@
       else if (p.tipo === 'segunda_unidade') detalhes = `2ª unid. com ${p.percentual}% OFF`;
       else if (p.tipo === 'compre_leve') detalhes = `Compre ${p.qtd_compra}, Leve ${p.qtd_leva}`;
 
+      const imgPromo = imagemSegura(p.imagem_url);
+
       return `
-        <article class="produto-card fade-in" aria-label="${p.nome}">
+        <article class="produto-card fade-in" aria-label="${esc(p.nome)}">
           <div class="produto-card__image-wrap">
-            ${p.imagem_url
-          ? `<img src="${p.imagem_url}" alt="${p.nome}" class="produto-card__image" loading="lazy">`
+            ${imgPromo
+          ? `<img src="${esc(imgPromo)}" alt="${esc(p.nome)}" class="produto-card__image" loading="lazy">`
           : `<div class="produto-card__image-placeholder"><span class="placeholder-icon">🔥</span></div>`
         }
           </div>
           <div class="produto-card__body">
-            <h3 class="produto-card__name">${p.nome}</h3>
-            <p class="produto-card__desc">${p.descricao || ''}</p>
+            <h3 class="produto-card__name">${esc(p.nome)}</h3>
+            <p class="produto-card__desc">${esc(p.descricao || '')}</p>
             <div class="produto-card__footer" style="flex-direction:column; align-items:flex-start; gap:8px;">
-              <span class="badge" style="background:var(--caramelo);color:#fff">${detalhes}</span>
+              <span class="badge" style="background:var(--caramelo);color:#fff">${esc(detalhes)}</span>
               ${!isHoje ? `<span class="badge" style="background:#555;color:#fff;font-size:0.75rem;">Válido: ${diasTexto}</span>` : `<span class="badge badge--promo" style="background:#dc3545;">HOJE</span>`}
             </div>
           </div>
@@ -447,7 +509,7 @@
 
   function renderProductCard(p, catIcone) {
     const price = Number(p.preco || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
-    const imgUrl = p.imagem_url || p.imagemUrl;
+    const imgUrl = imagemSegura(p.imagem_url || p.imagemUrl);
 
     let badgeHTML = '';
 
@@ -479,21 +541,21 @@
 
     let selosHtml = '';
     if (p.alergenicos && p.alergenicos.length > 0 && window.AlergenicosUtils) {
-      selosHtml = window.AlergenicosUtils.renderSelosHtml(p.alergenicos, { modoResumido: true });
+      selosHtml = window.AlergenicosUtils.renderSelosHtml(p.alergenicos, { modoResumido: true, escapeFn: esc });
     }
 
     return `
-      <article class="produto-card fade-in ${esgotadoClass}" tabindex="0" role="region" aria-label="${a11yLabel}">
+      <article class="produto-card fade-in ${esgotadoClass}" data-produto-id="${esc(p.id)}" tabindex="0" role="region" aria-label="${esc(a11yLabel)}">
         <div class="produto-card__image-wrap">
           ${imgUrl
-        ? `<img src="${imgUrl}" alt="${p.nome}" class="produto-card__image" width="400" height="400" loading="lazy" decoding="async">`
-        : `<div class="produto-card__image-placeholder"><span class="placeholder-icon">${catIcone || '☕'}</span><span>Foto em breve</span></div>`
+        ? `<img src="${esc(imgUrl)}" alt="${esc(p.nome)}" class="produto-card__image" width="400" height="400" loading="lazy" decoding="async">`
+        : `<div class="produto-card__image-placeholder"><span class="placeholder-icon">${esc(catIcone || '☕')}</span><span>Foto em breve</span></div>`
       }
           <div class="produto-card__badges">${badgeHTML}</div>
         </div>
         <div class="produto-card__body">
-          <h3 class="produto-card__name">${p.nome}</h3>
-          <p class="produto-card__desc">${p.descricao || ''}</p>
+          <h3 class="produto-card__name">${esc(p.nome)}</h3>
+          <p class="produto-card__desc">${esc(p.descricao || '')}</p>
           ${selosHtml}
           <div class="produto-card__footer">
             <div class="produto-card__price"><span class="produto-card__price-label">R$</span>${price}</div>
@@ -506,7 +568,7 @@
   function renderComboCard(p) {
     const price = Number(p.preco || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
     const itens = p.combo_items || p.comboItens || [];
-    let tagsHTML = Array.isArray(itens) ? itens.map(i => `<span class="combo-card__item-tag">${i}</span>`).join('') : '';
+    let tagsHTML = Array.isArray(itens) ? itens.map(i => `<span class="combo-card__item-tag">${esc(i)}</span>`).join('') : '';
 
     const isPromoHoje = (window.cafeteriaPromosHoje || []).some(promo => {
       if (!promo.promocao_itens) return false;
@@ -527,16 +589,16 @@
     const comboA11yLabel = `${p.nome}, R$ ${price}${comboStatusA11y}`;
 
     return `
-      <article class="combo-card fade-in ${esgotadoClass}" tabindex="0" role="region" aria-label="${comboA11yLabel}">
-        <div class="combo-card__icon">${p.combo_icon || '🎁'}</div>
+      <article class="combo-card fade-in ${esgotadoClass}" data-produto-id="${esc(p.id)}" tabindex="0" role="region" aria-label="${esc(comboA11yLabel)}">
+        <div class="combo-card__icon">${esc(p.combo_icon || '🎁')}</div>
         <div class="combo-card__content">
-          <h3 class="combo-card__name">${p.nome}</h3>
+          <h3 class="combo-card__name">${esc(p.nome)}</h3>
           <div class="combo-card__items">${tagsHTML}</div>
-          <p class="combo-card__desc">${p.descricao || ''}</p>
+          <p class="combo-card__desc">${esc(p.descricao || '')}</p>
         </div>
         <div class="combo-card__price-wrap">
           <div class="combo-card__price">R$ ${price}</div>
-          ${p.combo_savings ? `<div class="combo-card__savings">${p.combo_savings}</div>` : ''}
+          ${p.combo_savings ? `<div class="combo-card__savings">${esc(p.combo_savings)}</div>` : ''}
         </div>
       </article>
     `;
@@ -582,7 +644,16 @@
   // --- Realtime & Initial Load ---
   document.addEventListener('DOMContentLoaded', () => {
     loadAndRender();
-    window.cafeteriaDB?.subscribeToChanges?.(() => loadAndRender());
+    window.cafeteriaDB?.aoMudarCatalogo?.(TABELAS_CARDAPIO, async (_tabelas, detalhe) => {
+      const mudou = await loadAndRender({ soSeMudou: true });
+      // Adicionais não aparecem nos cards, mas sim nos dados do pedido
+      if (mudou || detalhe?.doServidor.some(t => t.startsWith('adicional'))) {
+        document.dispatchEvent(new Event('cardapio:catalogo-atualizado'));
+      }
+    });
+    window.addEventListener('online', () => {
+      if (erroDeCarga) recarregarCatalogo();
+    });
   });
 
 })();

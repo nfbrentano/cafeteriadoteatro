@@ -229,8 +229,11 @@ describe('CAF-000122: Higiene do Repositório, Node do CI e README', () => {
       expect(yml).not.toContain('nyretgvzbnbtiyeioeju');
       expect(yml).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}/);
       expect(yml).toContain('vars.SUPABASE_URL');
-      expect(yml).toContain('secrets.SUPABASE_ANON_KEY');
-      expect(yml).toContain('${SUPABASE_URL%/}/rest/v1/rpc/consolidar_contador_dia_anterior');
+      // CAF-000141 (RF07): a rotina passou a usar a service role, só por secret
+      expect(yml).toContain('secrets.SUPABASE_SERVICE_ROLE_KEY');
+      expect(yml).not.toContain('SUPABASE_ANON_KEY');
+      expect(yml).toContain('${SUPABASE_URL%/}/rest/v1/rpc/$1');
+      expect(yml).toContain('chamar_rpc consolidar_contador_dia_anterior');
     });
 
     it('executa o script real do workflow com mock de curl para sucesso 2xx, falha 5xx e variáveis ausentes', () => {
@@ -245,7 +248,7 @@ describe('CAF-000122: Higiene do Repositório, Node do CI e README', () => {
         curlStubPath,
         [
           '#!/usr/bin/env bash',
-          'printf "%s\\n" "$*" > "$MOCK_CURL_LOG"',
+          'printf "%s\\n" "$*" >> "$MOCK_CURL_LOG"',
           'printf "%s\\nHTTP_STATUS:%s\\n" "${MOCK_BODY:-{\\"ok\\":true}}" "${MOCK_STATUS:-200}"'
         ].join('\n'),
         'utf-8'
@@ -254,20 +257,20 @@ describe('CAF-000122: Higiene do Repositório, Node do CI e README', () => {
 
       const logFile = path.join(tmpDir, 'curl-args.log');
 
-      // 1. Falha imediatamente quando SUPABASE_URL ou SUPABASE_ANON_KEY não estão definidas
+      // 1. Falha imediatamente quando SUPABASE_URL ou SUPABASE_SERVICE_ROLE_KEY não estão definidas
       const missingRes = spawnSync('bash', ['-e', '-c', bashScript], {
         env: { PATH: `${tmpDir}:${process.env.PATH}` },
         encoding: 'utf-8'
       });
       expect(missingRes.status).toBe(1);
-      expect(missingRes.stdout + missingRes.stderr).toContain('SUPABASE_URL e SUPABASE_ANON_KEY');
+      expect(missingRes.stdout + missingRes.stderr).toContain('SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY');
 
       // 2. Sucesso com HTTP 200 e barra final removida da URL
       const okRes = spawnSync('bash', ['-e', '-c', bashScript], {
         env: {
           PATH: `${tmpDir}:${process.env.PATH}`,
           SUPABASE_URL: 'https://exemplo.supabase.co/',
-          SUPABASE_ANON_KEY: 'anon-test-key',
+          SUPABASE_SERVICE_ROLE_KEY: 'service-test-key',
           MOCK_STATUS: '200',
           MOCK_BODY: '{"consolidados":12}',
           MOCK_CURL_LOG: logFile
@@ -279,14 +282,14 @@ describe('CAF-000122: Higiene do Repositório, Node do CI e README', () => {
       expect(fs.readFileSync(logFile, 'utf-8')).toContain(
         'https://exemplo.supabase.co/rest/v1/rpc/consolidar_contador_dia_anterior'
       );
-      expect(fs.readFileSync(logFile, 'utf-8')).toContain('apikey: anon-test-key');
+      expect(fs.readFileSync(logFile, 'utf-8')).toContain('apikey: service-test-key');
 
       // 3. Falha com HTTP 500
       const errRes = spawnSync('bash', ['-e', '-c', bashScript], {
         env: {
           PATH: `${tmpDir}:${process.env.PATH}`,
           SUPABASE_URL: 'https://exemplo.supabase.co',
-          SUPABASE_ANON_KEY: 'anon-test-key',
+          SUPABASE_SERVICE_ROLE_KEY: 'service-test-key',
           MOCK_STATUS: '500',
           MOCK_BODY: '{"error":"internal"}',
           MOCK_CURL_LOG: logFile

@@ -1,7 +1,7 @@
 # [FIX] Web: precache do SW por perfil, manifests separados, LCP e SEO do cardápio
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Em revisão
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -58,19 +58,19 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado um visitante abrindo `index.html` pela primeira vez, quando o SW instala, então nenhum arquivo de admin, PDV, KDS, totem ou retirada é baixado e o total pré-carregado é ≤ 1,5 MB.
-- [ ] **CA02:** Dado um operador que já abriu `pedidos.html` uma vez, quando fica sem internet e recarrega, então a tela abre do cache.
-- [ ] **CA03:** Dado o build, quando gero a lista de precache, então nenhum arquivo aparece como fonte crua e como bundle ao mesmo tempo.
-- [ ] **CA04:** Dado um build cujo precache passe do limite, quando rodo `npm run build`, então o build falha com a lista dos maiores arquivos (caso negativo: não pode só avisar).
-- [ ] **CA05:** Dado o manifest público, quando o cliente instala pelo cardápio, então não há atalhos para PDV ou Cozinha.
-- [ ] **CA06:** Dado o totem instalado pelo manifest de operação num tablet deitado, quando abre, então a tela fica em paisagem.
-- [ ] **CA07:** Dado o cardápio aberto sem clicar no PDF, então `pdf.min.js` e `page-flip` não são requisitados; quando abro o PDF, eles carregam com SRI e o PDF aparece; se o CDN falhar, o modo alternativo aparece.
-- [ ] **CA08:** Dado a home, quando carrega, então são baixados no máximo 4 arquivos de fonte e o texto aparece antes da fonte terminar.
-- [ ] **CA09:** Dado a home no Lighthouse mobile, quando carrega, então o 1º slide é requisitado com prioridade alta e o LCP é < 2,5 s.
-- [ ] **CA10:** Dado o build com o Supabase acessível, então `cardapio.html` tem JSON-LD `Menu` com cada produto disponível (nome e preço em BRL), e produtos indisponíveis ou ocultos não aparecem.
-- [ ] **CA11:** Dado o Supabase fora do ar no build, então o build usa o último JSON gerado e não falha; dado um nome de produto com `</script>`, então o JSON-LD continua válido e a página não quebra.
-- [ ] **CA12:** Dado `business_hours` com sexta 14h–23h, quando gero o build, então `openingHoursSpecification` traz sexta 14:00–23:00; dado telefone vazio, então a chave `telephone` não é publicada.
-- [ ] **CA13:** Dado um PR que leve o JS público acima do orçamento, quando o Lighthouse CI roda, então o job falha.
+- [x] **CA01:** Dado um visitante abrindo `index.html` pela primeira vez, quando o SW instala, então nenhum arquivo de admin, PDV, KDS, totem ou retirada é baixado e o total pré-carregado é ≤ 1,5 MB. _(build de 2026-12-24: público 0,72 MB, total 2,22 MB)_
+- [x] **CA02:** Dado um operador que já abriu `pedidos.html` uma vez, quando fica sem internet e recarrega, então a tela abre do cache. _(coberto com Cache API simulada; conferir offline em navegador/tablet)_
+- [x] **CA03:** Dado o build, quando gero a lista de precache, então nenhum arquivo aparece como fonte crua e como bundle ao mesmo tempo.
+- [x] **CA04:** Dado um build cujo precache passe do limite, quando rodo `npm run build`, então o build falha com a lista dos maiores arquivos (caso negativo: não pode só avisar).
+- [x] **CA05:** Dado o manifest público, quando o cliente instala pelo cardápio, então não há atalhos para PDV ou Cozinha.
+- [ ] **CA06:** Dado o totem instalado pelo manifest de operação num tablet deitado, quando abre, então a tela fica em paisagem. _(manifest com `orientation: any` e `start_url` do totem testado; falta conferir no tablet)_
+- [x] **CA07:** Dado o cardápio aberto sem clicar no PDF, então `pdf.min.js` e `page-flip` não são requisitados; quando abro o PDF, eles carregam com SRI e o PDF aparece; se o CDN falhar, o modo alternativo aparece. _(CDN simulado nos testes)_
+- [x] **CA08:** Dado a home, quando carrega, então são baixados no máximo 4 arquivos de fonte e o texto aparece antes da fonte terminar. _(o CSS do Google Fonts devolve 3 arquivos variáveis latin; contagem no navegador não conferida)_
+- [ ] **CA09:** Dado a home no Lighthouse mobile, quando carrega, então o 1º slide é requisitado com prioridade alta e o LCP é < 2,5 s. _(preload com `fetchpriority="high"` entregue; LCP < 2,5 s ainda não medido)_
+- [x] **CA10:** Dado o build com o Supabase acessível, então `cardapio.html` tem JSON-LD `Menu` com cada produto disponível (nome e preço em BRL), e produtos indisponíveis ou ocultos não aparecem. _(Supabase simulado nos testes; o primeiro build com rede grava os dados reais)_
+- [x] **CA11:** Dado o Supabase fora do ar no build, então o build usa o último JSON gerado e não falha; dado um nome de produto com `</script>`, então o JSON-LD continua válido e a página não quebra.
+- [x] **CA12:** Dado `business_hours` com sexta 14h–23h, quando gero o build, então `openingHoursSpecification` traz sexta 14:00–23:00; dado telefone vazio, então a chave `telephone` não é publicada.
+- [ ] **CA13:** Dado um PR que leve o JS público acima do orçamento, quando o Lighthouse CI roda, então o job falha. _(`lighthouserc.cjs` e passo no CI entregues; o job ainda não rodou em um PR)_
 
 ## O que a atividade não inclui
 
@@ -89,10 +89,20 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | Qual telefone publicar no Google (ou nenhum)? | PO | Não | |
-| D02 | Quais pesos de fonte o design realmente usa (sugestão: Cormorant 400/600 + itálico 400, Jost 400/500)? | design | Não | |
-| D03 | Os orçamentos (1,5 MB, 200 KB, 2,5 s) são aceitáveis? Calibrar com a primeira medição | dev | Não | |
-| D04 | Totem e KDS são usados instalados (PWA) ou só no navegador? | PO | Não | |
+| D01 | Qual telefone publicar no Google (ou nenhum)? | PO | Não | Nenhum por enquanto: a chave `telephone` saiu do JSON-LD. Para publicar, incluir `"telephone"` no bloco de `index.html` |
+| D02 | Quais pesos de fonte o design realmente usa (sugestão: Cormorant 400/600 + itálico 400, Jost 400/500)? | design | Não | Adotada a sugestão: Cormorant 400/600 + itálico 400, Jost 400/500. Ver nota 4 abaixo |
+| D03 | Os orçamentos (1,5 MB, 200 KB, 2,5 s) são aceitáveis? Calibrar com a primeira medição | dev | Não | Mantidos. Precache medido em 0,72 MB; Lighthouse a calibrar no primeiro PR |
+| D04 | Totem e KDS são usados instalados (PWA) ou só no navegador? | PO | Não | Em aberto. A solução atende os dois usos |
+
+## Notas de implementação (2026-12-24)
+
+1. **Manifests (RF04):** há um manifest de operação **por tela** (`manifest-operacao-{pdv,kds,totem,retirada,admin}.json`). Um manifest único teria um só `start_url`, e o totem instalado abriria o PDV (CA06). Os atalhos PDV/Cozinha foram para os manifests de operação.
+2. **Precache (RF01/RF02):** as listas saem do que as páginas publicadas referenciam. `icon-512.png` (564 KB, usado só na instalação) saiu do precache. O pacote de operação fica no cache `cafeteria-operacao-*` e a versão nova já o instala em quem usou uma tela de operação.
+3. **Cardápio só em PDF (RF05):** quando o PDF é o próprio cardápio (sem QR e sem pedido online), ele abre junto com a página, então pdf.js e page-flip carregam nesse momento. As tags com SRI ficam no `<template id="pdf-libs">`.
+4. **Fontes (D02):** o CSS também usa Jost 600/700, que com a sugestão adotada passam a ser negrito sintetizado pelo navegador. Como o Google entrega um arquivo variável por estilo, trocar `Jost:wght@400;500` por `400..700` não aumenta o número de arquivos (decisão do design). **Aplicado em seguida:** os três HTMLs públicos pedem `Jost:wght@400..700`.
+5. **SEO (RF08/RF09):** `scripts/seo-jsonld.mjs` grava o último resultado em `seo/dados-publicos.json` (versionado, hoje vazio). `SEO_OFFLINE=1` pula a leitura do banco; o `vitest.config.js` usa essa variável.
+6. **LCP (RF07):** adotada a alternativa `preload as=image`; as dimensões do slide continuam dadas pelo CSS.
+7. **Lighthouse (RF10):** roda com `npx @lhci/cli@0.18.0` no job de testes, só em PR. GA e os RPCs `registrar_*` ficam bloqueados para não gravar em produção.
 
 ## Sugestões de casos de teste
 

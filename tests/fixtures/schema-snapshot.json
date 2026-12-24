@@ -1,6 +1,6 @@
 {
   "origem": "producao_real",
-  "gerado_em": "2026-12-24T02:58:37.485Z",
+  "gerado_em": "2026-12-24T11:10:29.751Z",
   "extensions": {
     "pg_cron": {
       "schema": "pg_catalog",
@@ -898,6 +898,186 @@
         "p_is_intervalo",
         "p_canal"
       ]
+    },
+    "fn_exigir_sabores_meio_a_meio": {
+      "parameters": []
+    },
+    "simular_pedido_totem": {
+      "parameters": [
+        "p_token",
+        "p_payload"
+      ]
+    },
+    "resumo_pedidos_clientes": {
+      "parameters": [
+        "p_inicio",
+        "p_fim"
+      ]
+    },
+    "expurgar_dados_antigos": {
+      "parameters": []
+    },
+    "calcular_item_com_opcoes": {
+      "parameters": [
+        "p_produto_id",
+        "p_opcoes"
+      ]
+    },
+    "fn_receita_item_opcoes": {
+      "parameters": [
+        "p_produto_id",
+        "p_opcao_ids"
+      ]
+    },
+    "fn_calcular_custo_item_opcoes": {
+      "parameters": [
+        "p_produto_id",
+        "p_opcao_ids"
+      ]
+    },
+    "fn_gravar_opcoes_pedido_item": {
+      "parameters": []
+    },
+    "salvar_opcoes_produto": {
+      "parameters": [
+        "p_produto_id",
+        "p_grupos"
+      ]
+    },
+    "fn_normalizar_cnpj": {
+      "parameters": [
+        "p_valor"
+      ]
+    },
+    "fn_nfe_chave_valida": {
+      "parameters": [
+        "p_chave"
+      ]
+    },
+    "consultar_nfe_compra": {
+      "parameters": [
+        "p_payload"
+      ]
+    },
+    "importar_nfe_compra": {
+      "parameters": [
+        "p_payload"
+      ]
+    },
+    "estornar_importacao_nfe": {
+      "parameters": [
+        "p_nfe_compra_id",
+        "p_motivo"
+      ]
+    },
+    "fn_escala_turno_alterado": {
+      "parameters": []
+    },
+    "fn_escala_exigir_gestao_na_edicao": {
+      "parameters": []
+    },
+    "fn_escala_exigir_equipe": {
+      "parameters": []
+    },
+    "get_escala_equipe": {
+      "parameters": [
+        "p_inicio",
+        "p_fim"
+      ]
+    },
+    "get_colegas_escala": {
+      "parameters": []
+    },
+    "get_colaboradores_escala": {
+      "parameters": []
+    },
+    "copiar_semana_escala": {
+      "parameters": [
+        "p_destino_inicio"
+      ]
+    },
+    "solicitar_troca_turno": {
+      "parameters": [
+        "p_turno_id",
+        "p_colega_id",
+        "p_motivo"
+      ]
+    },
+    "responder_troca_turno": {
+      "parameters": [
+        "p_troca_id",
+        "p_aceitar"
+      ]
+    },
+    "cancelar_troca_turno": {
+      "parameters": [
+        "p_troca_id"
+      ]
+    },
+    "decidir_troca_turno": {
+      "parameters": [
+        "p_troca_id",
+        "p_aprovar"
+      ]
+    },
+    "get_trocas_escala": {
+      "parameters": [
+        "p_todas"
+      ]
+    },
+    "get_media_pedidos_hora": {
+      "parameters": [
+        "p_data",
+        "p_semanas"
+      ]
+    },
+    "aplicar_modo_espetaculo_agenda": {
+      "parameters": [
+        "p_id"
+      ]
+    },
+    "gerar_codigo_display": {
+      "parameters": [
+        "p_nome"
+      ]
+    },
+    "parear_display": {
+      "parameters": [
+        "p_codigo"
+      ]
+    },
+    "fn_display_por_token": {
+      "parameters": [
+        "p_token"
+      ]
+    },
+    "validar_sessao_display": {
+      "parameters": [
+        "p_token"
+      ]
+    },
+    "registrar_cliente_display": {
+      "parameters": [
+        "p_token",
+        "p_telefone",
+        "p_nome",
+        "p_aceita_contato"
+      ]
+    },
+    "listar_displays_pdv": {
+      "parameters": []
+    },
+    "vincular_display_pdv": {
+      "parameters": [
+        "p_display_id",
+        "p_dispositivo"
+      ]
+    },
+    "consultar_cadastro_display": {
+      "parameters": [
+        "p_display_id",
+        "p_dispositivo"
+      ]
     }
   },
   "tables": {
@@ -1032,7 +1212,8 @@
         "criado_por_nome",
         "created_at",
         "updated_at",
-        "documento"
+        "documento",
+        "nfe_compra_id"
       ]
     },
     "estoque_itens": {
@@ -1146,7 +1327,8 @@
         "lancado_depois",
         "impresso_em",
         "custo_unitario",
-        "quantidade_paga"
+        "quantidade_paga",
+        "opcao_ids"
       ]
     },
     "pedidos": {
@@ -1294,11 +1476,14 @@
     },
     "v_cliente_saldo": {
       "columns": [
-        "id",
-        "nome",
-        "saldo_conta",
+        "cliente_id",
+        "cliente_nome",
+        "cliente_telefone",
+        "conta_habilitada",
         "limite_credito",
-        "saldo_disponivel"
+        "dia_vencimento",
+        "saldo",
+        "limite_disponivel"
       ]
     },
     "v_clientes_rfv": {
@@ -1323,16 +1508,11 @@
     },
     "v_painel_retirada": {
       "columns": [
-        "id",
         "numero_pedido",
-        "cliente_nome",
         "primeiro_nome",
         "status",
-        "mesa_codigo",
-        "para_viagem",
-        "created_at",
         "pronto_em",
-        "retirada_em"
+        "eh_mesa"
       ]
     },
     "v_produto_alergenicos": {
@@ -1979,6 +2159,200 @@
         "preco",
         "created_at",
         "updated_at"
+      ]
+    },
+    "produto_opcao_grupos": {
+      "columns": [
+        "id",
+        "produto_id",
+        "nome",
+        "ordem",
+        "min_escolhas",
+        "max_escolhas",
+        "tipo_exibicao",
+        "destaque_preparo",
+        "created_at"
+      ]
+    },
+    "produto_opcoes": {
+      "columns": [
+        "id",
+        "grupo_id",
+        "nome",
+        "preco_delta",
+        "padrao",
+        "ativo",
+        "disponivel",
+        "ordem",
+        "created_at"
+      ]
+    },
+    "produto_opcao_insumos": {
+      "columns": [
+        "id",
+        "opcao_id",
+        "acao",
+        "estoque_item_id",
+        "substitui_item_id",
+        "quantidade",
+        "fator",
+        "OR"
+      ]
+    },
+    "pedido_item_opcoes": {
+      "columns": [
+        "id",
+        "pedido_item_id",
+        "grupo_id",
+        "opcao_id",
+        "grupo_nome",
+        "nome",
+        "preco_delta",
+        "destaque",
+        "ordem"
+      ]
+    },
+    "nfe_compras": {
+      "columns": [
+        "id",
+        "chave_acesso",
+        "numero",
+        "serie",
+        "data_emissao",
+        "fornecedor_id",
+        "emitente_cnpj",
+        "emitente_nome",
+        "total_centavos",
+        "ratear_acrescimos",
+        "xml_path",
+        "importado_por",
+        "importado_por_nome",
+        "importado_em",
+        "estornado_em",
+        "estornado_por",
+        "estornado_por_nome",
+        "motivo_estorno",
+        "despesas_canceladas"
+      ]
+    },
+    "nfe_compra_itens": {
+      "columns": [
+        "id",
+        "nfe_compra_id",
+        "n_item",
+        "codigo_produto",
+        "descricao",
+        "ean",
+        "unidade_nota",
+        "quantidade_nota",
+        "valor_centavos",
+        "custo_total_centavos",
+        "nao_estocar",
+        "estoque_item_id",
+        "fator_conversao",
+        "quantidade_estoque",
+        "custo_unitario",
+        "custo_medio_anterior",
+        "movimento_ids"
+      ]
+    },
+    "fornecedor_produto_mapa": {
+      "columns": [
+        "id",
+        "fornecedor_id",
+        "codigo_produto",
+        "ean",
+        "estoque_item_id",
+        "nao_estocar",
+        "fator_conversao",
+        "unidade_nota",
+        "updated_at"
+      ]
+    },
+    "turnos_modelo": {
+      "columns": [
+        "id",
+        "nome",
+        "inicio",
+        "fim",
+        "estacao",
+        "ativo",
+        "created_at"
+      ]
+    },
+    "escala_turnos": {
+      "columns": [
+        "id",
+        "data",
+        "colaborador_id",
+        "inicio",
+        "fim",
+        "estacao",
+        "status",
+        "observacao",
+        "inicio_em",
+        "fim_em",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "escala_trocas": {
+      "columns": [
+        "id",
+        "turno_id",
+        "solicitante_id",
+        "colega_id",
+        "status",
+        "motivo",
+        "created_at",
+        "respondido_em",
+        "decidido_em",
+        "decidido_por"
+      ]
+    },
+    "escala_config": {
+      "columns": [
+        "id",
+        "descanso_minimo_horas",
+        "jornada_maxima_horas",
+        "pedidos_por_pessoa_hora",
+        "updated_at"
+      ]
+    },
+    "espetaculos_agenda": {
+      "columns": [
+        "id",
+        "data",
+        "horario",
+        "intervalo",
+        "nome",
+        "created_at"
+      ]
+    },
+    "displays_cliente": {
+      "columns": [
+        "id",
+        "nome",
+        "pdv_dispositivo",
+        "codigo_pareamento",
+        "codigo_expira_em",
+        "token_hash",
+        "canal",
+        "ativo",
+        "pareado_em",
+        "ultimo_acesso",
+        "cliente_vinculado_id",
+        "cliente_vinculado_em",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "display_tentativas": {
+      "columns": [
+        "id",
+        "tipo",
+        "display_id",
+        "criado_em"
       ]
     },
     "site_settings": {

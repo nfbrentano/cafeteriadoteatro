@@ -36,8 +36,8 @@
         </div>
         ${c.ativo ? '<span class="status-pill status-pill--ativo">Ativa</span>' : '<span class="status-pill status-pill--inativo">Inativa</span>'}
         <div class="cat-item__actions">
-          <button class="btn btn--icon btn--ghost" data-action="admin-open-cat-modal" data-id="${c.id}">✏️</button>
-          <button class="btn btn--icon btn--danger" data-action="admin-delete-categoria" data-id="${c.id}">🗑️</button>
+          <button class="btn btn--icon btn--ghost" aria-label="Editar ${window.escapeHtml(c.nome)}" data-action="admin-open-cat-modal" data-id="${c.id}">✏️</button>
+          <button class="btn btn--icon btn--danger" aria-label="Excluir ${window.escapeHtml(c.nome)}" data-action="admin-delete-categoria" data-id="${c.id}">🗑️</button>
         </div>
       </div>`).join('');
 
@@ -112,6 +112,9 @@
     const disponivel_em_faixas = Array.from(document.querySelectorAll('input[name="cat-faixa"]:checked'))
       .map(cb => cb.value);
 
+    if (admin.validarCampos && !admin.validarCampos([
+      { id: 'cat-nome', erro: 'err-cat-nome', valido: !!nome, mensagem: 'Informe o nome da categoria.' }
+    ])) return;
     if (!nome) return admin.toast('Erro', 'Nome é obrigatório', 'error');
 
     el.btnSave.disabled = true;

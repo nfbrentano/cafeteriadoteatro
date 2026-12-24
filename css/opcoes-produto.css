@@ -1,0 +1,51 @@
+/* CAF-000143: seletor de grupos de opções e linha de opções (KDS, listas e admin) */
+
+.opc-seletor { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; color: #1c1008; text-align: left; }
+.opc-grupo { border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; }
+.opc-grupo.is-pendente { border-color: #d97706; }
+.opc-grupo__cab {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; min-height: 44px;
+  padding: 8px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.opc-grupo__passo { font-size: 12px; color: #64748b; }
+.opc-grupo__nome { font-weight: 700; }
+.opc-grupo__regra { font-size: 12px; color: #64748b; }
+.opc-grupo.is-pendente .opc-grupo__regra { color: #92400e; font-weight: 700; }
+.opc-grupo__escolha { margin-left: auto; font-size: 13px; font-weight: 600; }
+.opc-grupo__opcoes { display: grid; gap: 8px; padding: 0 12px 12px; }
+.opc-grupo__opcoes[hidden] { display: none; }
+.opc-grupo__opcoes--botoes { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.opc-opcao {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px;
+  padding: 8px; border: 2px solid #e2e8f0; border-radius: 8px; background: #fff; color: inherit; font: inherit; cursor: pointer;
+}
+.opc-grupo__opcoes--lista .opc-opcao { flex-direction: row; justify-content: space-between; }
+.opc-opcao__nome { font-weight: 600; }
+.opc-opcao__preco { font-size: 12px; color: #475569; }
+.opc-opcao.is-marcada { border-color: #7a4a21; background: #fdf6ec; }
+.opc-opcao:disabled { cursor: not-allowed; opacity: 0.55; }
+.opc-opcao.is-esgotada .opc-opcao__nome { text-decoration: line-through; }
+
+.totem-modal .opc-opcao { min-height: 68px; font-size: 1.1rem; }
+.totem-modal .opc-grupo__cab { min-height: 56px; font-size: 1.05rem; }
+.totem-modal .opc-opcao__preco { font-size: 0.95rem; }
+
+.opc-linha { font-size: 0.85rem; margin: 2px 0 0 14px; }
+.opc-destaque { display: inline-block; padding: 0 5px; border: 2px solid currentColor; border-radius: 4px; font-weight: 800; text-transform: uppercase; }
+
+/* KDS: a linha fica no corpo do item, legível a distância */
+.item-opcoes, .producao-opcoes { font-weight: 700; margin: 4px 0 0 34px; }
+.producao-opcoes { margin-left: 0; }
+
+/* Admin: editor de grupos no modal do produto */
+#field-produto-opcoes[hidden] { display: none; }
+.opc-adm-grupo { border: 1px solid var(--admin-border2, #475569); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.opc-adm-opcao { border-top: 1px dashed var(--admin-border2, #475569); padding-top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.opc-adm-linha, .opc-adm-insumo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; margin-bottom: 4px; }
+.opc-adm-linha .field__input, .opc-adm-insumo .field__input { width: auto; }
+.opc-adm-linha .opc-adm-nome { flex: 1; min-width: 160px; }
+.opc-adm-linha .opc-adm-num { width: 90px; }
+.opc-adm-marca { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.opc-adm-insumo { padding-left: 16px; font-size: 13px; }
+.opc-adm-previa { margin-top: 10px; }
+.opc-adm-previa summary { cursor: pointer; margin-bottom: 8px; }

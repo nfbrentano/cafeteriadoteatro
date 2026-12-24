@@ -172,14 +172,15 @@ describe('CAF-000130: Regressões em produção: avaliação pós-pedido, anti-s
                 if (String(cols).includes('pedidos')) {
                   queryColunasPedidos = cols;
                 }
+                // CAF-000139: a lista lê em lotes (ordem estável + range)
+                const lista = {
+                  order: () => lista,
+                  gte: () => lista,
+                  eq: () => lista,
+                  range: () => Promise.resolve({ data: avalsMock, error: null, count: avalsMock.length })
+                };
                 return {
-                  order: () => ({
-                    gte: () => ({
-                      eq: () => Promise.resolve({ data: avalsMock, error: null }),
-                      then: (resolve) => resolve({ data: avalsMock, error: null })
-                    }),
-                    then: (resolve) => resolve({ data: avalsMock, error: null })
-                  }),
+                  ...lista,
                   gte: () => ({
                     or: () => Promise.resolve({ data: [], error: null })
                   })
@@ -188,11 +189,12 @@ describe('CAF-000130: Regressões em produção: avaliação pós-pedido, anti-s
             };
           }
           if (table === 'avaliacao_itens') {
-            return {
-              select: () => ({
-                in: () => Promise.resolve({ data: itensMock, error: null })
-              })
+            const itens = {
+              in: () => itens,
+              order: () => itens,
+              range: () => Promise.resolve({ data: itensMock, error: null, count: itensMock.length })
             };
+            return { select: () => itens };
           }
           return {
             select: () => ({
@@ -203,6 +205,7 @@ describe('CAF-000130: Regressões em produção: avaliação pós-pedido, anti-s
       };
 
       const harness = createPageHarness('admin.html', { supabase: mockSupabase });
+      await harness.carregarScript('js/db.js'); // leitura em lotes (CAF-000139)
       await harness.carregarScript('js/admin/avaliacoes-admin.js');
 
       // Dispara carregamento das avaliações via initAdminAvaliacoes
@@ -221,24 +224,24 @@ describe('CAF-000130: Regressões em produção: avaliação pós-pedido, anti-s
       expect(tbody.innerHTML).toContain('Carlos Souza');
     });
 
-    it('CA03: harness sem alias supabaseClient não quebra cafeteriaSupabase e lint rejeita window.supabaseClient sem fallback', async () => {
+    it('CA03: harness sem alias supabaseClient não quebra cafeteriaSupabase e lint rejeita window.supabaseClient', async () => {
       // 1. Verifica harness sem alias padrão
       const harness = createPageHarness('avaliar.html');
       expect(harness.window.cafeteriaSupabase).toBeDefined();
       expect(harness.window.supabaseClient).toBeUndefined();
 
-      // 2. ESLint rejeita window.supabaseClient sem fallback
+      // 2. ESLint rejeita window.supabaseClient (CAF-000137: nem com fallback)
       const eslint = new ESLint();
       const [resBad] = await eslint.lintText(
         'const client = window.supabaseClient;\nclient.from("test");\n',
         { filePath: 'js/test-alias-bad.js' }
       );
       expect(resBad.errorCount).toBeGreaterThanOrEqual(1);
-      expect(resBad.messages.some(m => m.ruleId === 'local/no-bare-supabase-client')).toBe(true);
+      expect(resBad.messages.some(m => m.ruleId === 'no-restricted-properties')).toBe(true);
 
-      // 3. ESLint aceita window.cafeteriaSupabase || window.supabaseClient
+      // 3. ESLint aceita o ponto único window.getSupabase()
       const [resGood] = await eslint.lintText(
-        'const client = window.cafeteriaSupabase || window.supabaseClient;\nclient.from("test");\n',
+        'const client = window.getSupabase();\nclient.from("test");\n',
         { filePath: 'js/test-alias-good.js' }
       );
       expect(resGood.errorCount).toBe(0);

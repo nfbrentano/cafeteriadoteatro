@@ -13,3 +13,5 @@ test-results/
 .e2e-data/
 supabase/.temp/
 assets/images_backup/
+.lighthouseci/
+lighthouse-reports/

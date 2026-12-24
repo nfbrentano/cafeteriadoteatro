@@ -68,10 +68,13 @@
     }
 
     window.cafeteriaAdmin.loadData();
-    window.cafeteriaAdmin.navigateTo('dashboard');
-    
-    // Subscribe to realtime changes
-    window.cafeteriaDB.subscribeToChanges(() => window.cafeteriaAdmin.loadData());
+    // Recarregar mantém a aba do endereço (CAF-000167 / RF07)
+    const destino = window.cafeteriaAdmin.paginaDoEndereco?.() || 'dashboard';
+    if (destino !== 'dashboard') await window.cafeteriaAdmin.quandoPronto;
+    window.cafeteriaAdmin.navigateTo(destino, { historico: 'replace' });
+
+    // CAF-000139: cada aba ouve só as tabelas que exibe
+    window.cafeteriaAdmin.realtime?.iniciar();
   }
 
   // Verificar sessão ao carregar

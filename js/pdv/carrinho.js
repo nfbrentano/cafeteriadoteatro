@@ -3,6 +3,11 @@
    ========================================================= */
 
 import { estadoPDV, escapeHtml, definirGlobalPDV } from './estado.js';
+import { calcularPrecoItemCents } from '../utils/order-calculator.js';
+import { percentualDeCents } from '../utils/conta-mesa.js';
+import {
+  conferirOpcoes, descreverOpcoes, gruposDoProduto, linhaOpcoesHtml, montarSeletor
+} from '../utils/opcoes-produto.js';
 
 // CAF-000057: Rascunho Persistente do Carrinho (LocalStorage)
 const RASCUNHO_CARRINHO_KEY = 'cafeteria_pdv_carrinho_rascunho';
@@ -47,10 +52,21 @@ export function registrarCarrinhoPDV() {
     modalMontagemTotal,
     modalMontagemCancel,
     modalMontagemSave,
-    modalMontagemClose
+    modalMontagemClose,
+    cartBloqueioMotivo,
+    btnCartOpcoes,
+    cartOpcoes,
+    cartOpcoesResumo,
+    checkPedidoIntervalo
   } = estadoPDV.refs;
 
   const showToast = (...args) => (window.showToast || estadoPDV.fn.showToast)?.(...args);
+
+  // CAF-000143: seletor de opções dentro do modal de montagem
+  let seletorOpcoes = null;
+  let aoConfirmarMontagem = null;
+  const rotuloSalvarMontagem = modalMontagemSave?.textContent || 'Adicionar ao Pedido';
+  const gruposDe = (produto) => gruposDoProduto(estadoPDV.allGruposOpcoes, produto);
 
   function salvarRascunhoCarrinho() {
     if (estadoPDV.timers.saveDraft) clearTimeout(estadoPDV.timers.saveDraft);
@@ -77,6 +93,7 @@ export function registrarCarrinhoPDV() {
             quantidade: item.quantidade,
             observacoes: item.observacoes || '',
             adicionaisIds: (item.adicionaisSelecionados || []).map(a => a.id),
+            opcoes: item.opcoes || [],
             saboresIds: (item.sabores || []).map(s => s.produto_id),
             cortesia_de_item_index: item.cortesia_de_item_index
           }))
@@ -117,9 +134,22 @@ export function registrarCarrinhoPDV() {
       }
 
       const restoredCart = [];
+      const semOpcao = [];
       rascunho.cart.forEach(rawItem => {
         const prod = estadoPDV.allProducts.find(p => p.id === rawItem.produtoId);
         if (!prod) return;
+
+        // CAF-000143: opção esgotada ou removida não volta para o carrinho
+        let opcoes = rawItem.opcoes || [];
+        const grupos = gruposDe(prod);
+        if (grupos.length > 0) {
+          const conferida = conferirOpcoes(grupos, opcoes);
+          if (!conferida.ok) {
+            semOpcao.push(`${prod.nome}: ${conferida.problemas[0]}`);
+            return;
+          }
+          opcoes = conferida.opcoes;
+        }
 
         const adicionais = (rawItem.adicionaisIds || [])
           .map(id => estadoPDV.allAdicionais.find(a => a.id === id))
@@ -136,9 +166,12 @@ export function registrarCarrinhoPDV() {
           observacoes: rawItem.observacoes || '',
           adicionaisSelecionados: adicionais,
           sabores: sabores,
+          ...(opcoes.length ? { opcoes } : {}),
           cortesia_de_item_index: rawItem.cortesia_de_item_index
         });
       });
+
+      if (semOpcao.length > 0) showToast(`Monte de novo: ${semOpcao.join(' ')}`, 'warn');
 
       if (restoredCart.length === 0) {
         localStorage.removeItem(RASCUNHO_CARRINHO_KEY);
@@ -210,31 +243,55 @@ export function registrarCarrinhoPDV() {
 
   function updateMontagemTotal() {
     if (!estadoPDV.activeMontagemItem) return;
-    let total = 0;
+    const { produto } = estadoPDV.activeMontagemItem;
 
-    if (estadoPDV.activeMontagemItem.produto.tipo_montagem === 'meio_a_meio') {
-      const selectDoce = document.getElementById('modal-montagem-sabor-doce');
-      const selectSalgado = document.getElementById('modal-montagem-sabor-salgado');
-      const optDoce = selectDoce?.options[selectDoce.selectedIndex];
-      const optSalgado = selectSalgado?.options[selectSalgado.selectedIndex];
-
-      if (optDoce && optSalgado) {
-        total = (parseFloat(optDoce.dataset.preco) * 0.5) + (parseFloat(optSalgado.dataset.preco) * 0.5);
-      }
-    } else {
-      total = Number(estadoPDV.activeMontagemItem.produto.preco);
+    let sabores = null;
+    if (produto.tipo_montagem === 'meio_a_meio') {
+      const selects = ['modal-montagem-sabor-doce', 'modal-montagem-sabor-salgado'].map(id => document.getElementById(id));
+      const escolhidos = selects.map(sel => sel?.options[sel.selectedIndex]).filter(Boolean);
+      sabores = escolhidos.map(opt => ({ preco: parseFloat(opt.dataset.preco) }));
     }
 
     const chks = modalMontagemList?.querySelectorAll('.chk-adicional:checked') || [];
-    chks.forEach(chk => {
-      total += parseFloat(chk.dataset.preco);
-    });
+    const adicionais = Array.from(chks).map(chk => ({ preco: parseFloat(chk.dataset.preco) }));
+    const escolha = seletorOpcoes?.estado();
+    const { unitarioCents } = calcularPrecoItemCents({ produto, sabores, adicionais, opcoes: escolha?.opcoes });
+    if (modalMontagemSave) {
+      modalMontagemSave.disabled = Boolean(escolha?.pendente);
+      modalMontagemSave.textContent = escolha?.pendente ? `Escolha: ${escolha.pendente}` : rotuloSalvarMontagem;
+    }
     if (modalMontagemTotal) {
-      modalMontagemTotal.textContent = `Total: R$ ${total.toFixed(2).replace('.', ',')}`;
+      modalMontagemTotal.textContent = `Total: R$ ${(unitarioCents / 100).toFixed(2).replace('.', ',')}`;
     }
   }
 
-  function openMontagemModal(produto) {
+  function montarOpcoesDaMontagem(grupos, selecao = null) {
+    const container = document.getElementById('montagem-opcoes');
+    seletorOpcoes = null;
+    if (!container) return;
+    if (grupos.length === 0) {
+      container.innerHTML = '';
+      return;
+    }
+    seletorOpcoes = montarSeletor(container, {
+      grupos, selecao, escapeFn: escapeHtml, onChange: updateMontagemTotal
+    });
+  }
+
+  // Disponibilidade conferida no servidor quando o modal abre (CA13)
+  async function atualizarGruposDaMontagem(produto, grupos) {
+    const antes = JSON.stringify(grupos);
+    await estadoPDV.fn.loadGruposOpcoes?.(produto.id);
+    if (estadoPDV.activeMontagemItem?.produto !== produto) return;
+    const atuais = gruposDe(produto);
+    if (JSON.stringify(atuais) === antes) return;
+    const escolhidas = (seletorOpcoes?.estado().opcoes || []).map(o => o.id);
+    montarOpcoesDaMontagem(atuais, conferirOpcoes(atuais, escolhidas).ids);
+    updateMontagemTotal();
+  }
+
+  function openMontagemModal(produto, { aoConfirmar = null } = {}) {
+    aoConfirmarMontagem = aoConfirmar;
     estadoPDV.activeMontagemItem = {
       produto: produto,
       adicionaisSelecionados: [],
@@ -274,9 +331,12 @@ export function registrarCarrinhoPDV() {
       .map(v => ({ id: v.adicional_id, nome: v.nome, preco: v.preco, ordem: v.ordem }))
       .sort((a, b) => a.ordem - b.ordem);
 
+    const grupos = gruposDe(produto);
+    montarOpcoesDaMontagem(grupos);
+
     if (modalMontagemList) {
       if (!produto.permite_adicionais) {
-        modalMontagemList.innerHTML = '<p style="color:#888; font-size:14px;">Este produto não permite adicionais.</p>';
+        modalMontagemList.innerHTML = grupos.length > 0 ? '' : '<p style="color:#888; font-size:14px;">Este produto não permite adicionais.</p>';
       } else if (adsDoProduto.length === 0) {
         modalMontagemList.innerHTML = '<p style="color:#888; font-size:14px;">Nenhum adicional vinculado.</p>';
       } else {
@@ -296,11 +356,14 @@ export function registrarCarrinhoPDV() {
 
     updateMontagemTotal();
     modalMontagem?.classList.remove('hidden');
+    if (grupos.length > 0) atualizarGruposDaMontagem(produto, grupos);
   }
 
   function closeMontagemModal() {
     modalMontagem?.classList.add('hidden');
     estadoPDV.activeMontagemItem = null;
+    seletorOpcoes = null;
+    aoConfirmarMontagem = null;
   }
 
   if (modalMontagemClose) modalMontagemClose.addEventListener('click', closeMontagemModal);
@@ -308,6 +371,9 @@ export function registrarCarrinhoPDV() {
   if (modalMontagemSave) {
     modalMontagemSave.addEventListener('click', () => {
       if (!estadoPDV.activeMontagemItem) return;
+      const escolha = seletorOpcoes?.estado();
+      if (escolha?.pendente) return;
+      estadoPDV.activeMontagemItem.opcoes = escolha?.opcoes || [];
 
       const chks = modalMontagemList?.querySelectorAll('.chk-adicional:checked') || [];
       estadoPDV.activeMontagemItem.adicionaisSelecionados = Array.from(chks).map(chk => ({
@@ -327,7 +393,7 @@ export function registrarCarrinhoPDV() {
 
       estadoPDV.activeMontagemItem.observacoes = (modalMontagemObs?.value || '').trim();
 
-      addToCartFromMontagem(estadoPDV.activeMontagemItem);
+      (aoConfirmarMontagem || addToCartFromMontagem)(estadoPDV.activeMontagemItem);
       closeMontagemModal();
     });
   }
@@ -338,8 +404,8 @@ export function registrarCarrinhoPDV() {
 
     let existingIndex = -1;
 
-    if (!hasAdicionais && !hasObs && (!item.sabores || item.sabores.length === 0)) {
-      existingIndex = estadoPDV.cart.findIndex(c => c.produto.id === item.produto.id && c.adicionaisSelecionados.length === 0 && !c.observacoes && (!c.sabores || c.sabores.length === 0));
+    if (!hasAdicionais && !hasObs && (!item.sabores || item.sabores.length === 0) && !item.opcoes?.length) {
+      existingIndex = estadoPDV.cart.findIndex(c => c.produto.id === item.produto.id && c.adicionaisSelecionados.length === 0 && !c.observacoes && (!c.sabores || c.sabores.length === 0) && !c.opcoes?.length);
     }
 
     if (existingIndex > -1) {
@@ -351,6 +417,7 @@ export function registrarCarrinhoPDV() {
         observacoes: item.observacoes,
         adicionaisSelecionados: item.adicionaisSelecionados,
         sabores: item.sabores,
+        ...(item.opcoes?.length ? { opcoes: item.opcoes } : {}),
         cortesia_de_item_index: item.cortesia_de_item_index
       });
     }
@@ -459,7 +526,7 @@ export function registrarCarrinhoPDV() {
 
   if (cartPanel) {
     cartPanel.addEventListener('touchstart', e => {
-      const itemsContainer = e.target.closest('.cart-items');
+      const itemsContainer = e.target.closest('.cart-items, .cart-opcoes');
       if (itemsContainer && itemsContainer.scrollTop > 0) return;
       estadoPDV.touchStartY = e.changedTouches[0].screenY;
     }, { passive: true });
@@ -504,6 +571,7 @@ export function registrarCarrinhoPDV() {
     const cfg = await window.cafeteriaPix.obterConfigPix();
     const res = window.cafeteriaPix.gerarPayloadPix({
       chave: cfg.chave,
+      tipo: cfg.tipoChave,
       recebedor: cfg.recebedor,
       cidade: cfg.cidade,
       valor: total,
@@ -522,19 +590,146 @@ export function registrarCarrinhoPDV() {
         qrContainer.innerHTML = window.cafeteriaPix.gerarQrSvg(res.payload, 3, 1);
       }
     }
+    estadoPDV.ultimoValorPixCarrinho = total;
+    estadoPDV.fn.publicarDisplay?.();
+  }
+
+  // CAF-000165: uma única regra decide o rótulo do botão e valida o envio
+  function obterBloqueioEnvio() {
+    if (!estadoPDV.cart || estadoPDV.cart.length === 0) {
+      return { tipo: 'vazio', mensagem: 'Adicione ao menos um item ao carrinho.' };
+    }
+
+    const temMesa = Boolean(mesaSelect && mesaSelect.value);
+    const paraViagem = Boolean(pedidoParaViagem && pedidoParaViagem.checked);
+    if (!temMesa && !paraViagem) {
+      return {
+        tipo: 'mesa',
+        rotulo: 'Escolher mesa',
+        motivo: 'Falta escolher a mesa ou marcar para viagem.',
+        mensagem: 'Por favor, selecione uma mesa para o pedido.'
+      };
+    }
+
+    if (pedidoPagamento && pedidoPagamento.value === 'conta_cliente') {
+      if (!pedidoClienteId || !pedidoClienteId.value) {
+        return {
+          tipo: 'cliente',
+          rotulo: 'Escolher cliente',
+          motivo: 'Conta do cliente exige um cliente cadastrado.',
+          mensagem: 'Selecione um cliente cadastrado para lançar na conta corrente.'
+        };
+      }
+      if (estadoPDV.selectedClienteObj && estadoPDV.selectedClienteObj.conta_habilitada === false) {
+        return {
+          tipo: 'pagamento',
+          rotulo: 'Trocar pagamento',
+          motivo: 'A conta deste cliente não está habilitada.',
+          mensagem: 'A conta corrente deste cliente não está habilitada para fiado/créditos.'
+        };
+      }
+      if (!navigator.onLine || !estadoPDV.isPdvOnline) {
+        return {
+          tipo: 'pagamento',
+          rotulo: 'Trocar pagamento',
+          motivo: 'Conta do cliente exige internet.',
+          mensagem: 'Pagamento na conta corrente requer conexão ativa com a internet.'
+        };
+      }
+    }
+
+    return null;
+  }
+
+  function atualizarBotaoEnvio() {
+    if (!btnEnviarPedido) return;
+    const temItens = estadoPDV.cart.length > 0;
+    const bloqueio = temItens ? obterBloqueioEnvio() : null;
+
+    btnEnviarPedido.disabled = !temItens;
+    if (bloqueio) {
+      btnEnviarPedido.dataset.bloqueio = bloqueio.tipo;
+      btnEnviarPedido.textContent = bloqueio.rotulo;
+    } else {
+      delete btnEnviarPedido.dataset.bloqueio;
+      btnEnviarPedido.textContent = estadoPDV.isPdvOnline ? 'Enviar para Cozinha' : 'Salvar na Fila (Offline)';
+    }
+    btnEnviarPedido.classList.toggle('is-bloqueado', Boolean(bloqueio));
+
+    if (cartBloqueioMotivo) {
+      cartBloqueioMotivo.textContent = bloqueio ? bloqueio.motivo : '';
+      cartBloqueioMotivo.classList.toggle('hidden', !bloqueio);
+    }
+  }
+
+  function definirOpcoesAbertas(abrir) {
+    if (!cartOpcoes || !btnCartOpcoes) return;
+    cartOpcoes.classList.toggle('is-open', abrir);
+    cartPanel?.classList.toggle('opcoes-abertas', abrir);
+    btnCartOpcoes.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+  }
+
+  function atualizarResumoOpcoes() {
+    if (!cartOpcoesResumo) return;
+    const partes = [];
+
+    const nomeCliente = pedidoClienteId && pedidoClienteId.value
+      ? (clienteBadgeNome?.textContent || '').trim()
+      : (pedidoClienteNome?.value || '').trim();
+    if (nomeCliente) partes.push(`Cliente: ${nomeCliente}`);
+    if (pedidoParaViagem?.checked) partes.push('Para viagem');
+    if (pedidoPrioritario?.checked) partes.push('Prioritário');
+    if (checkPedidoIntervalo?.checked) partes.push('Intervalo');
+    if (pedidoObs?.value.trim()) partes.push('Com observação');
+
+    const rotulosPagamento = {
+      pix: 'PIX',
+      dinheiro: 'Dinheiro',
+      cartao_debito: 'Débito',
+      cartao_credito: 'Crédito',
+      conta_cliente: 'Conta do cliente',
+      outros: 'Outros'
+    };
+    if (pedidoPagamento?.value) partes.push(rotulosPagamento[pedidoPagamento.value] || pedidoPagamento.value);
+    if (pedidoPago?.checked) partes.push('Já pago');
+
+    cartOpcoesResumo.textContent = partes.length > 0 ? partes.join(' · ') : 'Cliente, viagem, observação, pagamento';
+    btnCartOpcoes?.classList.toggle('has-opcoes', partes.length > 0);
+  }
+
+  function resolverBloqueioEnvio(bloqueio) {
+    if (bloqueio.tipo === 'mesa') {
+      estadoPDV.fn.openModalSelecaoMesa?.();
+      return;
+    }
+    if (bloqueio.tipo === 'cliente') {
+      definirOpcoesAbertas(true);
+      pedidoClienteNome?.focus();
+      return;
+    }
+    if (bloqueio.tipo === 'pagamento') {
+      definirOpcoesAbertas(true);
+      pedidoPagamento?.focus();
+    }
   }
 
   function checkFormValidity() {
+    atualizarResumoOpcoes();
     if (!btnEnviarPedido) return;
-    const hasMesa = mesaSelect ? mesaSelect.value !== '' : false;
-    const isParaViagem = pedidoParaViagem ? pedidoParaViagem.checked : false;
-    const hasNome = (pedidoClienteNome && pedidoClienteNome.value.trim() !== '') || (pedidoClienteId && pedidoClienteId.value !== '');
-    const hasItems = estadoPDV.cart.length > 0;
-
-    const canSend = (hasMesa || isParaViagem || hasNome) && hasItems;
-    btnEnviarPedido.disabled = !canSend;
+    atualizarBotaoEnvio();
     estadoPDV.fn.atualizarModoConexaoCarrinho?.();
+    estadoPDV.fn.publicarDisplay?.();
   }
+
+  btnCartOpcoes?.addEventListener('click', () => {
+    definirOpcoesAbertas(!cartOpcoes?.classList.contains('is-open'));
+  });
+  [pedidoClienteNome, pedidoObs, pedidoPagamento, pedidoPago, pedidoPrioritario, checkPedidoIntervalo, pedidoParaViagem]
+    .filter(Boolean)
+    .forEach(campo => {
+      campo.addEventListener('input', checkFormValidity);
+      campo.addEventListener('change', checkFormValidity);
+    });
 
   let promoSimulacaoSeq = 0;
 
@@ -559,18 +754,11 @@ export function registrarCarrinhoPDV() {
       const pId = item.produto?.id;
       const cId = item.produto?.categoria_id ?? null;
 
-      let precoBase = Number(item.produto?.preco || 0);
-      if (item.produto?.tipo_montagem === 'meio_a_meio' && item.sabores && item.sabores.length === 2) {
-        const pd = Number(allProducts.find(p => p.id === item.sabores[0].produto_id)?.preco || 0);
-        const ps = Number(allProducts.find(p => p.id === item.sabores[1].produto_id)?.preco || 0);
-        if (pd > 0 || ps > 0) {
-          precoBase = Math.round(pd * 50) / 100 + Math.round(ps * 50) / 100;
-        }
-      }
+      const { baseCents } = calcularPrecoItemCents(item, allProducts);
 
       if (pId) {
         if (!groupedProduct[pId]) {
-          groupedProduct[pId] = { qtd: 0, precoBase, categoriaId: cId, indices: [] };
+          groupedProduct[pId] = { qtd: 0, baseCents, categoriaId: cId, indices: [] };
         }
         groupedProduct[pId].qtd += Number(item.quantidade || 0);
         groupedProduct[pId].indices.push(idx);
@@ -589,19 +777,20 @@ export function registrarCarrinhoPDV() {
           || (promo.categoria_id && g.categoriaId && String(promo.categoria_id) === String(g.categoriaId));
         if (!aplicaAoProduto) return;
 
-        let desc = 0;
+        let descCents = 0;
         if (promo.tipo === 'percentual' && Number(promo.percentual) > 0) {
-          desc = Math.round(((g.qtd * g.precoBase) * (Number(promo.percentual) / 100.0)) * 100) / 100;
+          descCents = percentualDeCents(g.qtd * g.baseCents, promo.percentual);
         } else if (
           promo.tipo === 'compre_leve'
           && Number(promo.qtd_leva) > 0
           && Number(promo.qtd_leva) > Number(promo.qtd_compra)
         ) {
           const gratis = Math.floor(g.qtd / Number(promo.qtd_leva)) * (Number(promo.qtd_leva) - Number(promo.qtd_compra));
-          desc = Math.round((gratis * g.precoBase) * 100) / 100;
+          descCents = Math.round(gratis * g.baseCents);
         } else if (promo.tipo === 'segunda_unidade' && Number(promo.percentual) > 0) {
-          desc = Math.round((Math.floor(g.qtd / 2) * g.precoBase * (Number(promo.percentual) / 100.0)) * 100) / 100;
+          descCents = percentualDeCents(Math.floor(g.qtd / 2) * g.baseCents, promo.percentual);
         }
+        const desc = descCents / 100;
 
         if (desc > melhorDesc) {
           melhorDesc = desc;
@@ -694,34 +883,16 @@ export function registrarCarrinhoPDV() {
 
   function calcularTotalCarrinho(cart = estadoPDV.cart, allProducts = estadoPDV.allProducts || [], activePromos = estadoPDV.activePromos || []) {
     if (!cart || cart.length === 0) return 0;
-    let total = 0;
+    let totalCents = 0;
     const { promoDiscounts } = calcularDescontosPorProdutoLocal(cart, allProducts, activePromos);
 
     cart.forEach((item, index) => {
-      let adicTotal = 0;
-      if (item.adicionaisSelecionados && item.adicionaisSelecionados.length > 0) {
-        item.adicionaisSelecionados.forEach(ad => {
-          adicTotal += Number(ad.preco || 0);
-        });
-      }
-
-      let precoBase = Number(item.produto?.preco || 0);
-      if (item.produto?.tipo_montagem === 'meio_a_meio' && item.sabores && item.sabores.length === 2) {
-        const precoDoce = Number(allProducts.find(p => p.id === item.sabores[0].produto_id)?.preco || 0);
-        const precoSalgado = Number(allProducts.find(p => p.id === item.sabores[1].produto_id)?.preco || 0);
-        if (precoDoce > 0 || precoSalgado > 0) {
-          precoBase = Math.round(precoDoce * 50) / 100 + Math.round(precoSalgado * 50) / 100;
-        }
-      }
-
-      const precoUnitario = precoBase + adicTotal;
-      total += precoUnitario * item.quantidade;
-      if (promoDiscounts[index]) {
-        total -= promoDiscounts[index];
-      }
+      const { unitarioCents } = calcularPrecoItemCents({ ...item, adicionais: item.adicionaisSelecionados }, allProducts);
+      totalCents += unitarioCents * item.quantidade;
+      totalCents -= Math.round((promoDiscounts[index] || 0) * 100);
     });
 
-    return Math.max(0, Math.round(total * 100) / 100);
+    return Math.max(0, totalCents) / 100;
   }
 
   function renderCart(options = {}) {
@@ -747,7 +918,7 @@ export function registrarCarrinhoPDV() {
     document.body.classList.add('has-cart-bar');
 
     cartItemsContainer.innerHTML = '';
-    let total = 0;
+    let totalCents = 0;
 
     const assinaturaAtual = gerarAssinaturaCarrinhoPromocoes(cart);
     let promoLabels = {};
@@ -775,36 +946,29 @@ export function registrarCarrinhoPDV() {
       estadoPDV.promessaSimulacaoPromocoes = simularPromocoesCarrinho(cart, assinaturaAtual);
     }
 
+    estadoPDV.promosExibidas = { descontos: promoDiscounts, rotulos: promoLabels };
+
     cart.forEach((item, index) => {
-      let adicTotal = 0;
       let adicHtml = '';
       if (item.adicionaisSelecionados && item.adicionaisSelecionados.length > 0) {
         item.adicionaisSelecionados.forEach(ad => {
-          adicTotal += ad.preco;
           adicHtml += `<div style="font-size:12px; color:#666;">+ ${escapeHtml(ad.nome)} (R$ ${ad.preco.toFixed(2).replace('.', ',')})</div>`;
         });
       }
 
-      let precoBase = Number(item.produto.preco);
       let saboresHtml = '';
-
       if (item.produto.tipo_montagem === 'meio_a_meio' && item.sabores && item.sabores.length === 2) {
-        const precoDoce = Number(allProducts.find(p => p.id === item.sabores[0].produto_id)?.preco || 0);
-        const precoSalgado = Number(allProducts.find(p => p.id === item.sabores[1].produto_id)?.preco || 0);
-        precoBase = (precoDoce * 0.5) + (precoSalgado * 0.5);
-
-        const nomeDoce = allProducts.find(p => p.id === item.sabores[0].produto_id)?.nome || '';
-        const nomeSalgado = allProducts.find(p => p.id === item.sabores[1].produto_id)?.nome || '';
+        const [nomeDoce, nomeSalgado] = item.sabores.map(s => allProducts.find(p => p.id === s.produto_id)?.nome || '');
         saboresHtml = `<div style="font-size:12px; color:#aaa;">½ ${escapeHtml(nomeDoce)} / ½ ${escapeHtml(nomeSalgado)}</div>`;
       }
 
-      const precoUnitario = precoBase + adicTotal;
-      const subtotal = precoUnitario * item.quantidade;
-      total += subtotal;
+      const { unitarioCents } = calcularPrecoItemCents({ ...item, adicionais: item.adicionaisSelecionados }, allProducts);
+      const precoUnitario = unitarioCents / 100;
+      totalCents += unitarioCents * item.quantidade;
 
       let promoHtml = '';
       if (promoDiscounts[index]) {
-        total -= promoDiscounts[index];
+        totalCents -= Math.round(promoDiscounts[index] * 100);
         promoHtml = `<div style="font-size:12px; color:#e74c3c; margin-top: 4px;">↳ ${escapeHtml(promoLabels[index])} (- R$ ${promoDiscounts[index].toFixed(2).replace('.', ',')})</div>`;
       }
 
@@ -815,6 +979,7 @@ export function registrarCarrinhoPDV() {
           <div class="cart-item-info">
             <div class="cart-item-name">${escapeHtml(item.produto.nome)}</div>
             ${saboresHtml}
+            ${linhaOpcoesHtml(item.opcoes, escapeHtml)}
             <div class="cart-item-price">R$ ${precoUnitario.toFixed(2).replace('.', ',')}</div>
             ${adicHtml}
             <div class="cart-item-obs-box"></div>
@@ -850,6 +1015,7 @@ export function registrarCarrinhoPDV() {
       cartItemsContainer.appendChild(notice);
     }
 
+    const total = totalCents / 100;
     cartTotalValue.textContent = `R$ ${total.toFixed(2).replace('.', ',')}`;
     estadoPDV.ultimoTotalCarrinhoCalculado = total;
     atualizarPreviewPixCarrinho(total);
@@ -905,7 +1071,10 @@ export function registrarCarrinhoPDV() {
         const pId = btn.getAttribute('data-prod-id');
         const rId = btn.getAttribute('data-regra-id');
         const prod = (estadoPDV.allProducts || []).find(x => String(x.id) === String(pId));
-        if (prod) {
+        if (prod && gruposDe(prod).some(g => g.min_escolhas > 0)) {
+          openMontagemModal(prod);
+          window.SugestoesUtils?.registrarEventoAceite?.('pdv', prod.id, rId || null);
+        } else if (prod) {
           estadoPDV.fn.addToCartFromMontagem?.({
             produto: prod,
             adicionaisSelecionados: [],
@@ -966,31 +1135,14 @@ export function registrarCarrinhoPDV() {
       const formaPag = pedidoPagamento.value || null;
       const statusPag = (formaPag === 'conta_cliente' || pedidoPago.checked) ? 'pago' : 'pendente';
 
-      if (!estadoPDV.cart || estadoPDV.cart.length === 0) {
-        showToast('Adicione ao menos um item ao carrinho.', 'error');
-        return;
-      }
-      if (!mesaCodigo && !paraViagem) {
-        showToast('Por favor, selecione uma mesa para o pedido.', 'error');
+      const bloqueio = obterBloqueioEnvio();
+      if (bloqueio) {
+        showToast(bloqueio.mensagem, 'error');
+        resolverBloqueioEnvio(bloqueio);
         return;
       }
 
       const clienteId = pedidoClienteId && pedidoClienteId.value ? pedidoClienteId.value : null;
-
-      if (formaPag === 'conta_cliente') {
-        if (!clienteId) {
-          showToast('Selecione um cliente cadastrado para lançar na conta corrente.', 'error');
-          return;
-        }
-        if (estadoPDV.selectedClienteObj && estadoPDV.selectedClienteObj.conta_habilitada === false) {
-          showToast('A conta corrente deste cliente não está habilitada para fiado/créditos.', 'error');
-          return;
-        }
-        if (!navigator.onLine || !estadoPDV.isPdvOnline) {
-          showToast('Pagamento na conta corrente requer conexão ativa com a internet.', 'error');
-          return;
-        }
-      }
 
       const total = (estadoPDV.ultimoTotalCarrinhoCalculado !== undefined && estadoPDV.ultimoTotalCarrinhoCalculado !== null && estadoPDV.ultimoTotalCarrinhoCalculado > 0)
         ? estadoPDV.ultimoTotalCarrinhoCalculado
@@ -1009,6 +1161,7 @@ export function registrarCarrinhoPDV() {
         observacoes: item.observacoes || null,
         adicionais: (item.adicionaisSelecionados || []).map(ad => ad.id),
         sabores: item.sabores || undefined,
+        ...(item.opcoes?.length ? { opcoes: item.opcoes.map(o => o.id) } : {}),
         cortesia_de_item_index: item.cortesia_de_item_index !== undefined ? item.cortesia_de_item_index : null
       }));
 
@@ -1043,6 +1196,7 @@ export function registrarCarrinhoPDV() {
 
       const itensResumo = estadoPDV.cart.map(item => {
         let desc = `${item.quantidade}x ${item.produto.nome}`;
+        if (item.opcoes?.length) desc += ` [${descreverOpcoes(item.opcoes)}]`;
         if (item.adicionaisSelecionados && item.adicionaisSelecionados.length > 0) {
           desc += ` (+${item.adicionaisSelecionados.map(a => a.nome).join(', ')})`;
         }
@@ -1079,7 +1233,8 @@ export function registrarCarrinhoPDV() {
         prioridade,
         prioridadeMotivo,
         formaPag,
-        statusPag
+        statusPag,
+        modoAdicao: estadoPDV.fn.obterModoAdicao?.() || null
       };
 
       // 1. GRAVAÇÃO PRÉVIA LOCAL OBRIGATÓRIA (CA01 / CA04)
@@ -1117,9 +1272,14 @@ export function registrarCarrinhoPDV() {
       pedidoPago.checked = false;
       estadoPDV.fn.resetarModoAdicao?.();
       mesaSelect.value = '';
+      estadoPDV.fn.updateMesaTriggerUI?.();
+      definirOpcoesAbertas(false);
       renderCart();
       checkFormValidity();
       estadoPDV.fn.atualizarModoConexaoCarrinho?.();
+      if (statusPag === 'pago') {
+        estadoPDV.fn.concluirNoDisplay?.({ formas: formaPag ? [formaPag] : [], totalCents: Math.round(total * 100) });
+      }
 
       if (navigator.vibrate) navigator.vibrate(20);
       showToast(`Enviando pedido da ${mesaIdentificador}...`, 'info');
@@ -1192,6 +1352,11 @@ export function registrarCarrinhoPDV() {
             if (pedidoPrioridadeMotivo) pedidoPrioridadeMotivo.value = formSnapshot.prioridadeMotivo || 'Espetáculo';
             pedidoPagamento.value = formSnapshot.formaPag || '';
             pedidoPago.checked = formSnapshot.statusPag === 'pago';
+            if (formSnapshot.modoAdicao) {
+              estadoPDV.fn.entrarModoAdicao?.(formSnapshot.mesaCodigo, formSnapshot.modoAdicao);
+            } else {
+              estadoPDV.fn.updateMesaTriggerUI?.();
+            }
             renderCart();
             checkFormValidity();
             estadoPDV.fn.atualizarModoConexaoCarrinho?.();
@@ -1253,4 +1418,7 @@ export function registrarCarrinhoPDV() {
   estadoPDV.fn.calcularDescontosPorProdutoLocal = calcularDescontosPorProdutoLocal;
   estadoPDV.fn.atualizarPreviewPixCarrinho = atualizarPreviewPixCarrinho;
   estadoPDV.fn.checkFormValidity = checkFormValidity;
+  estadoPDV.fn.atualizarBotaoEnvio = atualizarBotaoEnvio;
+  estadoPDV.fn.obterBloqueioEnvio = obterBloqueioEnvio;
+  estadoPDV.fn.definirOpcoesAbertas = definirOpcoesAbertas;
 }

@@ -1,7 +1,7 @@
 # [REFACTOR] PDV/KDS usando os módulos de js/utils (centavos), fim das cópias e cliente Supabase único
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Em revisão
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -57,16 +57,16 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado uma conta de R$ 100,00 dividida por 3, quando o PDV calcula as partes, então são R$ 33,34 + R$ 33,33 + R$ 33,33 e o fechamento só conclui quando o pago soma exatamente R$ 100,00.
-- [ ] **CA02:** Dado pagamento R$ 0,01 menor que o total, quando o operador tenta concluir, então o sistema recusa (caso negativo: a tolerância de R$ 0,05 não existe mais).
-- [ ] **CA03:** Dado um crepe meio a meio com sabores de R$ 20,00 e R$ 25,00 e um adicional de R$ 3,00, quando exibido no carrinho, na promoção e na fila offline, então o valor unitário é o mesmo nos três e igual ao gravado pelo servidor.
+- [x] **CA01:** Dado uma conta de R$ 100,00 dividida por 3, quando o PDV calcula as partes, então são R$ 33,34 + R$ 33,33 + R$ 33,33 e o fechamento só conclui quando o pago soma exatamente R$ 100,00.
+- [x] **CA02:** Dado pagamento R$ 0,01 menor que o total, quando o operador tenta concluir, então o sistema recusa (caso negativo: a tolerância de R$ 0,05 não existe mais).
+- [x] **CA03:** Dado um crepe meio a meio com sabores de R$ 20,00 e R$ 25,00 e um adicional de R$ 3,00, quando exibido no carrinho, na promoção e na fila offline, então o valor unitário é o mesmo nos três e igual ao gravado pelo servidor.
 - [ ] **CA04:** Dado o código de `js/`, quando procuro funções duplicadas da fila offline, do KDS e do caixa, então só existe a versão de `js/utils/`, importada pelas telas.
-- [ ] **CA05:** Dado o relatório de cobertura, quando o CI roda, então os arquivos de `js/utils/` aparecem cobertos pelos testes de tela, não só pelos testes unitários isolados.
-- [ ] **CA06:** Dado a página de avaliação e a aba de avaliações do admin, quando abertas, então carregam dados pelo `getSupabase()`.
-- [ ] **CA07:** Dado um arquivo novo com `window.supabaseClient` ou `window.admin.`, quando roda `npm run lint`, então o lint falha.
-- [ ] **CA08:** Dado o registro de perda de lote vencido, quando o admin clica, então aparece o diálogo padrão do admin, não o `confirm()` do navegador.
-- [ ] **CA09:** Dado dois produtos com o mesmo nome em categorias diferentes, quando o cliente toca "Pedir" em cada um, então cada botão adiciona o produto certo.
-- [ ] **CA10:** Dado o build, quando roda `npm run build`, então não há aviso de `module.exports`.
+- [x] **CA05:** Dado o relatório de cobertura, quando o CI roda, então os arquivos de `js/utils/` aparecem cobertos pelos testes de tela, não só pelos testes unitários isolados.
+- [x] **CA06:** Dado a página de avaliação e a aba de avaliações do admin, quando abertas, então carregam dados pelo `getSupabase()`.
+- [x] **CA07:** Dado um arquivo novo com `window.supabaseClient` ou `window.admin.`, quando roda `npm run lint`, então o lint falha.
+- [x] **CA08:** Dado o registro de perda de lote vencido, quando o admin clica, então aparece o diálogo padrão do admin, não o `confirm()` do navegador.
+- [x] **CA09:** Dado dois produtos com o mesmo nome em categorias diferentes, quando o cliente toca "Pedir" em cada um, então cada botão adiciona o produto certo.
+- [x] **CA10:** Dado o build, quando roda `npm run build`, então não há aviso de `module.exports`.
 - [ ] **CA11:** Dado o admin, quando os módulos são divididos, então nenhum arquivo de `js/admin/` passa de 600 linhas e os testes e2e do admin passam.
 - [ ] **CA12:** Dado a suíte e2e da CAF-000120, quando roda após a refatoração, então todos os fluxos passam sem alteração nos testes (exceto valores de arredondamento listados).
 
@@ -85,8 +85,34 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | Ao trocar float por centavos, onde fica o centavo que sobra na divisão: primeira parte (proposta) ou quem paga por último? | PO | Não | |
-| D02 | `avaliacoes-admin.js` já entra na CAF-000130 ou fica aqui? | dev | Não | |
+| D01 | Ao trocar float por centavos, onde fica o centavo que sobra na divisão: primeira parte (proposta) ou quem paga por último? | PO | Não | Primeira parte (recomendação da SDD). Vale para a divisão igual e para a divisão por itens. |
+| D02 | `avaliacoes-admin.js` já entra na CAF-000130 ou fica aqui? | dev | Não | A CAF-000130 já tinha corrigido a tela (usava `cafeteriaSupabase` com fallback). Aqui só passou a usar `getSupabase()`. |
+
+## Notas de implementação (2026-12-24)
+
+### Decisões
+
+- `js/supabase-client.js` é script clássico (não pode ter `export`): o ponto único é `window.getSupabase()`.
+- `js/cozinha.js` passou a ser `type="module"` para importar `kds-regras.js`, `impressao-trava.js` e `kds-patch.js`.
+- A tolerância foi removida só no cliente. As RPCs `fechar_conta_mesa` e `registrar_pagamento_parcial_mesa` ainda aceitam R$ 0,01 a menos (mudança de banco, fora do escopo). Pagamento acima do total continua aceito, como troco.
+- `validarMovimentacaoCaixa` não foi ligada à tela: ela exige motivo na sangria e o formulário do admin trata o motivo como opcional. A tela usa `calcularDiferencaCaixaCego`.
+- "Pedir" casa só pelo id. Cards de promoção (sem produto) deixam de ganhar o botão quando o nome coincidia com o de um produto.
+- `js/admin/clientes-admin.js` usa `window.escapeCSV`, publicado pelo `csv-export.js` que o `main.js` importa (um teste da CAF-000132 avalia o arquivo como script, sem `import`).
+
+### Mudanças visíveis (RNF01)
+
+1. Desconto percentual com taxa: R$ 100,05, 50% e 10% mostrava R$ 55,03; agora R$ 55,02, igual ao servidor.
+2. Fechamento com 1 a 5 centavos a menos passa a ser recusado.
+3. Divisão por itens: cada pedido é rateado em centavos e a sobra fica na primeira parte.
+4. Meio a meio com preço de centavos ímpares: cada metade é arredondada antes de somar, como no servidor (dois sabores de R$ 0,57: R$ 0,57 antes, R$ 0,58 agora).
+5. Meio a meio sem preço de sabor no catálogo: o carrinho mostra o preço do produto (antes, só a promoção e a fila faziam isso).
+6. Exportações de estoque, relatórios e financeiro passam a neutralizar fórmulas (prefixo `'`) em textos; na exportação de pedidos, campo vazio sai vazio em vez de `""`.
+
+### Pendências
+
+- **CA03:** coberto. Carrinho, promoção e fila offline usam o mesmo valor (`tests/caf-000137-*.test.js`) e o servidor grava o mesmo, com e sem adicional (`supabase/tests/pdv_preco_meio_a_meio.test.sql`). O defeito do adicional de id textual foi corrigido na [CAF-000171](CAF-000171-pedido-com-adicional-de-id-textual-e-botao-pedir-no-combo.md), cuja migration ainda não foi aplicada em produção.
+- **CA04 (parcial):** as cópias da fila offline, das regras de tempo, liberação e impressão do KDS, do caixa e do CSV foram apagadas. A ordenação da fila e a produção consolidada continuam em `cozinha.js`, porque `ordenarFilaKDS` e `consolidarProducao` têm regras diferentes da tela (trocar mudaria o comportamento). `calculateMesaTotals` (taxa antes do desconto) também segue sem uso em tela.
+- **CA11:** RF10 é P2 e não foi feito. **CA12:** a suíte e2e não foi executada.
 
 ## Sugestões de casos de teste
 

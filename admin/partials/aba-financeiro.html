@@ -132,7 +132,7 @@
 
           <!-- Tabela de Despesas -->
           <div class="table-wrap adm-s-075">
-            <table class="table adm-s-163">
+            <table data-cards class="table adm-s-163">
               <thead>
                 <tr class="adm-s-077">
                   <th>Vencimento</th>
@@ -415,26 +415,28 @@
         </div>
 
         <!-- Modal Ajustar Metas (CAF-000113) -->
-        <div id="modal-metas-overlay" class="modal-overlay adm-s-219" style="display:none;">
-          <div class="modal adm-s-220">
-            <div class="adm-s-221">
-              <h3 class="adm-s-189">Configurar Metas de Venda</h3>
-              <button class="adm-s-222" type="button" id="modal-metas-close">✕</button>
+        <div id="modal-metas-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-metas-title">
+          <div class="modal adm-s-446">
+            <div class="modal__header">
+              <h3 class="modal__title" id="modal-metas-title">Configurar Metas de Venda</h3>
+              <button class="modal__close" type="button" id="modal-metas-close" data-modal-close aria-label="Fechar modal">✕</button>
             </div>
-            <form class="adm-s-223" id="form-metas">
-              <div>
-                <label class="adm-s-224" for="input-meta-normal">Meta Dia Normal (R$):</label>
-                <input type="number" step="0.01" min="0" id="input-meta-normal" class="input-padrao adm-s-225" required>
-              </div>
-              <div>
-                <label class="adm-s-224" for="input-meta-espetaculo">Meta Dia de Espetáculo (R$):</label>
-                <input type="number" step="0.01" min="0" id="input-meta-espetaculo" class="input-padrao adm-s-225" required>
-              </div>
-              <div class="adm-s-226">
-                <button type="button" id="btn-cancelar-metas" class="btn btn--ghost">Cancelar</button>
-                <button type="submit" id="btn-salvar-metas" class="btn btn--primary">Salvar Metas</button>
-              </div>
-            </form>
+            <div class="modal__body">
+              <form id="form-metas">
+                <div class="field">
+                  <label class="field__label" for="input-meta-normal">Meta Dia Normal (R$):</label>
+                  <input type="number" step="0.01" min="0" id="input-meta-normal" class="field__input" required>
+                </div>
+                <div class="field">
+                  <label class="field__label" for="input-meta-espetaculo">Meta Dia de Espetáculo (R$):</label>
+                  <input type="number" step="0.01" min="0" id="input-meta-espetaculo" class="field__input" required>
+                </div>
+                <div class="modal__footer adm-s-377">
+                  <button type="button" id="btn-cancelar-metas" data-modal-close class="btn btn--ghost">Cancelar</button>
+                  <button type="submit" id="btn-salvar-metas" class="btn btn--primary">Salvar Metas</button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
 

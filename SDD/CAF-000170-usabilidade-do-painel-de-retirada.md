@@ -1,7 +1,7 @@
 # [UI] Usabilidade do painel de retirada: senhas prontas visíveis, fila inteira na TV e avisos de falha
 
-> **Status:** Rascunho
-> **Autor:** Natanael Brentano · **Revisor:** · **Criada em:** 2026-12-23 · **Atualizada em:** 2026-12-23
+> **Status:** Em revisão
+> **Autor:** Natanael Brentano · **Revisor:** · **Criada em:** 2026-12-23 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -53,17 +53,17 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado um pedido para viagem concluído há 1 minuto, com `concluido_em` preenchido e `pronto_em` nulo, quando o painel atualiza, então a senha aparece em "Pronto · Retire no Balcão".
-- [ ] **CA02:** Dado o painel já aberto com o pedido em "Preparando", quando a cozinha o conclui, então em até 15 s ele muda de coluna com destaque e o sinal toca uma única vez.
-- [ ] **CA03:** Dado um pedido concluído há mais que `expirar_min` (padrão 15) ou já entregue, quando o painel atualiza, então ele não aparece (caso negativo).
-- [ ] **CA04:** Dado 40 pedidos prontos numa tela de 1920×1080, quando ninguém toca na TV, então todas as senhas são exibidas em até 30 s, com indicação de página, sem cartões cortados.
-- [ ] **CA05:** Dado vários pedidos prontos, quando um novo fica pronto, então ele aparece na primeira posição da primeira página, que passa a ser a exibida.
-- [ ] **CA06:** Dado um pedido de mesa e um de viagem em preparo, quando o painel abre sem parâmetro, então só o de viagem aparece; com `mostrar_mesas=1`, os dois.
-- [ ] **CA07:** Dado a rede caída há mais de 45 s, quando olho o painel, então vejo um aviso em destaque com o horário da última atualização; ao voltar a rede, o aviso some sem recarregar.
-- [ ] **CA08:** Dado que a primeira consulta falha, quando a tela abre, então mostra "Conectando ao balcão" e não mostra "Nenhum pedido em preparo" (cenário de erro).
-- [ ] **CA09:** Dado o áudio bloqueado pelo navegador, quando a tela abre, então o botão indica bloqueio; ao tocá-lo uma vez, o som fica ligado (e não silenciado).
-- [ ] **CA10:** Dado o painel em 1920×1080, quando meço as colunas, então os tamanhos e o contraste atendem ao RNF03 e nenhum texto contém "No Fogo" ou "Barista".
-- [ ] **CA11:** Dado um usuário anônimo, quando consulta `v_painel_retirada`, então recebe só as colunas do RNF01, e `INSERT`, `UPDATE` e `DELETE` são negados (caso negativo, sem permissão).
+- [x] **CA01:** Dado um pedido para viagem concluído há 1 minuto, com `concluido_em` preenchido e `pronto_em` nulo, quando o painel atualiza, então a senha aparece em "Pronto · Retire no Balcão".
+- [x] **CA02:** Dado o painel já aberto com o pedido em "Preparando", quando a cozinha o conclui, então em até 15 s ele muda de coluna com destaque e o sinal toca uma única vez.
+- [x] **CA03:** Dado um pedido concluído há mais que `expirar_min` (padrão 15) ou já entregue, quando o painel atualiza, então ele não aparece (caso negativo).
+- [x] **CA04:** Dado 40 pedidos prontos numa tela de 1920×1080, quando ninguém toca na TV, então todas as senhas são exibidas em até 30 s, com indicação de página, sem cartões cortados.
+- [x] **CA05:** Dado vários pedidos prontos, quando um novo fica pronto, então ele aparece na primeira posição da primeira página, que passa a ser a exibida.
+- [x] **CA06:** Dado um pedido de mesa e um de viagem em preparo, quando o painel abre sem parâmetro, então só o de viagem aparece; com `mostrar_mesas=1`, os dois.
+- [x] **CA07:** Dado a rede caída há mais de 45 s, quando olho o painel, então vejo um aviso em destaque com o horário da última atualização; ao voltar a rede, o aviso some sem recarregar.
+- [x] **CA08:** Dado que a primeira consulta falha, quando a tela abre, então mostra "Conectando ao balcão" e não mostra "Nenhum pedido em preparo" (cenário de erro).
+- [x] **CA09:** Dado o áudio bloqueado pelo navegador, quando a tela abre, então o botão indica bloqueio; ao tocá-lo uma vez, o som fica ligado (e não silenciado).
+- [x] **CA10:** Dado o painel em 1920×1080, quando meço as colunas, então os tamanhos e o contraste atendem ao RNF03 e nenhum texto contém "No Fogo" ou "Barista".
+- [x] **CA11:** Dado um usuário anônimo, quando consulta `v_painel_retirada`, então recebe só as colunas do RNF01, e `INSERT`, `UPDATE` e `DELETE` são negados (caso negativo, sem permissão).
 
 ## O que a atividade não inclui
 
@@ -81,9 +81,24 @@
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
 | D01 | A view de produção tem as mesmas 4 colunas das migrations? Se sim, "Pronto" está vazio hoje no salão | dev | Não | |
-| D02 | RF01 e RF03 são defeitos: saem antes numa SDD `[FIX]` própria ou junto desta? | PO/dev | Sim | |
+| D02 | RF01 e RF03 são defeitos: saem antes numa SDD `[FIX]` própria ou junto desta? | PO/dev | Sim | Saem junto desta SDD |
 | D03 | 15 minutos em "Pronto" bastam num intervalo cheio? | PO | Não | |
 | D04 | Qual o tamanho e a distância de leitura da TV do salão? | PO | Não | |
+
+## Decisões da implementação
+
+- A view mantém o nome da coluna `pronto_em`, agora `COALESCE(pronto_em, concluido_em)`.
+- O indicador do RNF01 é `eh_mesa`: não é viagem e o código da mesa não é `BALCAO`, `BALCÃO`, `VIAGEM` nem `RETIRADA`.
+- A migration recria a view com `DROP` + `CREATE` (a de produção pode ter outras colunas, ver D01), com `REVOKE ALL` e apenas `GRANT SELECT`.
+- A tela usa `select('*')`: a view é a lista permitida, e o front novo não quebra se for publicado antes da migration (nesse intervalo, as mesas continuam aparecendo).
+- "Preparando" ordena por `numero_pedido` (sequencial), porque a view não expõe a data de criação.
+- Cada página fica entre 3 s e 8 s, mirando o ciclo completo em 30 s.
+- O chip de conexão reflete apenas o resultado das consultas, não o canal de realtime.
+- Ao abrir, a tela tenta tocar o sinal quase sem volume para saber se o áudio está bloqueado; liberar pelo botão toca o sinal como confirmação.
+- D03: o padrão continua 15 minutos (`expirar_min`).
+- O CA01 do teste da CAF-000027 dependia do texto "em preparo", removido pelo CA08; passou a conferir as duas colunas.
+
+**Validação pendente:** CA04 foi testado com layout simulado e CA10 pelas regras de CSS. Falta conferir na TV do salão (CT07, D04).
 
 ## Sugestões de casos de teste
 

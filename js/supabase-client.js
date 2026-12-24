@@ -12,12 +12,22 @@ if (!window.supabase) {
   console.error('Supabase SDK não carregado! Verifique a conexão com a CDN.');
 }
 
+// CAF-000145: tela pública (display do cliente) no mesmo navegador do PDV não pode herdar o login
+const _semSessao = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-sem-sessao');
+const _opcoesCliente = _semSessao
+  ? [{ auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'cafeteria-display-auth' } }]
+  : [];
+
 const _supabaseInstance = (e2eConfig && typeof e2eConfig.createClient === 'function')
-  ? e2eConfig.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-  : window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  ? e2eConfig.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, ..._opcoesCliente)
+  : window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, ..._opcoesCliente);
 
 // Exportar para uso global
 window.cafeteriaSupabase = _supabaseInstance;
+// CAF-000137: ponto único de acesso ao cliente. Script clássico, por isso a função é global.
+window.getSupabase = function getSupabase() {
+  return window.cafeteriaSupabase;
+};
 window.SUPABASE_URL = SUPABASE_URL;
 window.SUPABASE_ANON_KEY = SUPABASE_ANON_KEY;
 

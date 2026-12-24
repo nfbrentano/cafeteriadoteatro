@@ -79,7 +79,8 @@ body.retirada-body {
 .retirada-layout {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  flex: 1;
+  min-height: 0;
   width: 100vw;
   padding: 16px 24px;
   gap: 16px;
@@ -193,11 +194,12 @@ body.retirada-body {
 }
 
 .btn-header-icon {
+  white-space: nowrap;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.15);
   color: var(--texto-principal);
   font-size: 18px;
-  width: 44px;
+  min-width: 44px;
   height: 44px;
   border-radius: 12px;
   cursor: pointer;
@@ -212,14 +214,39 @@ body.retirada-body {
   transform: scale(1.05);
 }
 
-.btn-header-icon.muted {
+.btn-header-icon[data-estado="silenciado"] {
   opacity: 0.6;
+}
+
+.btn-header-icon[data-estado="bloqueado"] {
+  padding: 0 14px;
+  background: #F59E0B;
+  border-color: #FDE68A;
+  color: #110B07;
+  font-weight: 800;
+}
+
+/* AVISO DE DADOS PARADOS */
+.retirada-aviso-parado {
+  background: #B91C1C;
+  color: #FFFFFF;
+  border: 2px solid #FCA5A5;
+  border-radius: 14px;
+  padding: 14px 24px;
+  font-size: 28px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.retirada-aviso-parado.hidden {
+  display: none;
 }
 
 /* GRID PRINCIPAL DE 2 COLUNAS */
 .retirada-grid {
   display: grid;
-  grid-template-columns: 1fr 1.35fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 20px;
   flex: 1;
   min-height: 0;
@@ -261,6 +288,23 @@ body.retirada-body {
   font-size: 26px;
 }
 
+.retirada-coluna__header-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.retirada-coluna__pagina {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--texto-principal);
+  white-space: nowrap;
+}
+
+.retirada-coluna__pagina.hidden {
+  display: none;
+}
+
 .retirada-coluna__count {
   font-size: 18px;
   font-weight: 800;
@@ -297,24 +341,22 @@ body.retirada-body {
 /* CORPO DAS COLUNAS (GRID DE CARDS) */
 .retirada-coluna__body {
   flex: 1;
+  min-height: 0;
   padding: 18px;
-  overflow-y: auto;
-  scrollbar-width: none;
+  overflow: hidden;
   display: grid;
   align-content: start;
+  /* sem isto o grid comprime as linhas e a medição da página erra */
+  grid-auto-rows: max-content;
   gap: 14px;
 }
 
-.retirada-coluna__body::-webkit-scrollbar {
-  display: none;
-}
-
 .retirada-coluna--preparando .retirada-coluna__body {
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
 }
 
 .retirada-coluna--pronto .retirada-coluna__body {
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
 }
 
 /* CARD: PREPARANDO */
@@ -322,7 +364,8 @@ body.retirada-body {
   background: rgba(38, 27, 19, 0.85);
   border: 1.5px solid rgba(245, 158, 11, 0.3);
   border-radius: 14px;
-  padding: 14px 18px;
+  padding: 14px 10px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -333,7 +376,7 @@ body.retirada-body {
 }
 
 .card-senha-preparando .senha-numero {
-  font-size: 44px;
+  font-size: 64px;
   font-weight: 900;
   color: #FBBF24;
   line-height: 1;
@@ -341,7 +384,7 @@ body.retirada-body {
 }
 
 .card-senha-preparando .senha-nome {
-  font-size: 18px;
+  font-size: 24px;
   font-weight: 700;
   color: var(--texto-principal);
   margin-top: 6px;
@@ -352,10 +395,9 @@ body.retirada-body {
 }
 
 .card-senha-preparando .senha-badge {
-  font-size: 11px;
+  font-size: 18px;
   font-weight: 700;
-  text-transform: uppercase;
-  color: #D97706;
+  color: #FBBF24;
   margin-top: 4px;
   letter-spacing: 0.5px;
 }
@@ -365,7 +407,9 @@ body.retirada-body {
   background: linear-gradient(145deg, #163828, #0F241A);
   border: 2px solid var(--verde-pronto);
   border-radius: 18px;
-  padding: 18px 22px;
+  /* o topo guarda o lugar do selo "NOVO!" sem encobrir o número */
+  padding: 32px 10px 14px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -398,12 +442,11 @@ body.retirada-body {
 }
 
 .card-senha-pronto .senha-instrucao {
-  font-size: 13px;
+  font-size: 18px;
   font-weight: 700;
-  text-transform: uppercase;
   color: #A7F3D0;
   margin-top: 6px;
-  letter-spacing: 1px;
+  white-space: nowrap;
   background: rgba(16, 185, 129, 0.2);
   padding: 3px 10px;
   border-radius: 12px;
@@ -419,13 +462,15 @@ body.retirada-body {
 .card-senha-pronto.pedido-novo-pronto::before {
   content: 'NOVO!';
   position: absolute;
-  top: 8px;
-  right: 12px;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
   background: #10B981;
-  color: #064E3B;
-  font-size: 11px;
+  color: #022C22;
+  font-size: 18px;
+  line-height: 1.2;
   font-weight: 900;
-  padding: 2px 8px;
+  padding: 1px 10px;
   border-radius: 10px;
   letter-spacing: 0.5px;
 }
@@ -459,7 +504,7 @@ body.retirada-body {
   justify-content: center;
   min-height: 180px;
   color: var(--texto-secundario);
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 600;
   text-align: center;
   border: 1px dashed rgba(255, 255, 255, 0.1);
@@ -506,8 +551,8 @@ body.retirada-body {
   }
 
   .retirada-grid {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr 1.2fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1.2fr);
     gap: 12px;
   }
 

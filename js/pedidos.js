@@ -12,6 +12,7 @@ import { registrarClientesPDV } from './pdv/clientes.js';
 import { registrarMesasPDV } from './pdv/mesas.js';
 import { registrarFechamentoPDV } from './pdv/fechamento.js';
 import { registrarRealtimePDV } from './pdv/realtime.js';
+import { registrarDisplayPDV } from './pdv/display.js';
 
 export function inicializarPDV() {
   resetarEstadoPDV();
@@ -25,6 +26,7 @@ export function inicializarPDV() {
   registrarMesasPDV();
   registrarFechamentoPDV();
   registrarRealtimePDV();
+  registrarDisplayPDV();
 
   estadoPDV.fn.updateConnectionStatus?.(navigator.onLine);
   estadoPDV.fn.atualizarContadorFilaOffline?.();

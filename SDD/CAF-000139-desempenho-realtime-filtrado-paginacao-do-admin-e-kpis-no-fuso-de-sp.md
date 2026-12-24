@@ -1,7 +1,7 @@
 # [FIX] Desempenho: realtime filtrado no admin e no site, paginação do admin e KPIs no fuso de SP
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Em revisão
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -53,17 +53,17 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado o cardápio aberto, quando um pedido é criado ou alterado, então nenhuma consulta de catálogo é disparada e há no máximo 1 canal realtime na página.
-- [ ] **CA02:** Dado o cardápio aberto, quando o admin altera um produto gerando 5 eventos em 1 s, então o catálogo é recarregado exatamente 1 vez.
-- [ ] **CA03:** Dado o admin na página Produtos, quando um pedido é criado, então `loadData` não é chamado e nenhuma consulta de catálogo sai.
-- [ ] **CA04:** Dado o formulário de produto aberto com texto digitado, quando outra pessoa altera uma categoria, então o formulário e o texto permanecem e aparece o aviso "Dados atualizados — recarregar".
-- [ ] **CA05:** Dado o admin na página Pedidos, quando um pedido é criado, então só a lista de pedidos é recarregada (uma vez, pelo canal próprio).
-- [ ] **CA06:** Dado 2.500 pedidos no período "todos", quando abro a lista, então vejo 50, o total "2.500" e consigo navegar até a última página.
-- [ ] **CA07:** Dado 2.500 pedidos no filtro, quando exporto CSV, então vejo o aviso com o total e o arquivo tem 2.500 linhas de dados.
-- [ ] **CA08:** Dado 1.500 clientes com pedidos no período, quando abro o relatório de clientes, então a "primeira compra" está preenchida para os 1.500.
-- [ ] **CA09:** Dado o navegador em UTC e 22h30 em São Paulo, quando abro os KPIs, então o faturamento soma só pedidos desde 00:00 de São Paulo.
-- [ ] **CA10:** Dado erro na consulta paginada, quando a lista carrega, então aparece mensagem de erro e não "0 pedidos" (caso negativo).
-- [ ] **CA11:** Dado a migration de publicação aplicada, quando consulto `pg_publication_tables`, então as tabelas de catálogo estão lá e aplicar de novo não dá erro.
+- [x] **CA01:** Dado o cardápio aberto, quando um pedido é criado ou alterado, então nenhuma consulta de catálogo é disparada e há no máximo 1 canal realtime na página.
+- [x] **CA02:** Dado o cardápio aberto, quando o admin altera um produto gerando 5 eventos em 1 s, então o catálogo é recarregado exatamente 1 vez.
+- [x] **CA03:** Dado o admin na página Produtos, quando um pedido é criado, então `loadData` não é chamado e nenhuma consulta de catálogo sai.
+- [x] **CA04:** Dado o formulário de produto aberto com texto digitado, quando outra pessoa altera uma categoria, então o formulário e o texto permanecem e aparece o aviso "Dados atualizados — recarregar".
+- [x] **CA05:** Dado o admin na página Pedidos, quando um pedido é criado, então só a lista de pedidos é recarregada (uma vez, pelo canal próprio).
+- [x] **CA06:** Dado 2.500 pedidos no período "todos", quando abro a lista, então vejo 50, o total "2.500" e consigo navegar até a última página.
+- [x] **CA07:** Dado 2.500 pedidos no filtro, quando exporto CSV, então vejo o aviso com o total e o arquivo tem 2.500 linhas de dados.
+- [x] **CA08:** Dado 1.500 clientes com pedidos no período, quando abro o relatório de clientes, então a "primeira compra" está preenchida para os 1.500.
+- [x] **CA09:** Dado o navegador em UTC e 22h30 em São Paulo, quando abro os KPIs, então o faturamento soma só pedidos desde 00:00 de São Paulo.
+- [x] **CA10:** Dado erro na consulta paginada, quando a lista carrega, então aparece mensagem de erro e não "0 pedidos" (caso negativo).
+- [x] **CA11:** Dado a migration de publicação aplicada, quando consulto `pg_publication_tables`, então as tabelas de catálogo estão lá e aplicar de novo não dá erro.
 
 ## O que a atividade não inclui
 
@@ -81,9 +81,21 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | Quais tabelas estão na publicação `supabase_realtime` em produção? | dev | Sim (para RF09) | |
-| D02 | O site público precisa refletir mudança de catálogo ao vivo, ou basta atualizar ao voltar o foco/recarregar? | PO | Não | |
-| D03 | 50 pedidos por página atende ao uso do gerente? | PO | Não | |
+| D01 | Quais tabelas estão na publicação `supabase_realtime` em produção? | dev | Sim (para RF09) | Só `pedidos`, `pedido_itens` e `pix_cobrancas` (`supabase/snapshots/producao-2026-12-23.csv`). A migration 139 é necessária e é idempotente. |
+| D02 | O site público precisa refletir mudança de catálogo ao vivo, ou basta atualizar ao voltar o foco/recarregar? | PO | Não | Recomendação adotada: assina as tabelas de catálogo e também relê ao voltar o foco. |
+| D03 | 50 pedidos por página atende ao uso do gerente? | PO | Não | Recomendação adotada: 50 por página. |
+
+## Notas de implementação (2026-12-24)
+
+- **Ordem de publicação:** aplicar a migration 139 antes do front. O relatório de clientes depende de `resumo_pedidos_clientes`; o `deploy.yml` já barra o deploy enquanto ela não estiver em produção.
+- **Canais:** o cardápio e a home têm um canal de catálogo cada (`cafeteriaDB.aoMudarCatalogo`). O canal de cobrança Pix continua à parte e só existe durante o pagamento.
+- **Admin:** a aba Caixa ouve `pedidos` (só redesenha o caixa); a aba Pedidos mantém o canal próprio. Ao abrir uma aba, são relidas as tabelas que a anterior não ouvia.
+- **Busca de pedidos:** passou para o servidor por causa da paginação. Cliente e mesa continuam por trecho; o número do pedido agora é exato. A exportação CSV respeita a busca, como os demais filtros.
+- **Avaliações:** lidas em lotes (indicadores sobre o período inteiro) e exibidas 50 por página.
+- **Relatório de clientes:** ganhou a coluna "1ª Compra".
+- **Corrigido junto:** a exportação CSV de pedidos quebrava ao montar o nome do arquivo (`toISOString` sobre texto).
+- **Fora do escopo, observado:** o CSV de itens lê `produto_nome`, `observacao` e `a.nome`/`a.preco`, que não batem com as colunas do banco; despesas e movimentos de estoque não foram revistos quanto ao corte de 1000 linhas.
+- **Não feito:** CT11 (pico real, manual) e conferência em produção.
 
 ## Sugestões de casos de teste
 

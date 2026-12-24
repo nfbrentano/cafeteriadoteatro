@@ -25,6 +25,43 @@
 
   const ALLOWED_CACHE_KEYS = new Set(Object.values(CACHE_KEYS));
 
+  // CAF-000139: tabelas de catálogo que a migration 139 coloca na publicação
+  // supabase_realtime. Uma tabela fora da publicação derruba o canal inteiro.
+  const TABELAS_CATALOGO = Object.freeze([
+    'categorias', 'produtos', 'adicionais', 'adicional_vinculos',
+    'promocoes', 'promocao_itens', 'promotions',
+    'faixas_horario', 'produto_precos_faixa',
+    'business_hours', 'hero_home', 'site_settings', 'configuracoes_sistema'
+  ]);
+
+  // Assinatura única das páginas públicas, compartilhada entre os scripts
+  const ouvintesCatalogo = [];
+  let assinaturaCatalogo = null;
+  let montagemAgendada = false;
+
+  const tabelasOuvidas = () => [...new Set(ouvintesCatalogo.flatMap(o => o.tabelas))];
+
+  function avisarOuvintes(tabelas, detalhe) {
+    ouvintesCatalogo.forEach(ouvinte => {
+      const afetadas = tabelas.filter(t => ouvinte.tabelas.includes(t));
+      if (!afetadas.length) return;
+      Promise.resolve()
+        .then(() => ouvinte.aoMudar(afetadas, detalhe))
+        .catch(err => db.logger.error('realtime.catalogo', err));
+    });
+  }
+
+  function montarAssinaturaCatalogo() {
+    montagemAgendada = false;
+    assinaturaCatalogo?.cancelar();
+    assinaturaCatalogo = db.assinarTabelas(tabelasOuvidas(), avisarOuvintes);
+  }
+
+  function aoVoltarOFoco() {
+    if (document.visibilityState !== 'visible') return;
+    tabelasOuvidas().forEach(t => assinaturaCatalogo?.disparar(t, { doServidor: false }));
+  }
+
   const db = {
     // --- Utilitários de Cache e Logger ---
     logger: {
@@ -216,7 +253,7 @@
           const mime = (imageBlob && imageBlob.type) ? imageBlob.type : 'image/webp';
           const ext = mime.includes('jpeg') || mime.includes('jpg') ? 'jpg' : 'webp';
           const fileName = `${product.id}.${ext}`;
-          const { data: uploadData, error: uploadError } = await window.cafeteriaSupabase
+          const { error: uploadError } = await window.cafeteriaSupabase
             .storage
             .from('products')
             .upload(fileName, imageBlob, { upsert: true, contentType: mime, cacheControl: '31536000' });
@@ -334,7 +371,8 @@
 
     // --- Hero Home ---
     hero: {
-      async get() {
+      // fresco: espera o banco (usado ao recarregar por mudança); o cache só cobre falha
+      async get({ fresco = false } = {}) {
         // Tenta retornar cache imediatamente
         const cached = db.cache.get(CACHE_KEYS.HERO);
         if (!window.cafeteriaSupabase) return cached || null;
@@ -355,6 +393,7 @@
           });
 
         // Se tem cache, retorna ele. Se não, espera o fetch.
+        if (fresco) return await fetchPromise || cached || null;
         return cached || await fetchPromise;
       },
       async update(imageBlob = null, alt = '', blurDataUrl = null) {
@@ -578,7 +617,7 @@
 
     // --- Settings / Textos ---
     settings: {
-      async all() {
+      async all({ fresco = false } = {}) {
         // Cache imediato
         const cached = db.cache.get(CACHE_KEYS.SETTINGS);
         if (!window.cafeteriaSupabase) return cached || {};
@@ -599,6 +638,7 @@
             return null;
           });
 
+        if (fresco) return await fetchPromise || cached || null;
         return cached || await fetchPromise;
       },
       async update(key, value) {
@@ -735,13 +775,13 @@
     },
 
     // --- Registro de Acessos / Métricas ---
+    // CAF-000141 (RF05): só o site do cliente conta como visita (PDV, totem e KDS ficam de fora)
     acessos: {
       async registrar() {
         try {
           if (!window.cafeteriaSupabase) return;
           const path = window.location.pathname || '/';
-          // Não registra visitas no painel admin para manter as métricas limpas
-          if (path.includes('admin.html')) return;
+          if (!['/', '/index.html', '/cardapio.html'].includes(path)) return;
 
           // Evita múltiplos registros no mesmo segundo/sessão com debounce leve
           const lastVisit = sessionStorage.getItem('cafeteria_last_visit');
@@ -1162,10 +1202,10 @@
       /** Lista todos os clientes para o Admin */
       async all(filtros = {}) {
         if (!window.cafeteriaSupabase) return [];
-        try {
+        const montarConsulta = () => {
           let query = window.cafeteriaSupabase
             .from('clientes')
-            .select('*');
+            .select('*', { count: 'exact' });
 
           if (filtros.apenasAtivos !== false) {
             query = query.eq('ativo', true);
@@ -1183,7 +1223,10 @@
             }
           }
 
-          const { data, error } = await query.order('nome', { ascending: true });
+          return query.order('nome', { ascending: true }).order('id', { ascending: true });
+        };
+        try {
+          const { data, error } = await db.buscarEmLotes(montarConsulta);
           if (error) throw error;
           return data || [];
         } catch (err) {
@@ -1362,9 +1405,10 @@
       async getSaldos() {
         if (!window.cafeteriaSupabase) return [];
         try {
-          const { data, error } = await window.cafeteriaSupabase
+          const { data, error } = await db.buscarEmLotes(() => window.cafeteriaSupabase
             .from('v_cliente_saldo')
-            .select('*');
+            .select('*', { count: 'exact' })
+            .order('cliente_id', { ascending: true }));
           if (error) throw error;
           return data || [];
         } catch (err) {
@@ -2394,15 +2438,81 @@
       }
     },
 
-    // --- Realtime Subscription ---
-    subscribeToChanges(onUpdate) {
-      const channelId = `db-changes-${Math.random().toString(36).slice(2, 9)}`;
-      return window.cafeteriaSupabase
-        .channel(channelId)
-        .on('postgres_changes', { event: '*', schema: 'public' }, (payload) => {
-          onUpdate(payload);
-        })
-        .subscribe();
+    // --- CAF-000139: leitura completa em lotes (o PostgREST corta em 1000 linhas) ---
+    // criarConsulta devolve uma consulta nova, com ordem estável, a cada chamada
+    async buscarEmLotes(criarConsulta, { lote = 1000, aoProgredir } = {}) {
+      const linhas = [];
+      let total = null;
+      for (;;) {
+        const { data, error, count } = await criarConsulta().range(linhas.length, linhas.length + lote - 1);
+        if (error) return { data: null, error, total };
+        if (typeof count === 'number') total = count;
+        const pagina = data || [];
+        linhas.push(...pagina);
+        aoProgredir?.(linhas.length, total);
+        const acabou = total !== null ? linhas.length >= total : pagina.length < lote;
+        if (!pagina.length || acabou) break;
+      }
+      return { data: linhas, error: null, total };
+    },
+
+    // --- Realtime (CAF-000139) ---
+    TABELAS_CATALOGO,
+
+    /**
+     * Um canal com um filtro por tabela. A rajada de eventos vira uma única
+     * chamada de aoMudar(tabelas, { doServidor }) depois de debounceMs.
+     */
+    assinarTabelas(tabelas, aoMudar, { debounceMs = 1000 } = {}) {
+      const sb = window.cafeteriaSupabase;
+      const pendentes = new Set();
+      const doServidor = new Set();
+      let timer = null;
+      let canal = null;
+      let cancelada = false;
+
+      const disparar = (tabela, origem = {}) => {
+        if (cancelada) return;
+        pendentes.add(tabela);
+        if (origem.doServidor !== false) doServidor.add(tabela);
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          const lote = [...pendentes];
+          const detalhe = { doServidor: [...doServidor] };
+          pendentes.clear();
+          doServidor.clear();
+          aoMudar(lote, detalhe);
+        }, debounceMs);
+      };
+
+      if (sb?.channel && tabelas.length) {
+        canal = sb.channel(`tabelas-${Math.random().toString(36).slice(2, 9)}`);
+        tabelas.forEach(table => {
+          canal.on('postgres_changes', { event: '*', schema: 'public', table }, () => disparar(table));
+        });
+        canal.subscribe();
+      }
+
+      return {
+        disparar,
+        cancelar() {
+          cancelada = true;
+          clearTimeout(timer);
+          if (canal) sb.removeChannel?.(canal);
+        }
+      };
+    },
+
+    /**
+     * Páginas públicas: todos os scripts da página dividem um único canal.
+     * Voltar o foco à aba também chama os ouvintes (D02).
+     */
+    aoMudarCatalogo(tabelas, aoMudar) {
+      if (!ouvintesCatalogo.length) document.addEventListener('visibilitychange', aoVoltarOFoco);
+      ouvintesCatalogo.push({ tabelas, aoMudar });
+      if (montagemAgendada) return;
+      montagemAgendada = true;
+      setTimeout(montarAssinaturaCatalogo, 0);
     }
   };
 

@@ -111,6 +111,10 @@
   transform: none;
 }
 
+.combo-card__price-wrap .btn-pedir-item {
+  margin-top: var(--space-3);
+}
+
 /* Barra Flutuante do Carrinho */
 .barra-carrinho-cliente {
   position: fixed;
@@ -477,3 +481,247 @@ html, body {
     border-radius: 16px 16px 0 0;
   }
 }
+
+/* ── USABILIDADE NO CELULAR (CAF-000169) ── */
+
+/* RF03: nada flutuante sobre o carrinho, as ações da mesa e o menu */
+body.tem-barra-carrinho .fab-whatsapp {
+  bottom: calc(var(--altura-barra-carrinho, 96px) + 12px);
+}
+
+body.tem-barra-carrinho .cookie-banner-container {
+  bottom: calc(var(--altura-barra-carrinho, 96px) + 8px);
+}
+
+body.tem-barra-carrinho {
+  padding-bottom: var(--altura-barra-carrinho, 96px);
+}
+
+body.tem-faixa-topo .navbar {
+  top: var(--altura-faixa-topo, 0px);
+}
+
+body.tem-faixa-topo .navbar__mobile-menu {
+  top: calc(var(--nav-height) + var(--altura-faixa-topo, 0px));
+  height: calc(100dvh - var(--nav-height) - var(--altura-faixa-topo, 0px));
+}
+
+body.tem-faixa-topo .cat-nav {
+  top: calc(var(--nav-height) + var(--altura-faixa-topo, 0px));
+}
+
+.mesa-qr-banner__actions {
+  flex-wrap: wrap;
+}
+
+.mesa-qr-banner__aviso {
+  flex-basis: 100%;
+  font-size: 13px;
+  font-weight: 600;
+  background: #fffbeb;
+  color: #92400e;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+/* RNF01: campos sem zoom no iOS e alvos de toque de 44 px */
+.campo-rotulo {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 4px;
+}
+
+.campo-checkout {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  font-size: 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  box-sizing: border-box;
+}
+
+.campo-checkout[aria-invalid="true"] {
+  border: 2px solid #b91c1c;
+  margin-bottom: 4px;
+}
+
+.campo-erro {
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+
+.campo-opcao {
+  flex: 1;
+  min-width: 130px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.modal-cliente-close {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+
+.qty-control {
+  flex-shrink: 0;
+}
+
+.qty-control button {
+  width: 44px;
+  height: 44px;
+}
+
+.qty-control button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-remover-item-carrinho {
+  background: none;
+  border: none;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 4px;
+}
+
+/* RF04 / RF05: revisão do carrinho */
+.carrinho-item-row {
+  gap: 10px;
+}
+
+.carrinho-item-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.carrinho-item-row--indisponivel h4 {
+  text-decoration: line-through;
+}
+
+.carrinho-item-alerta {
+  font-size: 13px;
+  font-weight: 600;
+  color: #b91c1c;
+  margin: 4px 0 0;
+}
+
+.carrinho-aviso {
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #78350f;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.carrinho-reserva {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #f5f3ff;
+  border: 1px solid #c4b5fd;
+  border-radius: 10px;
+  color: #5b21b6;
+  font-size: 14px;
+}
+
+.carrinho-reserva__cancelar {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #5b21b6;
+  border-radius: 8px;
+  background: #fff;
+  color: #5b21b6;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* RF01 / RF08: acompanhamento */
+.tracking-pix-qr {
+  width: 200px;
+  max-width: 100%;
+  min-height: 160px;
+  margin: 8px auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+.tracking-pix-qr svg {
+  width: 100%;
+  height: auto;
+}
+
+#btn-tracking-copiar-pix,
+#btn-tracking-regenerar-pix {
+  min-height: 44px;
+}
+
+.tracking-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tracking-lista__item {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #1c1008;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tracking-lista__item[aria-pressed="true"] {
+  border: 2px solid #8b6914;
+  background: #fefce8;
+}
+
+/* RF02: PDF como consulta */
+.cardapio-pdf-opcao {
+  text-align: center;
+  margin: 12px auto;
+}
+
+/* CAF-000143: minha favorita */
+.favoritas-cliente { max-width: 960px; margin: 16px auto 0; padding: 12px 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; color: #1c1008; }
+.favoritas-cliente__titulo { font-size: 16px; margin: 0 0 8px; }
+.favoritas-cliente__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.favoritas-cliente__item { display: flex; align-items: center; gap: 8px; }
+.favoritas-cliente__nome { flex: 1; min-width: 0; font-weight: 600; font-size: 14px; }
+.favoritas-cliente__nome small { display: block; font-weight: 400; color: #64748b; }
+.favoritas-cliente__repetir, .favoritas-cliente__remover, .btn-salvar-favorita { min-height: 44px; padding: 0 14px; border: 1px solid #7a4a21; border-radius: 8px; background: #fff; color: #7a4a21; font-weight: 700; cursor: pointer; }
+.favoritas-cliente__repetir { background: #7a4a21; color: #fff; }
+.favoritas-cliente__remover { border-color: #cbd5e1; color: #64748b; min-width: 44px; }
+.btn-salvar-favorita { margin-bottom: 12px; }

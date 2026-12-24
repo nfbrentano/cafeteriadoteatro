@@ -15,6 +15,7 @@ import fs from 'fs';
 import path from 'path';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
 import {
   carregarManifesto,
   calcularChecksum,
@@ -111,7 +112,7 @@ export async function createE2EDatabase(options = {}) {
   validarAmbienteSeguroE2E(options.env || process.env);
 
   let pg = await PGlite.create({
-    extensions: { pgcrypto },
+    extensions: { pgcrypto, btree_gist },
     ...(options.dataDir ? { dataDir: options.dataDir } : {})
   });
 
@@ -161,13 +162,13 @@ export async function createE2EDatabase(options = {}) {
       if (cleanSnapshot) {
         await pg.close();
         pg = await PGlite.create({
-          extensions: { pgcrypto },
+          extensions: { pgcrypto, btree_gist },
           loadDataDir: cleanSnapshot
         });
         return;
       }
       await pg.close();
-      pg = await PGlite.create({ extensions: { pgcrypto } });
+      pg = await PGlite.create({ extensions: { pgcrypto, btree_gist } });
       await applyAllSqlToInstance(pg, options);
     },
     async close() {

@@ -16,6 +16,7 @@ Aplicação web e sistema operacional completo da **Cafeteria do Teatro** (Teatr
 | **Painel de Retirada** | `retirada.html` | Acompanhamento de pedidos prontos por senha (`js/retirada.js`) |
 | **Avaliação Pós-Consumo** | `avaliar.html` | Formulário de satisfação vinculado ao pedido (`js/avaliar.js`) |
 | **Painel Administrativo** | `admin.html` | Produtos, estoque/PEPS, caixa, DRE, finanças, clientes, promoções, relatórios, saúde e configurações (`admin/partials/*.html`, `js/admin/*.js`) |
+| **Minha escala** | `minha-escala.html` | Turnos publicados do colaborador e pedidos de troca, com login (`js/minha-escala.js`) |
 | **Página 404** | `404.html` | Fallback para rotas inexistentes (`js/404-init.js`) |
 
 ---
@@ -126,7 +127,10 @@ Os workflows em `.github/workflows/` utilizam `.nvmrc` para selecionar o Node.js
 
 - **`.github/workflows/deploy.yml`:** executa ESLint (`lint`, `lint:e2e`), cobertura (`test:coverage`), pgTAP (`test:db`), Playwright (`test:e2e`), `npm run build` e publica `dist/` no GitHub Pages em pushes na `main`.
 - **`.github/workflows/backup-diario.yml`:** rotina diária (`scripts/backup-db.mjs`) usando `secrets.SUPABASE_DB_URL`, `secrets.GDRIVE_SERVICE_ACCOUNT_KEY` e `secrets.GDRIVE_FOLDER_ID`.
-- **`.github/workflows/contador_diario.yml`:** consolidação diária de acessos no Supabase utilizando `vars.SUPABASE_URL` / `secrets.SUPABASE_URL` e `secrets.SUPABASE_ANON_KEY`.
+- **`.github/workflows/contador_diario.yml`:** todo dia às 00:10 (São Paulo) consolida os acessos do dia anterior e expurga dados antigos (erros com mais de 30 dias; acessos com mais de 90 dias, só de dias já consolidados). Usa `vars.SUPABASE_URL` / `secrets.SUPABASE_URL` e `secrets.SUPABASE_SERVICE_ROLE_KEY`; sem o secret, falha e não usa a chave anon.
+  - **Onde criar o secret:** GitHub, em *Settings > Secrets and variables > Actions > New repository secret*, com o nome `SUPABASE_SERVICE_ROLE_KEY`. O valor está no painel da Supabase, em *Project Settings > API* (chave `service_role`). Nunca o coloque em *Variables*, no código ou em log.
+  - **Quem tem acesso:** a chave ignora o RLS. Só administradores do repositório criam ou trocam secrets; o valor não pode ser lido depois de salvo, mas quem tem permissão de escrita consegue usá-lo alterando um workflow. Mantenha essa permissão restrita ao dono e a quem faz a manutenção.
+  - **pg_cron:** se a extensão estiver disponível no plano da Supabase, a migration CAF-000141 também agenda as duas rotinas no banco (conferir em `cron.job_run_details`). Rodar pelas duas vias não duplica dados.
 
 ---
 

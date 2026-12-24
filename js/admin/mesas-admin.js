@@ -12,8 +12,6 @@
 
   // Modal CRUD Mesa
   const modalOverlay = document.getElementById('modal-mesa-overlay');
-  const btnClose = document.getElementById('modal-mesa-close');
-  const btnCancel = document.getElementById('modal-mesa-cancel');
   const formMesa = document.getElementById('form-mesa');
   const btnSalvar = document.getElementById('btn-salvar-mesa');
 
@@ -24,8 +22,6 @@
 
   // Modal QR Code da Mesa
   const modalQrOverlay = document.getElementById('modal-qr-mesa-overlay');
-  const modalQrClose = document.getElementById('modal-qr-mesa-close');
-  const modalQrCancel = document.getElementById('modal-qr-mesa-cancel');
   const modalQrTitle = document.getElementById('modal-qr-mesa-title');
   const qrDisplay = document.getElementById('qr-code-display');
   const qrMesaInfo = document.getElementById('qr-code-mesa-info');
@@ -52,22 +48,37 @@
       inputId.dataset.original = '';
       inputAtivo.checked = true;
     }
-    modalOverlay.style.display = 'flex';
+    abrirOverlay(modalOverlay);
   }
 
   function closeModal() {
-    modalOverlay.style.display = 'none';
+    fecharOverlay(modalOverlay);
   }
 
-  [btnClose, btnCancel].forEach(el => el && el.addEventListener('click', closeModal));
+  function ui() {
+    return window.cafeteriaAdmin;
+  }
+
+  function avisar(titulo, msg, tipo = 'success') {
+    ui()?.toast?.(titulo, msg, tipo);
+  }
+
+  function abrirOverlay(overlay) {
+    if (ui()?.openModal) ui().openModal(overlay.id);
+    else overlay.classList.add('open');
+  }
+
+  function fecharOverlay(overlay) {
+    if (!overlay) return;
+    if (ui()?.closeModal) ui().closeModal(overlay.id);
+    else overlay.classList.remove('open');
+  }
+
   if (btnNovaMesa) btnNovaMesa.addEventListener('click', () => openModal());
 
-  function closeQrModal() {
-    if (modalQrOverlay) modalQrOverlay.style.display = 'none';
+  modalQrOverlay?.addEventListener('admin:modal-fechado', () => {
     currentQrMesa = null;
-  }
-
-  [modalQrClose, modalQrCancel].forEach(el => el && el.addEventListener('click', closeQrModal));
+  });
 
   function getCardapioMesaUrl(mesa) {
     const origin = window.location.origin;
@@ -109,18 +120,18 @@
       qrDisplay.innerHTML = `<p style="color:red;">Falha ao gerar QR Code.</p>`;
     }
 
-    modalQrOverlay.style.display = 'flex';
+    abrirOverlay(modalQrOverlay);
   }
 
   if (btnCopiarQrLink) {
     btnCopiarQrLink.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(qrLinkInput.value);
-        window.showToast('Link da mesa copiado!');
+        avisar('Sucesso', 'Link da mesa copiado!');
       } catch (e) {
         qrLinkInput.select();
         document.execCommand('copy');
-        window.showToast('Link da mesa copiado!');
+        avisar('Sucesso', 'Link da mesa copiado!');
       }
     });
   }
@@ -144,7 +155,7 @@
   if (btnRegenerarQrToken) {
     btnRegenerarQrToken.addEventListener('click', async () => {
       if (!currentQrMesa) return;
-      const conf = await (window.cafeteriaAdmin?.confirm || window.admin?.confirm)({
+      const conf = await window.cafeteriaAdmin.confirm({
         title: 'Regenerar QR Code?',
         msg: `Atenção: Ao regenerar o QR Code da mesa ${currentQrMesa.codigo}, qualquer código impresso anteriormente deixará de funcionar. Deseja continuar?`,
         okLabel: 'Regenerar'
@@ -158,12 +169,12 @@
         const res = await window.cafeteriaDB.mesas.regenerarQrToken(currentQrMesa.id);
         if (res && res.qr_token) {
           currentQrMesa.qr_token = res.qr_token;
-          window.showToast('Novo QR Code gerado com sucesso!');
+          avisar('Sucesso', 'Novo QR Code gerado com sucesso!');
           openQrModal(currentQrMesa);
           loadMesas();
         }
       } catch (err) {
-        (window.cafeteriaAdmin?.toast || window.admin?.toast)?.('Erro', 'Erro ao regenerar QR Code: ' + (err.message || 'Falha de comunicação'), 'error');
+        window.cafeteriaAdmin?.toast?.('Erro', 'Erro ao regenerar QR Code: ' + (err.message || 'Falha de comunicação'), 'error');
       } finally {
         btnRegenerarQrToken.disabled = false;
         btnRegenerarQrToken.textContent = '🔄 Gerar Novo Token (invalida o QR code anterior)';
@@ -176,7 +187,7 @@
     btnImprimirTodosQr.addEventListener('click', () => {
       const ativas = allLoadedMesas.filter(m => m.ativo);
       if (ativas.length === 0) {
-        (window.cafeteriaAdmin?.toast || window.admin?.toast)?.('Aviso', 'Nenhuma mesa ativa cadastrada para impressão.', 'warn');
+        window.cafeteriaAdmin?.toast?.('Aviso', 'Nenhuma mesa ativa cadastrada para impressão.', 'warn');
         return;
       }
 
@@ -249,6 +260,9 @@
         </td>
       `;
       
+      tr.querySelector('.btn-qr').setAttribute('aria-label', `QR Code da mesa ${mesa.codigo}`);
+      tr.querySelector('.btn-edit').setAttribute('aria-label', `Editar mesa ${mesa.codigo}`);
+      tr.querySelector('.btn-delete').setAttribute('aria-label', `Excluir mesa ${mesa.codigo}`);
       tr.querySelector('.btn-qr').addEventListener('click', () => openQrModal(mesa));
       tr.querySelector('.btn-edit').addEventListener('click', () => openModal(mesa));
       tr.querySelector('.btn-delete').addEventListener('click', () => deleteMesa(mesa));
@@ -268,43 +282,41 @@
       ativo: inputAtivo.checked
     };
 
-    btnSalvar.disabled = true;
-    btnSalvar.textContent = 'Salvando...';
+    if (ui()?.validarCampos && !ui().validarCampos([
+      { id: inputCodigo.id, valido: !!payload.codigo, mensagem: 'Informe o código da mesa.' }
+    ])) return;
 
     let error;
-    
-    if (isEdit) {
-      const res = await window.cafeteriaSupabase
-        .from('mesas')
-        .update(payload)
-        .eq('codigo', codigoOriginal);
-      error = res.error;
-    } else {
-      const res = await window.cafeteriaSupabase
-        .from('mesas')
-        .insert([payload]);
-      error = res.error;
-    }
-
-    btnSalvar.disabled = false;
-    btnSalvar.textContent = 'Salvar Mesa';
+    const gravar = async () => {
+      try {
+        const tabela = window.cafeteriaSupabase.from('mesas');
+        const res = isEdit
+          ? await tabela.update(payload).eq('codigo', codigoOriginal)
+          : await tabela.insert([payload]);
+        error = res.error;
+      } catch (err) {
+        error = err;
+      }
+    };
+    if (ui()?.comBotaoOcupado) await ui().comBotaoOcupado(btnSalvar, gravar);
+    else await gravar();
 
     if (error) {
       if (error.code === '23505') {
-        (window.cafeteriaAdmin?.toast || window.admin?.toast)?.('Aviso', 'Já existe uma mesa com este código.', 'warn');
+        window.cafeteriaAdmin?.toast?.('Aviso', 'Já existe uma mesa com este código.', 'warn');
       } else {
-        (window.cafeteriaAdmin?.toast || window.admin?.toast)?.('Erro', 'Erro ao salvar mesa: ' + error.message, 'error');
+        window.cafeteriaAdmin?.toast?.('Erro', 'Erro ao salvar mesa: ' + error.message, 'error');
       }
       return;
     }
 
-    window.showToast('Mesa salva com sucesso!');
+    avisar('Sucesso', 'Mesa salva com sucesso!');
     closeModal();
     loadMesas();
   });
 
   async function deleteMesa(mesa) {
-    const ok = await (window.cafeteriaAdmin?.confirm || window.admin?.confirm)({
+    const ok = await window.cafeteriaAdmin.confirm({
       title: 'Excluir mesa?',
       msg: `Tem certeza que deseja EXCLUIR a mesa ${mesa.codigo}? Isso pode falhar se houver pedidos vinculados.`,
       okLabel: 'Excluir'
@@ -318,14 +330,14 @@
 
     if (error) {
       if (error.code === '23503') {
-        (window.cafeteriaAdmin?.toast || window.admin?.toast)?.('Aviso', 'Não é possível excluir esta mesa pois existem pedidos vinculados a ela. Em vez disso, inative a mesa.', 'warn');
+        window.cafeteriaAdmin?.toast?.('Aviso', 'Não é possível excluir esta mesa pois existem pedidos vinculados a ela. Em vez disso, inative a mesa.', 'warn');
       } else {
-        (window.cafeteriaAdmin?.toast || window.admin?.toast)?.('Erro', 'Erro ao excluir: ' + error.message, 'error');
+        window.cafeteriaAdmin?.toast?.('Erro', 'Erro ao excluir: ' + error.message, 'error');
       }
       return;
     }
 
-    window.showToast('Mesa excluída.');
+    avisar('Sucesso', 'Mesa excluída.');
     loadMesas();
   }
 

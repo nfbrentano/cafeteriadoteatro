@@ -1285,6 +1285,19 @@ export function transformHtmlForE2E(html) {
       out.push(source.slice(cursor, lt));
     }
 
+    // CAF-000142: a CSP lista arquivos exatos do CDN; o E2E remove esses scripts, então tira as fontes também
+    if (lower.startsWith('<meta', lt) && lt + 5 < source.length && isHtmlTagBoundary(lower[lt + 5])) {
+      const openEnd = findHtmlTagEnd(source, lt + 5);
+      if (openEnd !== -1) {
+        const openTag = source.slice(lt, openEnd + 1);
+        out.push(openTag.includes('Content-Security-Policy')
+          ? openTag.split(' ').filter((parte) => !parte.startsWith('https://cdn.jsdelivr.net/')).join(' ')
+          : openTag);
+        cursor = openEnd + 1;
+        continue;
+      }
+    }
+
     if (lower.startsWith('<script', lt) && lt + 7 < source.length && isHtmlTagBoundary(lower[lt + 7])) {
       const openEnd = findHtmlTagEnd(source, lt + 7);
       if (openEnd !== -1) {

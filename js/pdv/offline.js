@@ -3,194 +3,35 @@
    ========================================================= */
 
 import { estadoPDV, definirGlobalPDV } from './estado.js';
-
-const IDB_NAME = 'CafeteriaPDV_DB';
-const IDB_VERSION = 1;
-const IDB_STORE = 'pedidos_offline';
+import {
+  openOfflineDB,
+  dbSalvarPedidoOffline as salvarNaFila,
+  dbObterFilaOffline as obterFila,
+  dbRemoverPedidoOffline as removerDaFila,
+  dbAtualizarStatusPedidoOffline as atualizarNaFila,
+  dbReiniciarPedidoOffline as reiniciarNaFila
+} from '../utils/offline-queue.js';
 
 export function registrarOfflinePDV() {
   const showToast = (...args) => (window.showToast || estadoPDV.fn.showToast)?.(...args);
   const confirmAction = (...args) => (window.showConfirm || estadoPDV.fn.showConfirm)?.(...args);
 
+  // Conexão reaproveitada entre as operações da fila
   let cachedDb = null;
 
-  function openOfflineDB() {
-    if (cachedDb) return Promise.resolve(cachedDb);
-    return new Promise((resolve) => {
-      if (!window.indexedDB) {
-        console.warn('[OfflineDB] IndexedDB não suportado.');
-        return resolve(null);
-      }
-      try {
-        const request = indexedDB.open(IDB_NAME, IDB_VERSION);
-        request.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains(IDB_STORE)) {
-            const store = db.createObjectStore(IDB_STORE, { keyPath: 'client_id' });
-            store.createIndex('created_at', 'created_at', { unique: false });
-          }
-        };
-        request.onsuccess = () => {
-          cachedDb = request.result;
-          cachedDb.onclose = () => { cachedDb = null; };
-          resolve(cachedDb);
-        };
-        request.onerror = (e) => {
-          console.error('[OfflineDB] Erro ao abrir IndexedDB:', e);
-          resolve(null);
-        };
-      } catch (err) {
-        console.error('[OfflineDB] Falha crítica no IndexedDB:', err);
-        resolve(null);
-      }
-    });
-  }
-
-  function getBackoffMs(tentativas) {
-    if (tentativas === 1) return 30 * 1000;
-    if (tentativas === 2) return 60 * 1000;
-    if (tentativas === 3) return 120 * 1000;
-    return 300 * 1000;
-  }
-
-  async function dbSalvarPedidoOffline(pedidoData) {
-    const db = await openOfflineDB();
-    if (!db) {
-      try {
-        const list = JSON.parse(localStorage.getItem('cafeteria_pedidos_offline_fallback') || '[]');
-        const idx = list.findIndex(p => p.client_id === pedidoData.client_id);
-        if (idx >= 0) list[idx] = pedidoData;
-        else list.push(pedidoData);
-        localStorage.setItem('cafeteria_pedidos_offline_fallback', JSON.stringify(list));
-        return true;
-      } catch (e) {
-        console.error('Fallback localStorage falhou:', e);
-        return false;
-      }
+  async function opcoesFila() {
+    if (!cachedDb) {
+      cachedDb = await openOfflineDB();
+      if (cachedDb) cachedDb.onclose = () => { cachedDb = null; };
     }
-    return new Promise((resolve) => {
-      try {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        const store = tx.objectStore(IDB_STORE);
-        store.put(pedidoData);
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = (e) => {
-          console.error('[OfflineDB] Erro ao gravar pedido:', e);
-          resolve(false);
-        };
-      } catch (err) {
-        console.error('[OfflineDB] Exceção ao gravar pedido:', err);
-        resolve(false);
-      }
-    });
+    return { db: cachedDb };
   }
 
-  async function dbObterFilaOffline() {
-    const db = await openOfflineDB();
-    if (!db) {
-      try {
-        const list = JSON.parse(localStorage.getItem('cafeteria_pedidos_offline_fallback') || '[]');
-        list.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-        return list;
-      } catch {
-        return [];
-      }
-    }
-    return new Promise((resolve) => {
-      try {
-        const tx = db.transaction(IDB_STORE, 'readonly');
-        const store = tx.objectStore(IDB_STORE);
-        const req = store.getAll();
-        req.onsuccess = () => {
-          const items = req.result || [];
-          items.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-          resolve(items);
-        };
-        req.onerror = () => resolve([]);
-      } catch {
-        resolve([]);
-      }
-    });
-  }
-
-  async function dbRemoverPedidoOffline(clientId) {
-    try {
-      let list = JSON.parse(localStorage.getItem('cafeteria_pedidos_offline_fallback') || '[]');
-      const filtered = list.filter(item => item.client_id !== clientId);
-      if (filtered.length !== list.length) {
-        localStorage.setItem('cafeteria_pedidos_offline_fallback', JSON.stringify(filtered));
-      }
-    } catch {}
-
-    const db = await openOfflineDB();
-    if (!db) return true;
-    return new Promise((resolve) => {
-      try {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        const store = tx.objectStore(IDB_STORE);
-        store.delete(clientId);
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => resolve(false);
-      } catch {
-        resolve(false);
-      }
-    });
-  }
-
-  async function dbAtualizarStatusPedidoOffline(clientId, status, ultimoErro = null) {
-    // Atualiza fallback localStorage
-    try {
-      const list = JSON.parse(localStorage.getItem('cafeteria_pedidos_offline_fallback') || '[]');
-      const itemFb = list.find(p => p.client_id === clientId);
-      if (itemFb) {
-        itemFb.status = status;
-        if (ultimoErro !== null) itemFb.ultimo_erro = ultimoErro;
-        if (status === 'falha') {
-          itemFb.tentativas = (itemFb.tentativas || 0) + 1;
-          if (itemFb.tentativas >= 5) {
-            itemFb.status = 'falha_manual';
-            itemFb.proxima_tentativa_em = null;
-          } else {
-            itemFb.proxima_tentativa_em = Date.now() + getBackoffMs(itemFb.tentativas);
-          }
-        }
-        localStorage.setItem('cafeteria_pedidos_offline_fallback', JSON.stringify(list));
-      }
-    } catch {}
-
-    const db = await openOfflineDB();
-    if (!db) return true;
-    return new Promise((resolve) => {
-      try {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        const store = tx.objectStore(IDB_STORE);
-        const req = store.get(clientId);
-        req.onsuccess = () => {
-          if (req.result) {
-            const item = req.result;
-            item.status = status;
-            if (ultimoErro !== null) item.ultimo_erro = ultimoErro;
-            if (status === 'falha') {
-              item.tentativas = (item.tentativas || 0) + 1;
-              if (item.tentativas >= 5) {
-                item.status = 'falha_manual';
-                item.proxima_tentativa_em = null;
-              } else {
-                item.proxima_tentativa_em = Date.now() + getBackoffMs(item.tentativas);
-              }
-            } else if (status === 'aguardando_envio') {
-              item.proxima_tentativa_em = null;
-            }
-            store.put(item);
-          }
-        };
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => resolve(false);
-      } catch {
-        resolve(false);
-      }
-    });
-  }
+  const dbSalvarPedidoOffline = async (pedido) => salvarNaFila(pedido, await opcoesFila());
+  const dbObterFilaOffline = async () => obterFila(await opcoesFila());
+  const dbRemoverPedidoOffline = async (clientId) => removerDaFila(clientId, await opcoesFila());
+  const dbAtualizarStatusPedidoOffline = async (clientId, status, ultimoErro = null) =>
+    atualizarNaFila(clientId, status, ultimoErro, await opcoesFila());
 
   function atualizarModoConexaoCarrinho() {
     const { cartTotalLabel, cartOfflineNote, btnEnviarPedido } = estadoPDV.refs;
@@ -204,9 +45,8 @@ export function registrarOfflinePDV() {
         cartOfflineNote.classList.add('hidden');
       }
     }
-    if (btnEnviarPedido && !btnEnviarPedido.disabled) {
-      btnEnviarPedido.textContent = estadoPDV.isPdvOnline ? 'Enviar para Cozinha' : 'Salvar na Fila (Offline)';
-    }
+    // CAF-000165: o rótulo do botão depende do bloqueio do envio, calculado pelo carrinho
+    if (btnEnviarPedido) estadoPDV.fn.atualizarBotaoEnvio?.();
   }
 
   async function atualizarContadorFilaOffline() {
@@ -391,35 +231,7 @@ export function registrarOfflinePDV() {
       showToast('Aparelho ainda sem internet. O envio ocorrerá automaticamente na reconexão.', 'warning');
       return;
     }
-    if (clientId) {
-      const db = await openOfflineDB();
-      if (db) {
-        try {
-          const tx = db.transaction(IDB_STORE, 'readwrite');
-          const store = tx.objectStore(IDB_STORE);
-          const req = store.get(clientId);
-          req.onsuccess = () => {
-            if (req.result) {
-              const item = req.result;
-              item.status = 'aguardando_envio';
-              item.tentativas = 0;
-              item.proxima_tentativa_em = null;
-              store.put(item);
-            }
-          };
-        } catch (_) {}
-      }
-      try {
-        const list = JSON.parse(localStorage.getItem('cafeteria_pedidos_offline_fallback') || '[]');
-        const itemFb = list.find(p => p.client_id === clientId);
-        if (itemFb) {
-          itemFb.status = 'aguardando_envio';
-          itemFb.tentativas = 0;
-          itemFb.proxima_tentativa_em = null;
-          localStorage.setItem('cafeteria_pedidos_offline_fallback', JSON.stringify(list));
-        }
-      } catch (_) {}
-    }
+    if (clientId) await reiniciarNaFila(clientId, await opcoesFila());
     await processarFilaOffline();
   }
 

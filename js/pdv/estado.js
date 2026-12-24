@@ -72,6 +72,7 @@ export const estadoPDV = {
   sugestoesRegras: [],
   allAdicionais: [],
   allVinculosProduto: [],
+  allGruposOpcoes: [], // CAF-000143
   currentCategory: '__rapidos__',
   searchQuery: '',
   cart: [],
@@ -83,6 +84,8 @@ export const estadoPDV = {
   activeMontagemItem: null,
   currentSelectedMesaParaConta: null,
   pedidoOrigemIdAdicao: null,
+  carrinhoAntesDaAdicao: null,
+  modoEsgotados: false,
   activePromos: [],
   promoSimulacao: null,
   promoSimulacaoErro: false,
@@ -96,6 +99,9 @@ export const estadoPDV = {
   chamadosNotificados: new Set(),
   ultimoTotalCarrinhoCalculado: 0,
   ultimoPayloadPixCarrinho: '',
+  ultimoValorPixCarrinho: 0,
+  promosExibidas: null, // CAF-000145: promoções como aparecem no carrinho
+  displayLink: null,
   ultimoPixFechamentoState: { payload: '', valor: 0, txid: '', subtitulo: '' },
   isRenderingProducts: false,
   ptrStartY: 0,
@@ -171,6 +177,14 @@ export function atualizarReferenciasDOM() {
     cartOfflineNote: byId('cart-offline-note'),
     cartMesaBadge: byId('cart-mesa-badge'),
     btnEnviarPedido: byId('btn-enviar-pedido'),
+    cartBloqueioMotivo: byId('cart-bloqueio-motivo'),
+    btnCartOpcoes: byId('btn-cart-opcoes'),
+    cartOpcoes: byId('cart-opcoes'),
+    cartOpcoesResumo: byId('cart-opcoes-resumo'),
+    checkPedidoIntervalo: byId('check-pedido-intervalo'),
+    btnModoEsgotados: byId('btn-modo-esgotados'),
+    prontosTopo: byId('prontos-topo'),
+    prontosTopoLista: byId('prontos-topo-lista'),
     btnOfflineQueue: byId('btn-offline-queue'),
     modalOfflineQueue: byId('modal-offline-queue'),
     modalOfflineClose: byId('modal-offline-close'),
@@ -417,6 +431,8 @@ export function resetarEstadoPDV() {
   estadoPDV.activeMontagemItem = null;
   estadoPDV.currentSelectedMesaParaConta = null;
   estadoPDV.pedidoOrigemIdAdicao = null;
+  estadoPDV.carrinhoAntesDaAdicao = null;
+  estadoPDV.modoEsgotados = false;
   estadoPDV.activePromos = [];
   estadoPDV.promoSimulacao = null;
   estadoPDV.promoSimulacaoErro = false;
@@ -430,6 +446,12 @@ export function resetarEstadoPDV() {
   estadoPDV.chamadosNotificados = new Set();
   estadoPDV.ultimoTotalCarrinhoCalculado = 0;
   estadoPDV.ultimoPayloadPixCarrinho = '';
+  estadoPDV.ultimoValorPixCarrinho = 0;
+  estadoPDV.promosExibidas = null;
+  clearInterval(estadoPDV.timers.displayRecarga);
+  clearInterval(estadoPDV.timers.displayBatimento);
+  estadoPDV.displayLink?.fechar();
+  estadoPDV.displayLink = null;
   estadoPDV.ultimoPixFechamentoState = { payload: '', valor: 0, txid: '', subtitulo: '' };
   estadoPDV.isRenderingProducts = false;
   estadoPDV.ptrStartY = 0;

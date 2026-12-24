@@ -1,7 +1,7 @@
 # [UI] Usabilidade do Admin: modais, retorno das ações, formulários, celular, navegação e acessibilidade
 
-> **Status:** Rascunho
-> **Autor:** Natanael Brentano · **Revisor:** — · **Criada em:** 2026-12-23 · **Atualizada em:** 2026-12-23
+> **Status:** Em revisão
+> **Autor:** Natanael Brentano · **Revisor:** — · **Criada em:** 2026-12-23 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -64,28 +64,28 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado o admin autenticado, quando abre novo ou editar produto, detalhes do pedido, nova ou editar mesa, QR Code da mesa, metas de venda ou nova promoção, então o modal fica visível e aceita clique e digitação.
-- [ ] **CA02:** Dado qualquer modal do Admin aberto sem alterações, quando a gestora usa "✕", "Cancelar" ou Esc, então o modal fecha, inclusive em 375 px de largura.
+- [x] **CA01:** Dado o admin autenticado, quando abre novo ou editar produto, detalhes do pedido, nova ou editar mesa, QR Code da mesa, metas de venda ou nova promoção, então o modal fica visível e aceita clique e digitação.
+- [x] **CA02:** Dado qualquer modal do Admin aberto sem alterações, quando a gestora usa "✕", "Cancelar" ou Esc, então o modal fecha, inclusive em 375 px de largura.
 - [ ] **CA03:** Dado o cancelamento de um pedido, quando o diálogo de motivo abre, então título, mensagem, atalhos de motivo, campo e botões são legíveis (contraste de pelo menos 4,5:1).
-- [ ] **CA04:** Dado o diálogo de confirmação de exclusão aberto, quando a gestora pressiona Esc ou clica no fundo, então o diálogo fecha como "Cancelar" e nada é excluído (caso negativo).
-- [ ] **CA05:** Dado o Financeiro ou Usuários, quando uma despesa, fornecedor, colaborador ou cargo é gravado com sucesso, então aparece na tela um aviso de sucesso.
-- [ ] **CA06:** Dado que o banco recusa uma gravação, quando a gestora confirma a ação, então aparece um aviso de erro que permanece até ser fechado e o formulário mantém os dados.
-- [ ] **CA07:** Dado Mesas ou Promoções, quando a gestora salva, exclui ou copia o link, então há aviso, o modal fecha quando aplicável, a lista recarrega e o console não mostra erro.
-- [ ] **CA08:** Dado o formulário de despesa, baixa, fornecedor ou metas, quando o botão de confirmar é acionado duas vezes seguidas, então há uma única gravação.
-- [ ] **CA09:** Dado um erro na gravação, quando a resposta chega, então o botão volta ao texto original e pode ser usado de novo.
-- [ ] **CA10:** Dado o formulário de produto com texto digitado, quando a gestora toca no fundo, "✕", "Cancelar" ou Esc, então aparece "Descartar alterações?" e, ao escolher continuar editando, o texto permanece.
-- [ ] **CA11:** Dado um formulário aberto e não alterado, ou recém-salvo, quando é fechado, então não há pergunta de descarte (caso negativo).
-- [ ] **CA12:** Dado um produto sem nome, categoria ou preço, quando a gestora salva, então cada campo inválido fica destacado com sua mensagem, o primeiro recebe o foco e nada é enviado.
-- [ ] **CA13:** Dado um campo marcado como inválido, quando é corrigido, então o destaque e a mensagem somem.
+- [x] **CA04:** Dado o diálogo de confirmação de exclusão aberto, quando a gestora pressiona Esc ou clica no fundo, então o diálogo fecha como "Cancelar" e nada é excluído (caso negativo).
+- [x] **CA05:** Dado o Financeiro ou Usuários, quando uma despesa, fornecedor, colaborador ou cargo é gravado com sucesso, então aparece na tela um aviso de sucesso.
+- [x] **CA06:** Dado que o banco recusa uma gravação, quando a gestora confirma a ação, então aparece um aviso de erro que permanece até ser fechado e o formulário mantém os dados.
+- [x] **CA07:** Dado Mesas ou Promoções, quando a gestora salva, exclui ou copia o link, então há aviso, o modal fecha quando aplicável, a lista recarrega e o console não mostra erro.
+- [x] **CA08:** Dado o formulário de despesa, baixa, fornecedor ou metas, quando o botão de confirmar é acionado duas vezes seguidas, então há uma única gravação.
+- [x] **CA09:** Dado um erro na gravação, quando a resposta chega, então o botão volta ao texto original e pode ser usado de novo.
+- [x] **CA10:** Dado o formulário de produto com texto digitado, quando a gestora toca no fundo, "✕", "Cancelar" ou Esc, então aparece "Descartar alterações?" e, ao escolher continuar editando, o texto permanece.
+- [x] **CA11:** Dado um formulário aberto e não alterado, ou recém-salvo, quando é fechado, então não há pergunta de descarte (caso negativo).
+- [x] **CA12:** Dado um produto sem nome, categoria ou preço, quando a gestora salva, então cada campo inválido fica destacado com sua mensagem, o primeiro recebe o foco e nada é enviado.
+- [x] **CA13:** Dado um campo marcado como inválido, quando é corrigido, então o destaque e a mensagem somem.
 - [ ] **CA14:** Dado 375 px de largura, quando abre Pedidos, Produtos, Clientes, Estoque, Despesas ou Histórico de caixas, então cada registro aparece como cartão com rótulo nos valores, as ações visíveis e sem rolagem horizontal; lista vazia ou com erro mostra a mensagem legível.
 - [ ] **CA15:** Dado 375 px de largura, quando medidas as ações de lista, o menu e os botões de modal, então têm pelo menos 44 x 44 px; em 1280 px as listas continuam em tabela.
-- [ ] **CA16:** Dado o menu lateral, quando é aberto, então os itens aparecem em grupos por assunto e um grupo sem nenhum item permitido ao cargo não aparece.
-- [ ] **CA17:** Dado a gestora em Produtos, quando recarrega a página, então continua em Produtos; e ao usar "voltar" depois de ir para Pedidos, retorna a Produtos sem sair do painel.
-- [ ] **CA18:** Dado um cargo sem `admin.financeiro`, quando abre `admin.html#financeiro`, então vê o aviso de acesso restrito e é levado a uma aba permitida, sem carregar dados do financeiro (sem permissão).
+- [x] **CA16:** Dado o menu lateral, quando é aberto, então os itens aparecem em grupos por assunto e um grupo sem nenhum item permitido ao cargo não aparece.
+- [x] **CA17:** Dado a gestora em Produtos, quando recarrega a página, então continua em Produtos; e ao usar "voltar" depois de ir para Pedidos, retorna a Produtos sem sair do painel.
+- [x] **CA18:** Dado um cargo sem `admin.financeiro`, quando abre `admin.html#financeiro`, então vê o aviso de acesso restrito e é levado a uma aba permitida, sem carregar dados do financeiro (sem permissão).
 - [ ] **CA19:** Dado o formulário de produto, quando percorrido só com Tab e Espaço, então todas as chaves e caixas de marcação recebem foco visível e mudam de estado.
-- [ ] **CA20:** Dado um modal aberto, quando a gestora pressiona Tab repetidamente, então o foco fica dentro dele e, ao fechar, volta ao botão que o abriu.
+- [x] **CA20:** Dado um modal aberto, quando a gestora pressiona Tab repetidamente, então o foco fica dentro dele e, ao fechar, volta ao botão que o abriu.
 - [ ] **CA21:** Dado nenhum modal aberto, quando percorre a página com Tab, então nenhum campo de modal fechado recebe foco (caso negativo).
-- [ ] **CA22:** Dado as listas do Admin, quando lidas por leitor de tela, então cada botão de ícone informa a ação e o registro (ex.: "Editar Cappuccino").
+- [x] **CA22:** Dado as listas do Admin, quando lidas por leitor de tela, então cada botão de ícone informa a ação e o registro (ex.: "Editar Cappuccino").
 - [ ] **CA23:** Dado cabeçalhos de tabela, rótulos, textos de ajuda e botões em todas as abas, quando medidos, então o contraste é de pelo menos 4,5:1 e nenhum botão aparece sem estilo.
 - [ ] **CA24:** Dado a entrega, quando rodam `npm test`, `npm run lint` e `npm run build`, então passam, sem manipuladores inline novos e sem violação de CSP no console.
 
@@ -107,11 +107,20 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | Os controles sem ação serão restaurados ou removidos? Em especial "Resetar para Padrão" e "Importar JSON", que são destrutivos | PO | Não | |
-| D02 | Quais tarefas a gestora faz no celular? Isso define a ordem das listas no RF06 | PO | Não | |
-| D03 | Os grupos de menu propostos no RF07 atendem ao uso diário? | PO/design | Não | |
+| D01 | Os controles sem ação serão restaurados ou removidos? Em especial "Resetar para Padrão" e "Importar JSON", que são destrutivos | PO | Não | Fora desta atividade; controles sem ação não foram alterados (pedem SDD [FIX] própria). |
+| D02 | Quais tarefas a gestora faz no celular? Isso define a ordem das listas no RF06 | PO | Não | Adotadas as seis listas do RF06, sem reordenar. |
+| D03 | Os grupos de menu propostos no RF07 atendem ao uso diário? | PO/design | Não | Adotado: Operação (Dashboard, Pedidos, Mesas, Caixa, TV de Retirada), Cardápio (Produtos, Categorias, Adicionais, Estoque, Cardápio PDF, Ver Cardápio), Gestão (Financeiro, Relatórios, Clientes, Avaliações, Usuários), Site (Hero, Conteúdo, Promoções, Horários, Ver Site), Sistema (Configurações, Saúde & Erros). Links externos contam como item permitido. A confirmar com PO. |
 | D04 | A busca de pedidos filtra só o que foi carregado (`js/admin/pedidos-admin.js:240-247`); com a paginação da CAF-000139 ela passará a ser feita no servidor? | dev | Não | |
-| D05 | Os modais invisíveis e sem fechamento se reproduzem na versão publicada? Confirmar manualmente antes de implementar; se sim, avaliar antecipar o RF01 e o RF02 | dev | Não | |
+| D05 | Os modais invisíveis e sem fechamento se reproduzem na versão publicada? Confirmar manualmente antes de implementar; se sim, avaliar antecipar o RF01 e o RF02 | dev | Não | "+ Novo Produto" e os botões de fechar sem ação foram confirmados no navegador; corrigidos. |
+
+## Decisões e pendências da implementação
+
+- Cobertura em `tests/caf-000167-usabilidade-admin.test.js` (Happy DOM). CA01, CA02 e CA07 ainda pedem conferência visual no navegador, inclusive em 375 px.
+- A conferir no navegador ou aparelho: CA03 e CA23 (contraste medido), CA14 e CA15 (cartões, rolagem e 44 px), CA19 e CA21 (foco visível e ordem do Tab), CA24 (CSP no console).
+- Descarte: compara o formulário com o estado da abertura; o que o sistema carrega antes da primeira ação do usuário não conta.
+- "Voltar" com modal aberto fecha o modal e mantém a aba.
+- Defeitos corrigidos no caminho: "Salvar Mesa" e "Salvar Promoção" não enviavam o formulário; editar e salvar item de estoque falhava por um campo `tipo` inexistente na tela e no banco; na lista de estoque, "Código de Barras" mostrava `undefined` e a coluna "Próxima Validade" (agora "Valor Total") mostrava o valor total.
+- Fora do escopo, permanecem: diálogos nativos (`confirm`, `prompt`, `alert`) em Clientes, Estoque e Configurações; cores fixas em conteúdo de modais (ficha e conta do cliente).
 
 ## Sugestões de casos de teste
 

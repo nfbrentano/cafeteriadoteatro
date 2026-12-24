@@ -36,6 +36,8 @@
   let allCombos = [];
   let allFaixasHorario = [];
   let allPrecosFaixa = [];
+  let allGruposOpcoes = []; // CAF-000143
+  let seletorOpcoes = null;
   let carrinho = [];
   let carrinhoIniciadoEm = null;
   let cupomAplicado = null;
@@ -53,6 +55,31 @@
     cupomAtivo: false
   };
 
+  // CAF-000169: o visualizador de PDF espera saber se esta visita pode pedir
+  let resolverModoPedido = () => {};
+  window.cafeteriaModoPedido = new Promise((resolve) => { resolverModoPedido = resolve; });
+
+  const LIMITE_QUANTIDADE = 10;
+  const CHAVE_PEDIDOS = 'cafeteria_pedidos_cliente';
+  const CHAVE_PEDIDO_LEGADA = 'cafeteria_pedido_cliente_token';
+  const VALIDADE_PEDIDO_MS = 12 * 60 * 60 * 1000;
+  const ATRASO_STATUS_MS = 30000;
+  const STATUS_FINAIS = ['entregue', 'cancelado', 'finalizado'];
+
+  let uiInjetada = false;
+  let ultimaExibicaoSugestoes = '';
+  let enviandoPedido = false;
+  let mesaExigeHorario = false;
+  let mesaFechada = false;
+  let pedidosRecentes = [];
+  const infoPorToken = new Map();
+  const ultimaConsultaOk = new Map();
+  const primeiraConsulta = new Map();
+  const pixPorPedido = new Map();
+  let pedidoExibidoId = null;
+  let entradaHistorico = false;
+  let voltandoHistorico = false;
+
   // Se acessou diretamente um link de acompanhamento (?pedido=TOKEN), adiciona noindex (SEO req CAF-000038)
   if (pedidoTokenUrl) {
     const metaNoIndex = document.createElement('meta');
@@ -66,6 +93,7 @@
       await inicializarAutoatendimento();
     } catch (err) {
       console.error('Erro ao inicializar pedidos no cardápio:', err);
+      resolverModoPedido(false);
     }
   });
 
@@ -77,7 +105,7 @@
 
     // CAF-000069: Registrar evento de abertura/sessão no cardápio
     if (window.cafeteriaMenuAnalytics) {
-      window.cafeteriaMenuAnalytics.trackMenuEvent(window.cafeteriaSupabase || window.supabaseClient, {
+      window.cafeteriaMenuAnalytics.trackMenuEvent(window.getSupabase(), {
         canal: isModoMesa ? 'mesa' : (isModoOnline ? 'retirada' : 'vitrine'),
         tipoEvento: 'sessao_cardapio'
       });
@@ -87,6 +115,7 @@
       const mesa = await window.cafeteriaDB.mesas.getByQrToken(qrTokenParam);
       if (!mesa || mesa.codigo.toUpperCase() !== mesaCodigoParam.toUpperCase()) {
         exibirAvisoInvalido('QR Code da mesa não reconhecido ou expirado. Você está no modo somente consulta.');
+        resolverModoPedido(false);
         return;
       }
       currentMesa = mesa;
@@ -100,11 +129,14 @@
 
         if (config && (config.valor === false || config.valor === 'false' || config.valor?.ativo === false)) {
           exibirAvisoInvalido('O autoatendimento por QR Code está temporariamente pausado pela equipe.');
+          resolverModoPedido(false);
           return;
         }
       } catch (e) {
         console.warn('Erro ao verificar status do autoatendimento:', e);
       }
+
+      await carregarExigenciaHorarioMesa();
     } else {
       // Modo Pedido Online para Retirada (CAF-000038)
       try {
@@ -125,28 +157,13 @@
           }
         });
 
-        let bhData = null;
-        if (window.cafeteriaDB?.hours?.get) {
-          try {
-            bhData = await window.cafeteriaDB.hours.get();
-          } catch (_) { }
-        }
-        if (!bhData && window.cafeteriaSupabase) {
-          const { data: bhRow } = await window.cafeteriaSupabase
-            .from('business_hours')
-            .select('*')
-            .limit(1)
-            .maybeSingle();
-          bhData = bhRow;
-        }
-        if (bhData) {
-          onlineConfig.businessHours = bhData;
-        }
+        await carregarHorarioFuncionamento();
       } catch (e) {
         console.warn('Erro ao carregar configurações de pedido online:', e);
       }
 
       if (!onlineConfig.ativo) {
+        resolverModoPedido(false);
         return; // Pedido online desativado: cardápio funciona apenas para consulta
       }
       isModoOnline = true;
@@ -181,7 +198,26 @@
     carregarCarrinhoCache();
     injetarUIAutoatendimento();
     conectarBotoesProdutos();
+    renderizarFavoritas();
+    resolverModoPedido(true);
 
+    atualizarHorarioMesa();
+    if (mesaExigeHorario) setInterval(atualizarHorarioMesa, 60000);
+
+    // Se o catálogo falhou na primeira carga e foi recuperado, recarrega os dados de apoio
+    document.addEventListener('cardapio:catalogo-carregado', async () => {
+      if (allProdutos.length === 0) await carregarDadosApoio();
+      injetarBotoes();
+    });
+
+    // CAF-000139: o catálogo mudou com a página aberta; preço do botão e do modal acompanham
+    document.addEventListener('cardapio:catalogo-atualizado', async () => {
+      await carregarDadosApoio();
+      document.querySelectorAll('#cardapio-root .btn-pedir-item, #cardapio-root .badge-encomenda').forEach(el => el.remove());
+      injetarBotoes();
+    });
+
+    carregarPedidosSalvos();
     if (activePedidoToken) {
       iniciarTrackingPedido(activePedidoToken);
       if (pedidoTokenUrl) {
@@ -190,6 +226,99 @@
     }
 
     await verificarEspetaculoHoje();
+  }
+
+  async function carregarHorarioFuncionamento() {
+    try {
+      let bhData = null;
+      if (window.cafeteriaDB?.hours?.get) {
+        try {
+          bhData = await window.cafeteriaDB.hours.get();
+        } catch (_) { }
+      }
+      if (!bhData && window.cafeteriaSupabase) {
+        const { data: bhRow } = await window.cafeteriaSupabase
+          .from('business_hours')
+          .select('*')
+          .limit(1)
+          .maybeSingle();
+        bhData = bhRow;
+      }
+      if (bhData) {
+        onlineConfig.businessHours = bhData;
+      }
+    } catch (e) {
+      console.warn('Erro ao carregar horário de funcionamento:', e);
+    }
+  }
+
+  // CAF-000169 (RF07): a mesa só é bloqueada quando o servidor também recusaria o pedido
+  async function carregarExigenciaHorarioMesa() {
+    try {
+      const { data } = await window.cafeteriaSupabase
+        .from('configuracoes_sistema')
+        .select('chave, valor')
+        .in('chave', ['pedido_cliente_exigir_horario', 'loja_exigir_horario_qr']);
+      mesaExigeHorario = (data || []).some((r) => r.valor === true || r.valor === 'true' || r.valor?.ativo === true);
+      if (mesaExigeHorario) await carregarHorarioFuncionamento();
+    } catch (e) {
+      console.warn('Erro ao verificar a exigência de horário na mesa:', e);
+    }
+  }
+
+  function minutosAgoraSP(data) {
+    if (window.datasSP?.formatarHoraSP) {
+      const [h, m] = window.datasSP.formatarHoraSP(data, false).split(':').map(Number);
+      return h * 60 + m;
+    }
+    return data.getHours() * 60 + data.getMinutes();
+  }
+
+  function emMinutos(hhmm) {
+    const [h, m] = String(hhmm || '').split(':').map(Number);
+    return h * 60 + (m || 0);
+  }
+
+  function descreverProximaAbertura(agora) {
+    const dias = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+    for (let d = 0; d <= 7; d++) {
+      const data = new Date(agora.getTime() + d * 86400000);
+      const h = obterHorarioFuncionamentoDia(data);
+      if (h.fechado) continue;
+      if (d === 0 && minutosAgoraSP(agora) >= emMinutos(h.abertura)) continue;
+      const dia = window.datasSP ? window.datasSP.diaSemanaSP(data) : data.getDay();
+      const quando = d === 0 ? 'hoje' : d === 1 ? 'amanhã' : dias[dia];
+      return `${quando} às ${h.abertura}`;
+    }
+    return '';
+  }
+
+  function atualizarHorarioMesa() {
+    if (!isModoMesa || !mesaExigeHorario || !onlineConfig.businessHours) return;
+
+    const agora = new Date();
+    const hoje = obterHorarioFuncionamentoDia(agora);
+    const minutos = minutosAgoraSP(agora);
+    mesaFechada = hoje.fechado || minutos < emMinutos(hoje.abertura) || minutos > emMinutos(hoje.fechamento);
+
+    let aviso = document.getElementById('aviso-mesa-fechada');
+    if (mesaFechada) {
+      if (!aviso) {
+        aviso = document.createElement('div');
+        aviso.id = 'aviso-mesa-fechada';
+        aviso.className = 'mesa-qr-banner__aviso';
+        aviso.setAttribute('role', 'status');
+        document.getElementById('mesa-qr-banner')?.appendChild(aviso);
+      }
+      const proxima = descreverProximaAbertura(agora);
+      aviso.textContent = `🕒 A cafeteria está fechada no momento.${proxima ? ` Voltamos ${proxima}.` : ''}`;
+      document.querySelectorAll('.btn-pedir-item').forEach((b) => b.remove());
+    } else {
+      aviso?.remove();
+      injetarBotoes();
+    }
+    atualizarBotaoEnviar();
+    atualizarAlturaTopo();
   }
 
   async function verificarEspetaculoHoje() {
@@ -220,9 +349,7 @@
           banner.classList.remove('hidden');
 
           btn?.addEventListener('click', () => {
-            reservandoParaIntervalo = true;
-            window.__cafeteriaReservandoIntervalo = true;
-            window.reavaliarCardapioFaixas?.();
+            definirReservaIntervalo(true);
             if (carrinho.length > 0) {
               abrirModalCarrinho();
             } else {
@@ -242,7 +369,7 @@
     if (!container) {
       container = document.createElement('div');
       container.id = 'cardapio-toast-container';
-      container.style.cssText = 'position:fixed;bottom:1.25rem;left:50%;transform:translateX(-50%);z-index:10000;display:flex;flex-direction:column;gap:0.5rem;width:min(92vw,420px);pointer-events:none;';
+      container.style.cssText = 'position:fixed;bottom:calc(var(--altura-barra-carrinho, 0px) + 1.25rem);left:50%;transform:translateX(-50%);z-index:10000;display:flex;flex-direction:column;gap:0.5rem;width:min(92vw,420px);pointer-events:none;';
       document.body.appendChild(container);
     }
     const toast = document.createElement('div');
@@ -279,6 +406,7 @@
     if (!modalEl) return;
     modalEl._triggerEl = triggerEl || document.activeElement;
     modalEl.classList.remove('hidden');
+    registrarHistoricoPainel();
 
     if (activeCardapioTrap) {
       activeCardapioTrap();
@@ -340,7 +468,55 @@
       } catch (_) { }
     }
     modalEl._triggerEl = null;
+    liberarHistoricoPainel();
   }
+
+  // CAF-000169 (RF10): o "voltar" do celular fecha o painel aberto sem sair do cardápio
+  function haPainelAberto() {
+    return Boolean(document.querySelector('.modal-cliente-overlay:not(.hidden), #cardapio-modal-confirm:not(.hidden)'));
+  }
+
+  function registrarHistoricoPainel() {
+    if (entradaHistorico || voltandoHistorico) return;
+    try {
+      window.history.pushState({ cardapioPainel: true }, '');
+      entradaHistorico = true;
+    } catch (_) { }
+  }
+
+  function liberarHistoricoPainel() {
+    setTimeout(() => {
+      if (!entradaHistorico || voltandoHistorico || haPainelAberto()) return;
+      voltandoHistorico = true;
+      window.history.back();
+      setTimeout(() => {
+        if (voltandoHistorico) {
+          voltandoHistorico = false;
+          entradaHistorico = false;
+        }
+      }, 1000);
+    }, 0);
+  }
+
+  window.addEventListener('popstate', () => {
+    if (voltandoHistorico) {
+      voltandoHistorico = false;
+      entradaHistorico = false;
+      if (haPainelAberto()) registrarHistoricoPainel();
+      return;
+    }
+    if (!entradaHistorico) return;
+    entradaHistorico = false;
+
+    const aberto = (id) => {
+      const el = document.getElementById(id);
+      return Boolean(el && !el.classList.contains('hidden'));
+    };
+    if (aberto('cardapio-modal-confirm')) document.getElementById('cardapio-confirm-cancel')?.click();
+    if (aberto('modal-customizar-item')) fecharModalCustomizar();
+    if (aberto('modal-carrinho-cliente')) fecharModalCarrinho();
+    if (aberto('modal-tracking-pedido')) fecharModalTracking();
+  });
 
   function cardapioConfirmSheet({ titulo = 'Confirmar', mensagem = '', textoConfirmar = 'Confirmar', textoCancelar = 'Cancelar' } = {}) {
     return new Promise((resolve) => {
@@ -408,9 +584,34 @@
 
   function exibirAvisoInvalido(msg) {
     const banner = document.createElement('div');
+    banner.className = 'aviso-autoatendimento';
     banner.style.cssText = 'position:sticky; top:0; z-index:9999; background:#fffbeb; color:#92400e; padding:10px 16px; font-size:13px; font-weight:600; text-align:center; border-bottom:1px solid #fef3c7;';
     banner.textContent = msg;
     document.body.prepend(banner);
+    observarAlturaTopo();
+  }
+
+  // CAF-000169 (RF03): o menu fixo desce o que as faixas do topo ocupam na tela
+  function atualizarAlturaTopo() {
+    let altura = 0;
+    document.querySelectorAll('#mesa-qr-banner, .aviso-autoatendimento, #promo-bar-root .promo-bar').forEach((el) => {
+      altura = Math.max(altura, el.getBoundingClientRect().bottom);
+    });
+    document.documentElement.style.setProperty('--altura-faixa-topo', `${Math.round(altura)}px`);
+    document.body.classList.add('tem-faixa-topo');
+  }
+
+  let topoObservado = false;
+  function observarAlturaTopo() {
+    atualizarAlturaTopo();
+    if (topoObservado) return;
+    topoObservado = true;
+    window.addEventListener('scroll', atualizarAlturaTopo, { passive: true });
+    window.addEventListener('resize', atualizarAlturaTopo);
+    const promoRoot = document.getElementById('promo-bar-root');
+    if (promoRoot && window.MutationObserver) {
+      new MutationObserver(atualizarAlturaTopo).observe(promoRoot, { childList: true });
+    }
   }
 
   async function carregarDadosApoio() {
@@ -437,15 +638,154 @@
         ...cp,
         grupos: (cGrupos || []).filter(g => g.produto_combo_id === cp.id)
       }));
+      await recarregarGruposOpcoes();
     } catch (err) {
       console.warn('Erro ao carregar dados de apoio para pedidos:', err);
     }
+  }
+
+  // CAF-000143: grupos de opções (tamanho, leite, shots...)
+  async function recarregarGruposOpcoes(produtoId = null) {
+    if (!window.OpcoesProduto) return;
+    const lidos = await window.OpcoesProduto.carregarGrupos(window.cafeteriaSupabase, produtoId);
+    if (!lidos) return;
+    allGruposOpcoes = produtoId
+      ? allGruposOpcoes.filter((g) => String(g.produto_id) !== String(produtoId)).concat(lidos)
+      : lidos;
+  }
+
+  function gruposDe(produto) {
+    return window.OpcoesProduto?.gruposDoProduto(allGruposOpcoes, produto) || [];
+  }
+
+  function exigeEscolha(produto) {
+    return gruposDe(produto).some((g) => g.min_escolhas > 0);
+  }
+
+  function renderizarFavoritas() {
+    document.getElementById('favoritas-cliente')?.remove();
+    const root = document.getElementById('cardapio-root');
+    const favoritas = window.OpcoesProduto?.lerFavoritas() || [];
+    if (!uiInjetada || mesaFechada || !root || favoritas.length === 0) return;
+
+    const bloco = document.createElement('section');
+    bloco.id = 'favoritas-cliente';
+    bloco.className = 'favoritas-cliente';
+    bloco.setAttribute('aria-label', 'Minhas favoritas');
+    bloco.innerHTML = `
+      <h2 class="favoritas-cliente__titulo">⭐ Minhas favoritas</h2>
+      <ul class="favoritas-cliente__lista">
+        ${favoritas.map((f) => `
+          <li class="favoritas-cliente__item">
+            <span class="favoritas-cliente__nome">${escapeHtml(f.nome)}
+              <small>${escapeHtml((f.opcoes || []).map((o) => o.nome).join(' · '))}</small>
+            </span>
+            <button type="button" class="favoritas-cliente__repetir" data-repetir="${escapeHtml(f.id)}" aria-label="Repetir ${escapeHtml(f.nome)}">Repetir</button>
+            <button type="button" class="favoritas-cliente__remover" data-remover="${escapeHtml(f.id)}" aria-label="Apagar a favorita ${escapeHtml(f.nome)}">✕</button>
+          </li>`).join('')}
+      </ul>`;
+    root.before(bloco);
+    bloco.querySelectorAll('[data-repetir]').forEach((btn) => {
+      btn.addEventListener('click', () => repetirFavorita(btn.dataset.repetir));
+    });
+    bloco.querySelectorAll('[data-remover]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        window.OpcoesProduto.removerFavorita(btn.dataset.remover);
+        renderizarFavoritas();
+        anunciarCardapioA11y('Favorita apagada.');
+      });
+    });
+  }
+
+  // Confere com o cardápio atual do servidor; o preço e a regra finais são os da criação do pedido
+  async function repetirFavorita(id) {
+    const favorita = window.OpcoesProduto?.lerFavoritas().find((f) => f.id === id);
+    if (!favorita) return;
+
+    let produto = null;
+    try {
+      const sb = window.cafeteriaSupabase;
+      const [prods] = await comLimite(Promise.all([
+        sb.from('produtos').select('*').in('id', [favorita.produto_id]),
+        recarregarGruposOpcoes(favorita.produto_id)
+      ]), 5000);
+      if (prods.error) throw prods.error;
+      produto = (prods.data || []).find((p) => String(p.id) === String(favorita.produto_id)) || null;
+    } catch (e) {
+      console.warn('Não foi possível conferir a favorita:', e);
+      cardapioShowToast('Não foi possível conferir a favorita agora. Verifique sua conexão.', 'error');
+      return;
+    }
+
+    if (!produto || produto.ativo === false || produto.disponivel === false || (isModoMesa && produto.apenas_encomenda)) {
+      cardapioShowToast(`${favorita.nome} não está disponível agora.`, 'warning');
+      return;
+    }
+    const vigencia = avaliarVigencia(produto);
+    if (!vigencia.disponivel) {
+      cardapioShowToast(vigencia.motivo || `${favorita.nome} não está disponível neste horário.`, 'warning');
+      return;
+    }
+
+    const conferida = window.OpcoesProduto.conferirOpcoes(gruposDe(produto), favorita.opcoes);
+    const adicionais = (favorita.adicionais || []).map((aid) => allAdicionais.find((a) => String(a.id) === String(aid)));
+    if (adicionais.some((a) => !a)) conferida.problemas.push('Um adicional saiu do cardápio.');
+    if (conferida.problemas.length > 0) {
+      cardapioShowToast(`Troque antes de repetir: ${conferida.problemas.join(' ')}`, 'warning');
+      anunciarCardapioA11y(`Favorita não adicionada. ${conferida.problemas.join(' ')}`, true);
+      return;
+    }
+
+    const base = Number(vigencia.preco ?? produto.preco ?? 0);
+    const unitario = [...adicionais.map((a) => a.preco), ...conferida.opcoes.map((o) => o.preco_delta)]
+      .reduce((soma, v) => soma + Math.round(Number(v || 0) * 100), Math.round(base * 100)) / 100;
+    carrinho.push({
+      produto_id: produto.id,
+      nome: produto.nome,
+      quantidade: 1,
+      preco_base: base,
+      preco_unitario: unitario,
+      adicionais: adicionais.map((a) => a.id),
+      sabores: [],
+      opcoes: conferida.opcoes,
+      observacoes: ''
+    });
+    salvarCarrinhoCache();
+    anunciarCardapioA11y(`${produto.nome} adicionado ao pedido.`);
+    cardapioShowToast(`${produto.nome} adicionado ao seu pedido!`, 'success');
+  }
+
+  function salvarFavoritaDoModal() {
+    if (!itemSendoCustomizado || !seletorOpcoes) return;
+    const estado = seletorOpcoes.estado();
+    if (estado.pendente) {
+      cardapioShowToast(`Escolha ${estado.pendente} antes de salvar.`, 'warning');
+      return;
+    }
+    const nomes = estado.opcoes.map((o) => o.nome).join(', ');
+    const salva = window.OpcoesProduto.salvarFavorita({
+      produto_id: itemSendoCustomizado.id,
+      nome: nomes ? `${itemSendoCustomizado.nome} (${nomes})` : itemSendoCustomizado.nome,
+      opcoes: estado.opcoes,
+      adicionais: Array.from(document.querySelectorAll('.cust-check-adic:checked')).map((c) => c.value)
+    });
+    if (!salva) {
+      cardapioShowToast('Não foi possível salvar a favorita neste aparelho.', 'error');
+      return;
+    }
+    renderizarFavoritas();
+    cardapioShowToast('Favorita salva neste aparelho.', 'success');
   }
 
   function carregarCarrinhoCache() {
     try {
       const raw = localStorage.getItem(getCacheKeyCarrinho());
       if (raw) carrinho = JSON.parse(raw);
+      if (!Array.isArray(carrinho)) carrinho = [];
+      carrinho = carrinho.filter((it) => it && it.produto_id);
+      carrinho.forEach((it) => {
+        it.quantidade = limitarQuantidade(it.quantidade);
+      });
       if (carrinho.length > 0 && !carrinhoIniciadoEm) {
         carrinhoIniciadoEm = localStorage.getItem(getCacheKeyCarrinho() + '_inicio') || new Date().toISOString();
       }
@@ -469,6 +809,192 @@
       }
     } catch (e) { }
     atualizarBarraCarrinho();
+  }
+
+  function limitarQuantidade(q) {
+    return Math.max(1, Math.min(LIMITE_QUANTIDADE, parseInt(q, 10) || 1));
+  }
+
+  function formatarReais(valor) {
+    return `R$ ${Number(valor || 0).toFixed(2).replace('.', ',')}`;
+  }
+
+  // Momento usado para avaliar as faixas (mesma tolerância de 2 min do servidor, CAF-000151)
+  function momentoAvaliacao() {
+    const agora = new Date();
+    const inicio = carrinhoIniciadoEm ? new Date(carrinhoIniciadoEm) : null;
+    const tolerado = inicio && (agora - inicio) <= (2 * 60 * 1000) && inicio <= agora;
+    return tolerado ? inicio : agora;
+  }
+
+  function avaliarVigencia(produto, precosFaixa = allPrecosFaixa) {
+    const preco = Number(produto.preco || 0);
+    if (!window.FaixasHorario?.avaliarProdutoVigente) return { disponivel: true, preco };
+    const categoria = allCategorias.find((c) => String(c.id) === String(produto.categoria_id)) || null;
+    return window.FaixasHorario.avaliarProdutoVigente(produto, categoria, {
+      faixas: allFaixasHorario,
+      precosFaixa,
+      momento: momentoAvaliacao(),
+      espetaculoConfig: espetaculoHojeConfig,
+      isIntervalo: Boolean(reservandoParaIntervalo),
+      canal: isModoOnline ? 'online' : 'cliente_qr'
+    });
+  }
+
+  function precoAtual(produto) {
+    const preco = Number(avaliarVigencia(produto).preco);
+    return Number.isFinite(preco) && preco > 0 ? preco : Number(produto.preco || 0);
+  }
+
+  // Mesmo arredondamento do servidor: cada metade arredondada em centavos
+  function metadeDe(preco) {
+    return Math.round(Number(preco || 0) * 50) / 100;
+  }
+
+  function faltamSabores(produto, item) {
+    return produto?.tipo_montagem === 'meio_a_meio'
+      && (item.sabores || []).filter((s) => s && s.produto_id).length !== 2;
+  }
+
+  function comLimite(promise, ms) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('timeout')), ms);
+      Promise.resolve(promise).then(
+        (v) => { clearTimeout(timer); resolve(v); },
+        (e) => { clearTimeout(timer); reject(e); }
+      );
+    });
+  }
+
+  function nomeDoId(id) {
+    const chave = String(id);
+    const noCarrinho = carrinho.find((it) => String(it.produto_id) === chave);
+    if (noCarrinho) return noCarrinho.nome;
+    const registro = allProdutos.find((p) => String(p.id) === chave) || allAdicionais.find((a) => String(a.id) === chave);
+    return registro ? registro.nome : '';
+  }
+
+  // CAF-000169: nenhuma mensagem ao cliente leva identificador interno
+  function mensagemAmigavel(erro, padrao = 'Tente novamente.') {
+    let msg = String(erro?.message || erro || '').trim();
+    if (!msg) return padrao;
+    if (/failed to fetch|networkerror|load failed|timeout/i.test(msg)) return 'Verifique sua conexão e tente novamente.';
+    if (/violat|relation |column |constraint|syntax|permission denied|JWT|PGRST|does not exist|invalid input|schema/i.test(msg)) {
+      return 'Não foi possível concluir agora. Tente novamente ou peça no balcão.';
+    }
+    msg = msg.replace(/^(.*(?:indisponível|esgotado)): (\S+)$/i, (_, texto, id) => {
+      const nome = nomeDoId(id);
+      return nome ? `${texto}: ${nome}` : `${texto}.`;
+    });
+    msg = msg.replace(/^Adicional (\S+) não permitido/, (_, id) => `Adicional ${nomeDoId(id) || 'escolhido'} não permitido`);
+    return msg.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '').trim();
+  }
+
+  // CAF-000169 (RF04): conferência informativa do carrinho. O servidor continua decidindo.
+  async function conferirCarrinho() {
+    const resultado = { bloqueado: false, precosAlterados: [] };
+    if (carrinho.length === 0) return resultado;
+
+    const sabores = carrinho.flatMap((it) => (it.sabores || []).map((s) => s.produto_id));
+    const idsProdutos = [...new Set([...carrinho.map((it) => it.produto_id), ...sabores])];
+    const idsAdicionais = [...new Set(carrinho.flatMap((it) => it.adicionais || []))];
+
+    let dados = null;
+    try {
+      const sb = window.cafeteriaSupabase;
+      const [prods, adics, precos] = await comLimite(Promise.all([
+        sb.from('produtos').select('*').in('id', idsProdutos),
+        idsAdicionais.length ? sb.from('adicionais').select('*').in('id', idsAdicionais) : { data: [] },
+        sb.from('produto_precos_faixa').select('*'),
+        recarregarGruposOpcoes()
+      ]), 5000);
+      if (!prods.error && !adics.error && Array.isArray(prods.data)) {
+        if (!precos.error && Array.isArray(precos.data)) allPrecosFaixa = precos.data;
+        dados = {
+          produtos: new Map(prods.data.map((p) => [String(p.id), p])),
+          adicionais: new Map((adics.data || []).map((a) => [String(a.id), a]))
+        };
+      }
+    } catch (e) {
+      console.warn('Não foi possível conferir o carrinho agora:', e);
+    }
+
+    carrinho.forEach((it) => {
+      delete it.indisponivel;
+      const conhecido = dados?.produtos.get(String(it.produto_id))
+        || allProdutos.find((p) => String(p.id) === String(it.produto_id));
+
+      if (faltamSabores(conhecido, it)) {
+        it.indisponivel = 'Faltam os 2 sabores. Remova e adicione de novo escolhendo as duas metades.';
+        return;
+      }
+      if (!dados) return;
+
+      const produto = dados.produtos.get(String(it.produto_id));
+      if (!produto || produto.ativo === false || produto.disponivel === false) {
+        it.indisponivel = 'Esgotado ou fora do cardápio.';
+        return;
+      }
+
+      const idx = allProdutos.findIndex((p) => String(p.id) === String(produto.id));
+      if (idx >= 0) allProdutos[idx] = { ...allProdutos[idx], ...produto };
+
+      const vigencia = avaliarVigencia(produto);
+      if (!vigencia.disponivel) {
+        it.indisponivel = vigencia.motivo || 'Indisponível neste horário.';
+        return;
+      }
+
+      let base = Number(vigencia.preco ?? produto.preco ?? 0);
+      if (produto.tipo_montagem === 'meio_a_meio') {
+        base = 0;
+        for (const s of it.sabores) {
+          const sabor = dados.produtos.get(String(s.produto_id));
+          if (!sabor || sabor.ativo === false || sabor.disponivel === false) {
+            it.indisponivel = `Sabor ${s.nome || sabor?.nome || 'escolhido'} esgotado.`;
+            return;
+          }
+          base += metadeDe(sabor.preco);
+        }
+      }
+
+      let unitario = base;
+      for (const id of (it.adicionais || [])) {
+        const adic = dados.adicionais.get(String(id));
+        if (!adic || adic.ativo === false) {
+          const nome = adic?.nome || allAdicionais.find((a) => String(a.id) === String(id))?.nome || 'escolhido';
+          it.indisponivel = `Adicional ${nome} indisponível.`;
+          return;
+        }
+        unitario += Number(adic.preco || 0);
+      }
+
+      // CAF-000143: opção esgotada, removida ou grupo que passou a ser obrigatório
+      if (window.OpcoesProduto) {
+        const conferida = window.OpcoesProduto.conferirOpcoes(gruposDe(produto), it.opcoes || []);
+        if (!conferida.ok) {
+          it.indisponivel = `${conferida.problemas[0]} Remova e monte de novo.`;
+          return;
+        }
+        if (conferida.opcoes.length > 0) it.opcoes = conferida.opcoes;
+        conferida.opcoes.forEach((o) => { unitario += o.preco_delta; });
+        unitario = Math.round(unitario * 100) / 100;
+      }
+
+      if (Math.abs(unitario - Number(it.preco_unitario || 0)) > 0.004) {
+        if (it.preco_anterior === undefined) it.preco_anterior = it.preco_unitario;
+        it.preco_base = base;
+        it.preco_unitario = unitario;
+        resultado.precosAlterados.push(it.nome);
+      }
+      if (it.preco_anterior !== undefined && Math.abs(it.preco_anterior - it.preco_unitario) < 0.005) {
+        delete it.preco_anterior;
+      }
+    });
+
+    resultado.bloqueado = carrinho.some((it) => it.indisponivel);
+    salvarCarrinhoCache();
+    return resultado;
   }
 
   function getMaxAntecedenciaCarrinhoHoras() {
@@ -565,7 +1091,7 @@
     if (isModoMesa) {
       banner.innerHTML = `
         <div class="mesa-qr-banner__info">
-          <span class="mesa-qr-banner__badge">Mesa ${currentMesa.codigo}</span>
+          <span class="mesa-qr-banner__badge">Mesa ${escapeHtml(currentMesa.codigo)}</span>
           <span class="mesa-qr-banner__text">Autoatendimento pelo celular</span>
         </div>
         <div class="mesa-qr-banner__actions">
@@ -584,7 +1110,7 @@
       banner.innerHTML = `
         <div class="mesa-qr-banner__info">
           <span class="mesa-qr-banner__badge" style="background:#c59b27; color:#1c1008;">🛍️ Retirada & Encomendas</span>
-          <span class="mesa-qr-banner__text">Peça online e retire no balcão sem fila (~${onlineConfig.tempoEstimadoMin} min ou agendado)</span>
+          <span class="mesa-qr-banner__text">Peça online e retire no balcão sem fila (~${escapeHtml(onlineConfig.tempoEstimadoMin)} min ou agendado)</span>
         </div>
         <div class="mesa-qr-banner__actions">
           <button type="button" class="mesa-qr-btn-action hidden" id="btn-ver-tracking-topo" style="background:#c59b27; color:#1c1008; border-color:#c59b27;">
@@ -594,6 +1120,8 @@
       `;
     }
     document.body.prepend(banner);
+    uiInjetada = true;
+    observarAlturaTopo();
 
     document.getElementById('btn-chamar-atendente-topo')?.addEventListener('click', () => dispararChamado('atendente'));
     document.getElementById('btn-pedir-conta-topo')?.addEventListener('click', () => dispararChamado('conta'));
@@ -614,7 +1142,7 @@
       </button>
     `;
     document.body.appendChild(barra);
-    document.getElementById('btn-abrir-carrinho')?.addEventListener('click', abrirModalCarrinho);
+    document.getElementById('btn-abrir-carrinho')?.addEventListener('click', (e) => abrirModalCarrinho(e.currentTarget));
 
     // 3. Modal de Customização de Item
     const modalCustomizar = document.createElement('div');
@@ -663,60 +1191,62 @@
           <button type="button" class="modal-cliente-close" id="modal-carrinho-close" aria-label="Fechar carrinho">✕</button>
         </div>
         <div class="modal-cliente-body">
+          <div id="aviso-carrinho-conferencia" class="carrinho-aviso hidden" role="alert"></div>
           <div id="carrinho-itens-lista"></div>
           <div id="bloco-sugestoes-carrinho"></div>
-          
+
+          <div id="box-reserva-intervalo" class="carrinho-reserva hidden">
+            <strong id="reserva-intervalo-texto"></strong>
+            <button type="button" id="btn-cancelar-reserva-intervalo" class="carrinho-reserva__cancelar">Cancelar reserva</button>
+          </div>
+
           <div style="margin-top:16px; padding-top:16px; border-top:1px solid #cbd5e1;">
-            <label style="display:block; font-size:13px; font-weight:700; color:#1e293b; margin-bottom:4px;">
-              Seu Nome (para identificação) *
-            </label>
-            <input type="text" id="input-cliente-nome" class="form-control" value="${savedNome}" placeholder="Ex: Lucas, Mariana..." style="width:100%; padding:10px; font-size:14px; border:1px solid #cbd5e1; border-radius:8px; margin-bottom:12px;" required />
+            <label class="campo-rotulo" for="input-cliente-nome">Seu Nome (para identificação) *</label>
+            <input type="text" id="input-cliente-nome" class="form-control campo-checkout" value="${savedNome}" placeholder="Ex: Lucas, Mariana..." autocomplete="given-name" required />
             <div id="box-cashback-fidelidade" style="display:none; font-size:12px; color:#15803d; background:#f0fdf4; border:1px solid #bbf7d0; padding:8px 10px; border-radius:6px; margin-bottom:12px; font-weight:600;"></div>
 
             ${isModoOnline ? `
-              <label style="display:block; font-size:13px; font-weight:700; color:#1e293b; margin-bottom:4px;">
-                Seu WhatsApp com DDD *
-              </label>
-              <input type="tel" id="input-cliente-telefone" class="form-control" value="${savedTel}" placeholder="Ex: (51) 99999-9999" style="width:100%; padding:10px; font-size:14px; border:1px solid #cbd5e1; border-radius:8px; margin-bottom:12px;" required />
+              <label class="campo-rotulo" for="input-cliente-telefone">Seu WhatsApp com DDD *</label>
+              <input type="tel" id="input-cliente-telefone" class="form-control campo-checkout" value="${savedTel}" placeholder="Ex: (51) 99999-9999" autocomplete="tel" inputmode="tel" required />
 
               <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; margin-bottom:12px;">
-                <label style="display:block; font-size:13px; font-weight:700; color:#1e293b; margin-bottom:8px;">
-                  Horário para Retirada no Balcão *
-                </label>
-                <div style="display:flex; gap:8px; margin-bottom:10px;">
-                  <label style="flex:1; display:flex; align-items:center; gap:6px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; cursor:pointer; font-size:13px; font-weight:600;" id="lbl-modo-imediato">
-                    <input type="radio" name="modo_retirada_radio" value="imediato" checked />
-                    <span>⚡ O quanto antes (~${onlineConfig.tempoEstimadoMin} min)</span>
-                  </label>
-                  <label style="flex:1; display:flex; align-items:center; gap:6px; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; cursor:pointer; font-size:13px; font-weight:600;" id="lbl-modo-agendado">
-                    <input type="radio" name="modo_retirada_radio" value="agendado" />
-                    <span>📅 Agendar / Encomenda</span>
-                  </label>
+                <div id="bloco-modo-retirada" role="radiogroup" aria-labelledby="rotulo-modo-retirada">
+                  <span class="campo-rotulo" id="rotulo-modo-retirada">Horário para Retirada no Balcão *</span>
+                  <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                    <label class="campo-opcao" id="lbl-modo-imediato">
+                      <input type="radio" name="modo_retirada_radio" value="imediato" checked />
+                      <span>⚡ O quanto antes (~${escapeHtml(onlineConfig.tempoEstimadoMin)} min)</span>
+                    </label>
+                    <label class="campo-opcao" id="lbl-modo-agendado">
+                      <input type="radio" name="modo_retirada_radio" value="agendado" />
+                      <span>📅 Agendar / Encomenda</span>
+                    </label>
+                  </div>
+
+                  <div id="aviso-antecedencia-carrinho" style="display:none; font-size:12px; color:#b45309; background:#fffbeb; border:1px solid #fde68a; padding:6px 10px; border-radius:6px; margin-bottom:8px;"></div>
+
+                  <div id="box-agendamento-online" style="display:none; gap:8px; flex-wrap:wrap;">
+                    <div style="flex:1; min-width:135px;">
+                      <label class="campo-rotulo" for="input-retirada-data">Data da Retirada</label>
+                      <input type="date" id="input-retirada-data" class="form-control campo-checkout" />
+                    </div>
+                    <div style="flex:1; min-width:135px;">
+                      <label class="campo-rotulo" for="select-retirada-hora">Janela (15 min)</label>
+                      <select id="select-retirada-hora" class="form-control campo-checkout">
+                        <option value="">Selecione a data...</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
 
-                <div id="aviso-antecedencia-carrinho" style="display:none; font-size:12px; color:#b45309; background:#fffbeb; border:1px solid #fde68a; padding:6px 10px; border-radius:6px; margin-bottom:8px;"></div>
-
-                <div id="box-agendamento-online" style="display:none; gap:8px; flex-wrap:wrap;">
-                  <div style="flex:1; min-width:135px;">
-                    <label style="font-size:12px; color:#475569; display:block; margin-bottom:3px;">Data da Retirada</label>
-                    <input type="date" id="input-retirada-data" class="form-control" style="width:100%; padding:8px; font-size:13px; border:1px solid #cbd5e1; border-radius:6px;" />
-                  </div>
-                  <div style="flex:1; min-width:135px;">
-                    <label style="font-size:12px; color:#475569; display:block; margin-bottom:3px;">Janela (15 min)</label>
-                    <select id="select-retirada-hora" class="form-control" style="width:100%; padding:8px; font-size:13px; border:1px solid #cbd5e1; border-radius:6px;">
-                      <option value="">Selecione a data...</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div style="margin-top:10px; margin-bottom:12px;">
-                  <label style="font-size:12px; font-weight:700; color:#475569; display:block; margin-bottom:6px;">Forma de Pagamento</label>
-                  <div style="display:flex; gap:10px;">
-                    <label style="flex:1; display:flex; align-items:center; gap:6px; padding:10px; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:13px; background:#f8fafc;">
+                <div style="margin-top:10px;" role="radiogroup" aria-labelledby="rotulo-pagamento">
+                  <span class="campo-rotulo" id="rotulo-pagamento">Forma de Pagamento</span>
+                  <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                    <label class="campo-opcao">
                       <input type="radio" name="forma-pagamento-online" value="pix" checked />
                       <span>⚡ Pix Online</span>
                     </label>
-                    <label style="flex:1; display:flex; align-items:center; gap:6px; padding:10px; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; font-size:13px; background:#f8fafc;">
+                    <label class="campo-opcao">
                       <input type="radio" name="forma-pagamento-online" value="balcao" />
                       <span>🏬 Pagar no Balcão</span>
                     </label>
@@ -725,27 +1255,25 @@
               </div>
 
               <div class="pedido-online-aviso-privacidade" style="font-size:12px; color:#475569; margin-bottom:10px; line-height:1.4; background:#f1f5f9; padding:8px 10px; border-radius:6px;">
-                ℹ️ Seus dados (nome e WhatsApp) são usados exclusivamente para confirmação, histórico e entrega do seu pedido, conforme nossa <a href="/privacidade.html" target="_blank" rel="noopener" style="color:#0284c7; text-decoration:underline;">Política de Privacidade</a>.
+                ℹ️ Seus dados (nome e WhatsApp) são usados exclusivamente para confirmação, histórico e entrega do seu pedido, conforme nossa <a href="/privacidade.html" target="_blank" rel="noopener" style="color:#0369a1; text-decoration:underline;">Política de Privacidade</a>.
               </div>
 
-              <label style="display:flex; align-items:flex-start; gap:8px; font-size:12px; color:#475569; margin-bottom:12px; cursor:pointer;">
+              <label style="display:flex; align-items:flex-start; gap:8px; font-size:12px; color:#475569; margin-bottom:12px; cursor:pointer; min-height:44px;">
                 <input type="checkbox" id="check-marketing-online" style="margin-top:2px;" />
                 <span>Quero receber novidades e promoções da Cafeteria do Teatro pelo WhatsApp (opcional).</span>
               </label>
             ` : ''}
 
-            <label style="display:block; font-size:13px; font-weight:700; color:#1e293b; margin-bottom:4px;">
-              Observações Gerais (opcional)
-            </label>
-            <input type="text" id="input-cliente-obs" class="form-control" placeholder="Ex: Guardanapos extras, adoçante..." style="width:100%; padding:10px; font-size:14px; border:1px solid #cbd5e1; border-radius:8px;" />
+            <label class="campo-rotulo" for="input-cliente-obs">Observações Gerais (opcional)</label>
+            <input type="text" id="input-cliente-obs" class="form-control campo-checkout" placeholder="Ex: Guardanapos extras, adoçante..." />
           </div>
 
           <div id="container-cupom-cliente" style="margin-top:14px; padding:10px; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1;">
-            <label style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:6px;">
+            <label for="input-cupom-cliente" style="display:block; font-size:12px; font-weight:700; color:#334155; margin-bottom:6px;">
               🎟️ Tem um cupom de desconto? (Opcional)
             </label>
             <div style="display:flex; gap:8px;">
-              <input type="text" id="input-cupom-cliente" class="form-control" placeholder="CÓDIGO" style="flex:1; text-transform:uppercase; padding:6px 10px; font-size:13px; border:1px solid #cbd5e1; border-radius:6px;" />
+              <input type="text" id="input-cupom-cliente" class="form-control" placeholder="CÓDIGO" style="flex:1; min-width:0; min-height:44px; text-transform:uppercase; padding:6px 10px; font-size:16px; border:1px solid #cbd5e1; border-radius:6px;" />
               <button type="button" id="btn-aplicar-cupom-cliente" class="btn btn--secondary" style="padding:6px 14px; font-size:13px; font-weight:700; cursor:pointer;">Aplicar</button>
             </div>
             <div id="cupom-feedback-cliente" style="font-size:12px; margin-top:5px; font-weight:600; display:none;"></div>
@@ -763,7 +1291,7 @@
           </div>
         </div>
         <div class="modal-cliente-footer">
-          <button type="button" class="btn btn--primary" id="btn-enviar-pedido-cliente" style="width:100%; height:46px; font-size:15px; font-weight:700;">
+          <button type="button" class="btn btn--primary" id="btn-enviar-pedido-cliente" style="width:100%; min-height:46px; font-size:15px; font-weight:700;">
             ${isModoMesa ? '🚀 Enviar Pedido para o Atendente' : '🛍️ Confirmar Pedido para Retirada'}
           </button>
         </div>
@@ -775,6 +1303,11 @@
     }
     document.getElementById('modal-carrinho-close')?.addEventListener('click', fecharModalCarrinho);
     document.getElementById('btn-enviar-pedido-cliente')?.addEventListener('click', enviarPedidoFinal);
+    document.getElementById('btn-cancelar-reserva-intervalo')?.addEventListener('click', () => {
+      definirReservaIntervalo(false);
+      anunciarCardapioA11y('Reserva para o intervalo cancelada.');
+      abrirModalCarrinho();
+    });
 
     document.getElementById('btn-aplicar-cupom-cliente')?.addEventListener('click', async () => {
       const code = (document.getElementById('input-cupom-cliente')?.value || '').trim();
@@ -790,7 +1323,7 @@
 
       const subtotal = carrinho.reduce((sum, it) => sum + (it.quantidade * it.preco_unitario), 0);
       const validator = window.couponValidator;
-      const sb = window.cafeteriaSupabase || window.supabaseClient;
+      const sb = window.getSupabase();
 
       let res = null;
       if (validator && sb) {
@@ -838,6 +1371,8 @@
           <button type="button" class="modal-cliente-close" id="modal-tracking-close" aria-label="Fechar acompanhamento do pedido">✕</button>
         </div>
         <div class="modal-cliente-body" id="modal-tracking-body">
+          <div id="tracking-lista-pedidos" class="tracking-lista hidden" role="group" aria-label="Seus pedidos recentes"></div>
+          <div id="tracking-desatualizado" class="carrinho-aviso hidden" role="status"></div>
           <div class="status-tracker-box">
             <div id="tracking-status-badge" class="status-badge-live aguardando">
               <span class="pulsing-dot"></span>
@@ -851,7 +1386,7 @@
           <div style="background:#fff; border-radius:10px; padding:14px; border:1px solid #e2e8f0; margin-bottom:14px;">
             <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
               <span style="font-size:13px; color:#64748b;">Identificação</span>
-              <strong id="tracking-mesa-lbl">${isModoMesa ? currentMesa.codigo : 'Retirada no Balcão'}</strong>
+              <strong id="tracking-mesa-lbl">${isModoMesa ? escapeHtml(currentMesa.codigo) : 'Retirada no Balcão'}</strong>
             </div>
             <div id="tracking-retirada-row" style="display:none; justify-content:space-between; margin-bottom:8px;">
               <span style="font-size:13px; color:#64748b;">Horário Previsto</span>
@@ -864,13 +1399,18 @@
             <div id="tracking-itens-lista" style="font-size:13px; color:#334155; border-top:1px dashed #cbd5e1; padding-top:8px;"></div>
           </div>
 
+          <div id="tracking-pix-falha" class="carrinho-aviso hidden" role="alert">
+            <p id="tracking-pix-falha-texto"></p>
+            <button type="button" id="btn-tracking-tentar-pix" class="btn btn--outline-dark" style="min-height:44px;">Tentar gerar o Pix de novo</button>
+          </div>
+
           <!-- CAF-000123: Pagamento Pix Online com Confirmação Automática -->
           <div id="tracking-pix-box" style="display:none; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:12px; margin-bottom:14px; text-align:center;">
             <div style="font-size:12px; font-weight:700; color:#166534; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
               <span>⚡ Pagamento Pix Online</span>
               <span id="tracking-pix-timer" style="font-family:monospace; font-weight:700; color:#b45309;">--:--</span>
             </div>
-            <div id="tracking-pix-qr" style="display:flex; justify-content:center; margin:8px 0; min-height:160px; align-items:center;"></div>
+            <div id="tracking-pix-qr" class="tracking-pix-qr"></div>
             <div id="tracking-pix-status" style="font-size:12px; font-weight:600; color:#15803d; margin-bottom:6px;">Aguardando pagamento...</div>
             <div id="tracking-pix-fallback-aviso" style="display:none; font-size:11px; color:#b45309; background:#fffbeb; padding:4px 8px; border-radius:4px; margin-bottom:6px;">Pix Chave Padrão (conferência no balcão).</div>
             <div style="display:flex; gap:6px; justify-content:center;">
@@ -907,38 +1447,22 @@
             </a>
           </div>
         </div>
-        <div class="modal-cliente-footer">
-          <button type="button" class="btn btn--outline-dark" id="btn-novo-pedido-tracking" style="flex:1;">
-            Fazer Outro Pedido
-          </button>
-          <button type="button" class="btn btn--primary" id="btn-fechar-tracking" style="flex:1;">
-            Entendido
-          </button>
-        </div>
       </div>
     `;
     document.body.appendChild(modalTracking);
-    document.getElementById('modal-tracking-close')?.addEventListener('click', () => {
-      if (onlinePixMonitor) {
-        onlinePixMonitor.stop();
-        onlinePixMonitor = null;
+    document.getElementById('modal-tracking-close')?.addEventListener('click', fecharModalTracking);
+    document.getElementById('btn-tracking-copiar-pix')?.addEventListener('click', function () {
+      const payload = pixPorPedido.get(pedidoExibidoId)?.cobranca?.payload;
+      if (payload && window.cafeteriaPix) {
+        window.cafeteriaPix.copiarCodigoPix(payload, this);
       }
-      modalTracking.classList.add('hidden');
     });
-    document.getElementById('btn-fechar-tracking')?.addEventListener('click', () => {
-      if (onlinePixMonitor) {
-        onlinePixMonitor.stop();
-        onlinePixMonitor = null;
-      }
-      modalTracking.classList.add('hidden');
-    });
-    document.getElementById('btn-novo-pedido-tracking')?.addEventListener('click', () => {
-      if (onlinePixMonitor) {
-        onlinePixMonitor.stop();
-        onlinePixMonitor = null;
-      }
-      modalTracking.classList.add('hidden');
-    });
+    const gerarDeNovo = () => {
+      const estado = pixPorPedido.get(pedidoExibidoId);
+      if (estado) iniciarFluxoPixOnline({ ...estado, forcar: true });
+    };
+    document.getElementById('btn-tracking-regenerar-pix')?.addEventListener('click', gerarDeNovo);
+    document.getElementById('btn-tracking-tentar-pix')?.addEventListener('click', gerarDeNovo);
 
     document.getElementById('btn-ativar-push-pedido')?.addEventListener('click', async () => {
       if (!activePedidoToken || !window.WebPushCliente) return;
@@ -950,7 +1474,7 @@
       try {
         const res = await window.WebPushCliente.ativarAvisoPushPedido({
           pedidoToken: activePedidoToken,
-          supabaseClient: window.cafeteriaSupabase || window.supabaseClient,
+          supabaseClient: window.getSupabase(),
           dbClientePedido: window.cafeteriaDB?.clientePedido
         });
         if (res && res.ok) {
@@ -968,7 +1492,7 @@
       } catch (err) {
         console.warn('Erro ao ativar Web Push:', err);
         atualizarUiPushTracking(null, activePedidoToken);
-        cardapioShowToast('Erro ao ativar aviso: ' + (err.message || 'Tente novamente'), 'error');
+        cardapioShowToast('Erro ao ativar aviso: ' + mensagemAmigavel(err), 'error');
       }
     });
 
@@ -977,14 +1501,14 @@
       try {
         await window.WebPushCliente.desativarAvisoPushPedido({
           pedidoToken: activePedidoToken,
-          supabaseClient: window.cafeteriaSupabase || window.supabaseClient,
+          supabaseClient: window.getSupabase(),
           dbClientePedido: window.cafeteriaDB?.clientePedido
         });
         atualizarUiPushTracking(null, activePedidoToken);
         cardapioShowToast('Aviso de notificação cancelado.', 'info');
       } catch (err) {
         console.warn('Erro ao cancelar Web Push:', err);
-        cardapioShowToast('Erro ao cancelar aviso: ' + (err.message || 'Tente novamente'), 'error');
+        cardapioShowToast('Erro ao cancelar aviso: ' + mensagemAmigavel(err), 'error');
       }
     });
 
@@ -1096,64 +1620,65 @@
     ).join('');
   }
 
-  function conectarBotoesProdutos() {
-    function injetarBotoes() {
-      const cards = document.querySelectorAll('.produto-card, .combo-card');
-      cards.forEach(card => {
-        if (card.querySelector('.btn-pedir-item')) return;
+  function injetarBotoes() {
+    if (!uiInjetada || mesaFechada) return;
+    const cards = document.querySelectorAll('.produto-card, .combo-card');
+    cards.forEach(card => {
+      if (card.querySelector('.btn-pedir-item')) return;
 
-        const isEsgotado = card.classList.contains('produto-esgotado');
-        const nomeEl = card.querySelector('.produto-card__name, .combo-card__title');
-        if (!nomeEl) return;
-        const nome = nomeEl.textContent.trim();
+      const isEsgotado = card.classList.contains('produto-esgotado');
+      const nomeEl = card.querySelector('.produto-card__name, .combo-card__name');
+      if (!nomeEl) return;
 
-        const produto = allProdutos.find(p => p.nome.trim().toLowerCase() === nome.toLowerCase());
-        if (!produto) return;
+      const produto = allProdutos.find(p => String(p.id) === card.dataset.produtoId);
+      if (!produto) return;
 
-        // Se está na mesa e o produto é "Só por encomenda", não oferece na mesa
-        if (isModoMesa && produto.apenas_encomenda) {
-          return;
-        }
+      // Se está na mesa e o produto é "Só por encomenda", não oferece na mesa
+      if (isModoMesa && produto.apenas_encomenda) {
+        return;
+      }
 
-        // Badge de encomenda/antecedência
-        if (produto.apenas_encomenda || Number(produto.antecedencia_min_horas || 0) > 0) {
-          const h = Number(produto.antecedencia_min_horas || 24);
-          const badgeEnc = document.createElement('div');
-          badgeEnc.style.cssText = 'font-size:11px; font-weight:700; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:4px; padding:2px 6px; display:inline-block; margin-top:4px;';
-          badgeEnc.textContent = `📅 Encomenda (${h}h antecedência)`;
-          nomeEl.parentElement?.appendChild(badgeEnc);
-        }
+      // Badge de encomenda/antecedência
+      if (!card.querySelector('.badge-encomenda') && (produto.apenas_encomenda || Number(produto.antecedencia_min_horas || 0) > 0)) {
+        const h = Number(produto.antecedencia_min_horas || 24);
+        const badgeEnc = document.createElement('div');
+        badgeEnc.className = 'badge-encomenda';
+        badgeEnc.style.cssText = 'font-size:11px; font-weight:700; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:4px; padding:2px 6px; display:inline-block; margin-top:4px;';
+        badgeEnc.textContent = `📅 Encomenda (${h}h antecedência)`;
+        nomeEl.parentElement?.appendChild(badgeEnc);
+      }
 
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'btn-pedir-item';
-        btn.innerHTML = isEsgotado ? 'Esgotado' : (produto.apenas_encomenda ? '📅 Encomendar' : '＋ Pedir');
-        btn.disabled = isEsgotado;
-        const precoFmt = `R$ ${Number(produto.preco || 0).toFixed(2).replace('.', ',')}`;
-        btn.setAttribute('aria-label', isEsgotado ? `${produto.nome}, ${precoFmt}, esgotado` : `Pedir ${produto.nome}, ${precoFmt}`);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn-pedir-item';
+      btn.innerHTML = isEsgotado ? 'Esgotado' : (produto.apenas_encomenda ? '📅 Encomendar' : '＋ Pedir');
+      btn.disabled = isEsgotado;
+      const precoFmt = formatarReais(precoAtual(produto));
+      btn.setAttribute('aria-label', isEsgotado ? `${produto.nome}, ${precoFmt}, esgotado` : `Pedir ${produto.nome}, ${precoFmt}`);
 
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          abrirModalCustomizar(produto, btn);
-        });
-
-        if (!card.dataset.keyboardBound) {
-          card.dataset.keyboardBound = 'true';
-          card.addEventListener('keydown', (e) => {
-            if ((e.key === 'Enter' || e.key === ' ') && !isEsgotado) {
-              e.preventDefault();
-              abrirModalCustomizar(produto, card);
-            }
-          });
-        }
-
-        const footer = card.querySelector('.produto-card__footer, .combo-card__footer, .produto-card__body');
-        if (footer) {
-          footer.appendChild(btn);
-        }
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        abrirModalCustomizar(produto, btn);
       });
-    }
 
+      if (!card.dataset.keyboardBound) {
+        card.dataset.keyboardBound = 'true';
+        card.addEventListener('keydown', (e) => {
+          if ((e.key === 'Enter' || e.key === ' ') && !isEsgotado) {
+            e.preventDefault();
+            abrirModalCustomizar(produto, card);
+          }
+        });
+      }
+
+      const footer = card.querySelector('.produto-card__footer, .combo-card__price-wrap, .produto-card__body');
+      if (footer) {
+        footer.appendChild(btn);
+      }
+    });
+  }
+
+  function conectarBotoesProdutos() {
     injetarBotoes();
     const obs = new MutationObserver(injetarBotoes);
     const root = document.getElementById('cardapio-root');
@@ -1169,6 +1694,10 @@
   };
 
   function abrirModalCustomizar(produto, triggerEl) {
+    if (mesaFechada) {
+      cardapioShowToast('A cafeteria está fechada no momento.', 'warning');
+      return;
+    }
     itemSendoCustomizado = produto;
     customizacaoState = {
       quantidade: 1,
@@ -1179,7 +1708,7 @@
 
     // CAF-000069: Registrar visualização de detalhes do produto
     if (window.cafeteriaMenuAnalytics && produto) {
-      window.cafeteriaMenuAnalytics.trackMenuEvent(window.cafeteriaSupabase || window.supabaseClient, {
+      window.cafeteriaMenuAnalytics.trackMenuEvent(window.getSupabase(), {
         canal: isModoMesa ? 'mesa' : (isModoOnline ? 'retirada' : 'vitrine'),
         tipoEvento: 'view_item',
         produtoId: produto.id,
@@ -1214,8 +1743,8 @@
         </div>
       `;
     } else if (window.AlergenicosUtils) {
-      const selos = window.AlergenicosUtils.renderSelosHtml(produto.alergenicos || []);
-      const aviso = window.AlergenicosUtils.renderAvisoContaminacaoHtml(produto.contaminacao_cruzada_aviso);
+      const selos = window.AlergenicosUtils.renderSelosHtml(produto.alergenicos || [], { escapeFn: escapeHtml });
+      const aviso = window.AlergenicosUtils.renderAvisoContaminacaoHtml(produto.contaminacao_cruzada_aviso, { escapeFn: escapeHtml });
       alergHtml = `
         <div id="cust-modal-selos" style="margin-bottom:8px;">${selos}</div>
         <div id="cust-modal-aviso" style="margin-bottom:12px;">${aviso}</div>
@@ -1225,30 +1754,37 @@
     let html = `
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
         <span style="font-size:14px; color:#64748b;">Preço base:</span>
-        <strong style="font-size:18px; color:#1c1008;">R$ ${Number(produto.preco || 0).toFixed(2).replace('.', ',')}</strong>
+        <strong style="font-size:18px; color:#1c1008;">${formatarReais(precoAtual(produto))}</strong>
       </div>
-      <p style="font-size:13px; color:#475569; margin-bottom:12px;">${produto.descricao || ''}</p>
+      <p style="font-size:13px; color:#475569; margin-bottom:12px;">${escapeHtml(produto.descricao || '')}</p>
       ${alergHtml}
     `;
 
     if (produto.tipo_montagem === 'meio_a_meio') {
       const saboresDisponiveis = allProdutos.filter(p => p.categoria_id === produto.categoria_id && p.id !== produto.id && p.disponivel !== false);
+      const opcoes = saboresDisponiveis
+        .map(s => `<option value="${escapeHtml(s.id)}">½ ${escapeHtml(s.nome)} (+ ${formatarReais(metadeDe(s.preco))})</option>`)
+        .join('');
       html += `
         <div style="margin-bottom:16px;">
-          <label style="font-size:13px; font-weight:700; color:#1e293b; display:block; margin-bottom:6px;">Escolha o 1º Sabor (Metade):</label>
-          <select id="cust-sabor-1" class="form-control" style="width:100%; padding:8px; border-radius:8px; border:1px solid #cbd5e1;">
+          <label class="campo-rotulo" for="cust-sabor-1">Escolha o 1º Sabor (Metade) *</label>
+          <select id="cust-sabor-1" class="form-control campo-checkout cust-sabor">
             <option value="">Selecione...</option>
-            ${saboresDisponiveis.map(s => `<option value="${s.id}">½ ${s.nome} (+ R$ ${(s.preco * 0.5).toFixed(2)})</option>`).join('')}
+            ${opcoes}
           </select>
 
-          <label style="font-size:13px; font-weight:700; color:#1e293b; display:block; margin-top:10px; margin-bottom:6px;">Escolha o 2º Sabor (Metade):</label>
-          <select id="cust-sabor-2" class="form-control" style="width:100%; padding:8px; border-radius:8px; border:1px solid #cbd5e1;">
+          <label class="campo-rotulo" for="cust-sabor-2">Escolha o 2º Sabor (Metade) *</label>
+          <select id="cust-sabor-2" class="form-control campo-checkout cust-sabor">
             <option value="">Selecione...</option>
-            ${saboresDisponiveis.map(s => `<option value="${s.id}">½ ${s.nome} (+ R$ ${(s.preco * 0.5).toFixed(2)})</option>`).join('')}
+            ${opcoes}
           </select>
         </div>
       `;
     }
+
+    seletorOpcoes = null;
+    const grupos = gruposDe(produto);
+    if (grupos.length > 0) html += '<div id="cust-opcoes"></div>';
 
     if (adicionaisDisponiveis.length > 0) {
       html += `
@@ -1258,8 +1794,8 @@
             ${adicionaisDisponiveis.map(a => `
               <label class="adicional-item-label">
                 <span style="font-size:13px; font-weight:600; color:#334155;">
-                  <input type="checkbox" value="${a.id}" data-preco="${a.preco}" class="cust-check-adic" />
-                  &nbsp; ${a.nome}
+                  <input type="checkbox" value="${escapeHtml(a.id)}" data-preco="${escapeHtml(a.preco)}" class="cust-check-adic" />
+                  &nbsp; ${escapeHtml(a.nome)}
                 </span>
                 <span style="font-size:13px; font-weight:700; color:#c59b27;">+ R$ ${Number(a.preco).toFixed(2).replace('.', ',')}</span>
               </label>
@@ -1269,15 +1805,22 @@
       `;
     }
 
+    if (grupos.length > 0) {
+      html += '<button type="button" class="btn-salvar-favorita" id="btn-cust-favoritar">⭐ Salvar como minha favorita</button>';
+    }
+
     html += `
       <div style="margin-bottom:10px;">
-        <label for="cust-obs" style="font-size:13px; font-weight:700; color:#1e293b; display:block; margin-bottom:4px;">Observações para o preparo:</label>
-        <textarea id="cust-obs" class="form-control" placeholder="Ex: Sem açúcar, leite vegetal, gelo à parte..." style="width:100%; height:60px; padding:8px; font-size:13px; border-radius:8px; border:1px solid #cbd5e1;"></textarea>
+        <label for="cust-obs" class="campo-rotulo">Observações para o preparo:</label>
+        <textarea id="cust-obs" class="form-control campo-checkout" placeholder="Ex: Sem açúcar, leite vegetal, gelo à parte..." style="height:60px;"></textarea>
       </div>
     `;
 
     body.innerHTML = html;
 
+    body.querySelectorAll('.cust-sabor').forEach(sel => {
+      sel.addEventListener('change', recalcularPrecoBotaoCustomizar);
+    });
     body.querySelectorAll('.cust-check-adic').forEach(chk => {
       chk.addEventListener('change', recalcularPrecoBotaoCustomizar);
     });
@@ -1289,13 +1832,40 @@
       });
     }
 
+    montarOpcoesDoModal(grupos);
+    document.getElementById('btn-cust-favoritar')?.addEventListener('click', salvarFavoritaDoModal);
     recalcularPrecoBotaoCustomizar();
     gerenciarAberturaModal(modal, triggerEl, () => fecharModalCustomizar());
+
+    // Disponibilidade das opções conferida na abertura (CA13)
+    if (grupos.length > 0) {
+      const antes = JSON.stringify(grupos);
+      recarregarGruposOpcoes(produto.id).then(() => {
+        if (itemSendoCustomizado !== produto) return;
+        const atuais = gruposDe(produto);
+        if (JSON.stringify(atuais) === antes) return;
+        const escolhidas = seletorOpcoes?.estado().opcoes || [];
+        const validas = window.OpcoesProduto.conferirOpcoes(atuais, escolhidas.map((o) => o.id)).ids;
+        montarOpcoesDoModal(atuais, validas);
+        recalcularPrecoBotaoCustomizar();
+      });
+    }
+  }
+
+  function montarOpcoesDoModal(grupos, selecao = null) {
+    const container = document.getElementById('cust-opcoes');
+    if (!container || !window.OpcoesProduto) return;
+    seletorOpcoes = window.OpcoesProduto.montarSeletor(container, {
+      grupos,
+      selecao,
+      escapeFn: escapeHtml,
+      onChange: recalcularPrecoBotaoCustomizar
+    });
   }
 
   function recalcularPrecoBotaoCustomizar() {
     if (!itemSendoCustomizado) return;
-    let base = Number(itemSendoCustomizado.preco || 0);
+    let base = precoAtual(itemSendoCustomizado);
 
     const s1 = document.getElementById('cust-sabor-1')?.value;
     const s2 = document.getElementById('cust-sabor-2')?.value;
@@ -1303,11 +1873,11 @@
       base = 0;
       if (s1) {
         const prodS1 = allProdutos.find(p => p.id === s1);
-        if (prodS1) base += Number(prodS1.preco) * 0.5;
+        if (prodS1) base += metadeDe(prodS1.preco);
       }
       if (s2) {
         const prodS2 = allProdutos.find(p => p.id === s2);
-        if (prodS2) base += Number(prodS2.preco) * 0.5;
+        if (prodS2) base += metadeDe(prodS2.preco);
       }
     }
 
@@ -1316,7 +1886,8 @@
       adicionaisTotal += Number(chk.dataset.preco || 0);
     });
 
-    const unitario = base + adicionaisTotal;
+    const opcoes = seletorOpcoes?.estado();
+    const unitario = base + adicionaisTotal + (opcoes?.acrescimoCents || 0) / 100;
     const total = unitario * customizacaoState.quantidade;
 
     // Recalcula alergênicos combinados se adicionais forem marcados (CAF-000152 CA07)
@@ -1329,13 +1900,16 @@
       const combinados = window.AlergenicosUtils.calcularAlergenicosCombinados(itemSendoCustomizado.alergenicos || [], selecionados);
       const selosEl = document.getElementById('cust-modal-selos');
       if (selosEl) {
-        selosEl.innerHTML = window.AlergenicosUtils.renderSelosHtml(combinados);
+        selosEl.innerHTML = window.AlergenicosUtils.renderSelosHtml(combinados, { escapeFn: escapeHtml });
       }
     }
 
     const btn = document.getElementById('btn-cust-adicionar');
     if (btn) {
-      btn.textContent = `Adicionar • R$ ${total.toFixed(2).replace('.', ',')}`;
+      btn.disabled = Boolean(opcoes?.pendente);
+      btn.textContent = opcoes?.pendente
+        ? `Escolha: ${opcoes.pendente} • R$ ${total.toFixed(2).replace('.', ',')}`
+        : `Adicionar • R$ ${total.toFixed(2).replace('.', ',')}`;
     }
   }
 
@@ -1362,16 +1936,25 @@
 
     let sabores = [];
     if (itemSendoCustomizado.tipo_montagem === 'meio_a_meio') {
-      const s1 = document.getElementById('cust-sabor-1')?.value;
-      const s2 = document.getElementById('cust-sabor-2')?.value;
-      if (!s1 || !s2) {
-        cardapioShowToast('Por favor, selecione os dois sabores para a montagem meio a meio.', 'warning');
+      const selects = ['cust-sabor-1', 'cust-sabor-2'].map((id) => document.getElementById(id));
+      const vazios = selects.filter((sel) => sel && !sel.value);
+      if (vazios.length > 0 || selects.some((sel) => !sel)) {
+        vazios.forEach((sel) => marcarErroCampo(sel, 'Escolha este sabor para montar o meio a meio.', () => Boolean(sel.value)));
+        focarCampo(vazios[0]);
+        anunciarCardapioA11y('Selecione os dois sabores para a montagem meio a meio.', true);
         return;
       }
-      sabores = [
-        { lado: '1', produto_id: s1 },
-        { lado: '2', produto_id: s2 }
-      ];
+      sabores = selects.map((sel, i) => ({
+        lado: String(i + 1),
+        produto_id: sel.value,
+        nome: allProdutos.find((p) => String(p.id) === String(sel.value))?.nome || ''
+      }));
+    }
+
+    const escolhaOpcoes = seletorOpcoes?.estado();
+    if (escolhaOpcoes?.pendente) {
+      anunciarCardapioA11y(`Escolha ${escolhaOpcoes.pendente} para continuar.`, true);
+      return;
     }
 
     const adicionais = [];
@@ -1379,12 +1962,12 @@
       adicionais.push(chk.value);
     });
 
-    let precoBase = Number(itemSendoCustomizado.preco || 0);
+    let precoBase = precoAtual(itemSendoCustomizado);
     if (itemSendoCustomizado.tipo_montagem === 'meio_a_meio') {
       precoBase = 0;
       sabores.forEach(sb => {
-        const p = allProdutos.find(x => x.id === sb.produto_id);
-        if (p) precoBase += Number(p.preco) * 0.5;
+        const p = allProdutos.find(x => String(x.id) === String(sb.produto_id));
+        if (p) precoBase += metadeDe(p.preco);
       });
     }
 
@@ -1393,6 +1976,7 @@
       const a = allAdicionais.find(x => x.id === adicId);
       if (a) precoUnitario += Number(a.preco || 0);
     });
+    precoUnitario += (escolhaOpcoes?.acrescimoCents || 0) / 100;
 
     carrinho.push({
       produto_id: itemSendoCustomizado.id,
@@ -1402,12 +1986,13 @@
       preco_unitario: precoUnitario,
       adicionais: adicionais,
       sabores: sabores,
+      ...(escolhaOpcoes?.opcoes.length ? { opcoes: escolhaOpcoes.opcoes } : {}),
       observacoes: customizacaoState.observacoes
     });
 
     // CAF-000069: Registrar adição à sacola / carrinho
     if (window.cafeteriaMenuAnalytics && itemSendoCustomizado) {
-      window.cafeteriaMenuAnalytics.trackMenuEvent(window.cafeteriaSupabase || window.supabaseClient, {
+      window.cafeteriaMenuAnalytics.trackMenuEvent(window.getSupabase(), {
         canal: isModoMesa ? 'mesa' : (isModoOnline ? 'retirada' : 'vitrine'),
         tipoEvento: 'add_to_cart',
         produtoId: itemSendoCustomizado.id,
@@ -1425,6 +2010,7 @@
     const modal = document.getElementById('modal-customizar-item');
     if (modal) gerenciarFechamentoModal(modal);
     itemSendoCustomizado = null;
+    seletorOpcoes = null;
   }
 
   function atualizarBarraCarrinho() {
@@ -1444,8 +2030,12 @@
         btnAbrir.setAttribute('aria-label', `${isModoMesa ? 'Ver Pedido' : 'Finalizar Retirada'}, ${totalItens} ${totalItens === 1 ? 'item' : 'itens'}, total R$ ${totalValor.toFixed(2).replace('.', ',')}`);
       }
       barra.classList.remove('hidden');
+      document.body.classList.add('tem-barra-carrinho');
+      document.documentElement.style.setProperty('--altura-barra-carrinho', `${barra.offsetHeight || 80}px`);
     } else {
       barra.classList.add('hidden');
+      document.body.classList.remove('tem-barra-carrinho');
+      document.documentElement.style.removeProperty('--altura-barra-carrinho');
     }
   }
 
@@ -1483,38 +2073,175 @@
       if (descRow) descRow.style.display = 'none';
       totalLbl.textContent = `R$ ${subtotal.toFixed(2).replace('.', ',')}`;
     }
+    atualizarBotaoEnviar();
+  }
+
+  function atualizarBotaoEnviar() {
+    const btn = document.getElementById('btn-enviar-pedido-cliente');
+    if (!btn) return;
+    const rotulo = isModoMesa ? '🚀 Enviar Pedido para o Atendente' : '🛍️ Confirmar Pedido para Retirada';
+    const total = document.getElementById('carrinho-modal-total-lbl')?.textContent;
+    btn.textContent = enviandoPedido ? 'Enviando Pedido...' : (carrinho.length && total ? `${rotulo} • ${total}` : rotulo);
+    btn.disabled = enviandoPedido || mesaFechada || carrinho.some((it) => it.indisponivel);
+    if (btn.disabled && !enviandoPedido) btn.setAttribute('aria-describedby', 'aviso-carrinho-conferencia');
+    else btn.removeAttribute('aria-describedby');
+  }
+
+  function horarioIntervalo() {
+    if (!espetaculoHojeConfig) return '';
+    return window.theaterMode?.getTheaterIntervalInfo(espetaculoHojeConfig).horario
+      || espetaculoHojeConfig.espetaculo_horario_intervalo || '';
+  }
+
+  function definirReservaIntervalo(ativa) {
+    reservandoParaIntervalo = Boolean(ativa);
+    window.__cafeteriaReservandoIntervalo = reservandoParaIntervalo;
+    window.reavaliarCardapioFaixas?.();
+  }
+
+  // O servidor só grava o horário do intervalo em pedido agendado (mínimo de 10 minutos à frente)
+  function retiradaDoIntervalo() {
+    const [h, m] = horarioIntervalo().split(':');
+    const dia = window.datasSP?.hojeSP ? window.datasSP.hojeSP() : new Date().toISOString().slice(0, 10);
+    const quando = new Date(`${dia}T${String(h).padStart(2, '0')}:${m}:00-03:00`);
+    if (Number.isNaN(quando.getTime()) || quando.getTime() - Date.now() < 11 * 60 * 1000) return null;
+    return quando.toISOString();
+  }
+
+  function renderizarReserva() {
+    const box = document.getElementById('box-reserva-intervalo');
+    if (!box) return;
+    box.classList.toggle('hidden', !reservandoParaIntervalo);
+    document.getElementById('bloco-modo-retirada')?.classList.toggle('hidden', reservandoParaIntervalo);
+    if (reservandoParaIntervalo) {
+      const hora = horarioIntervalo();
+      document.getElementById('reserva-intervalo-texto').textContent = hora
+        ? `🎭 Reserva para o intervalo das ${hora}`
+        : '🎭 Reserva para o intervalo';
+    }
+  }
+
+  function renderizarAvisoCarrinho() {
+    const aviso = document.getElementById('aviso-carrinho-conferencia');
+    if (!aviso) return;
+    const linhas = [];
+    const indisponiveis = carrinho.filter((it) => it.indisponivel).map((it) => it.nome);
+    const alterados = carrinho.filter((it) => it.preco_anterior !== undefined).map((it) => it.nome);
+    if (mesaFechada) linhas.push('A cafeteria está fechada no momento. O pedido não pode ser enviado agora.');
+    if (indisponiveis.length) linhas.push(`Indisponível: ${indisponiveis.join(', ')}. Remova para enviar o pedido.`);
+    if (alterados.length) linhas.push(`O preço mudou: ${alterados.join(', ')}. Confira o novo total antes de enviar.`);
+    aviso.textContent = linhas.join(' ');
+    aviso.classList.toggle('hidden', linhas.length === 0);
+  }
+
+  function renderizarCarrinho() {
+    const lista = document.getElementById('carrinho-itens-lista');
+    const totalLbl = document.getElementById('carrinho-modal-total-lbl');
+    if (!lista) return;
+
+    renderizarReserva();
+    renderizarAvisoCarrinho();
+
+    if (carrinho.length === 0) {
+      lista.innerHTML = '<p style="text-align:center; color:#64748b; padding:20px;">Seu pedido está vazio.</p>';
+      if (totalLbl) totalLbl.textContent = 'R$ 0,00';
+      const descRow = document.getElementById('carrinho-desconto-row');
+      if (descRow) descRow.style.display = 'none';
+      cupomAplicado = null;
+      renderizarSugestoesCarrinhoModal();
+      atualizarBotaoEnviar();
+      return;
+    }
+
+    lista.innerHTML = carrinho.map((it, idx) => {
+      const nome = escapeHtml(it.nome);
+      const sabores = (it.sabores || [])
+        .map((s) => `½ ${s.nome || allProdutos.find((p) => String(p.id) === String(s.produto_id))?.nome || 'sabor'}`)
+        .join(' + ');
+      const adicionais = (it.adicionais || [])
+        .map((id) => allAdicionais.find((x) => String(x.id) === String(id))?.nome || 'adicional indisponível')
+        .join(', ');
+
+      return `
+        <div class="carrinho-item-row${it.indisponivel ? ' carrinho-item-row--indisponivel' : ''}">
+          <div class="carrinho-item-info">
+            <h4>${it.quantidade}x ${nome}</h4>
+            ${sabores ? `<p class="carrinho-item-detalhes">${escapeHtml(sabores)}</p>` : ''}
+            ${(it.opcoes || []).length ? `<p class="carrinho-item-detalhes">${escapeHtml(it.opcoes.map((o) => o.nome).join(' · '))}</p>` : ''}
+            ${adicionais ? `<p class="carrinho-item-detalhes">+ ${escapeHtml(adicionais)}</p>` : ''}
+            ${it.observacoes ? `<p class="carrinho-item-detalhes" style="font-style:italic;">Obs: ${escapeHtml(it.observacoes)}</p>` : ''}
+            ${it.preco_anterior !== undefined ? `<p class="carrinho-item-alerta">Preço atualizado: de ${formatarReais(it.preco_anterior)} para ${formatarReais(it.preco_unitario)}</p>` : ''}
+            ${it.indisponivel ? `<p class="carrinho-item-alerta">${escapeHtml(it.indisponivel)}</p>` : ''}
+          </div>
+          <div class="carrinho-item-acoes">
+            <strong style="font-size:14px; color:#1c1008;">${formatarReais(it.quantidade * it.preco_unitario)}</strong>
+            ${it.indisponivel ? '' : `
+              <div class="qty-control">
+                <button type="button" data-qtd="-1" data-idx="${idx}" aria-label="Diminuir quantidade de ${nome}" ${it.quantidade <= 1 ? 'disabled' : ''}>−</button>
+                <span>${it.quantidade}</span>
+                <button type="button" data-qtd="1" data-idx="${idx}" aria-label="Aumentar quantidade de ${nome}" ${it.quantidade >= LIMITE_QUANTIDADE ? 'disabled' : ''}>+</button>
+              </div>`}
+            <button type="button" class="btn-remover-item-carrinho" data-idx="${idx}" aria-label="Remover ${nome}">✕ Remover</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    lista.querySelectorAll('button[data-qtd]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const { idx, qtd } = btn.dataset;
+        const item = carrinho[Number(idx)];
+        if (!item) return;
+        item.quantidade = limitarQuantidade(item.quantidade + Number(qtd));
+        salvarCarrinhoCache();
+        renderizarCarrinho();
+        anunciarCardapioA11y(`${item.nome}: quantidade ${item.quantidade}.`);
+        const mesmo = lista.querySelector(`button[data-idx="${idx}"][data-qtd="${qtd}"]:not([disabled])`)
+          || lista.querySelector(`button[data-idx="${idx}"][data-qtd]:not([disabled])`);
+        mesmo?.focus();
+      });
+    });
+
+    lista.querySelectorAll('.btn-remover-item-carrinho').forEach(btn => {
+      btn.addEventListener('click', () => {
+        carrinho.splice(Number(btn.dataset.idx), 1);
+        salvarCarrinhoCache();
+        anunciarCardapioA11y('Item removido do pedido.');
+        renderizarCarrinho();
+        if (isModoOnline) atualizarModoRetiradaUI();
+        document.getElementById('modal-carrinho-close')?.focus();
+      });
+    });
+
+    atualizarTotaisCarrinhoCliente();
+    renderizarSugestoesCarrinhoModal();
   }
 
   function abrirModalCarrinho(triggerEl) {
     const modal = document.getElementById('modal-carrinho-cliente');
     const lista = document.getElementById('carrinho-itens-lista');
-    const totalLbl = document.getElementById('carrinho-modal-total-lbl');
     if (!modal || !lista) return;
+    const jaAberto = !modal.classList.contains('hidden');
 
     // CAF-000069: Registrar início de checkout / abertura do carrinho
-    if (window.cafeteriaMenuAnalytics && carrinho.length > 0) {
-      window.cafeteriaMenuAnalytics.trackMenuEvent(window.cafeteriaSupabase || window.supabaseClient, {
+    if (window.cafeteriaMenuAnalytics && carrinho.length > 0 && !jaAberto) {
+      window.cafeteriaMenuAnalytics.trackMenuEvent(window.getSupabase(), {
         canal: isModoMesa ? 'mesa' : (isModoOnline ? 'retirada' : 'vitrine'),
         tipoEvento: 'begin_checkout'
       });
     }
 
-    if (carrinho.length === 0) {
-      lista.innerHTML = '<p style="text-align:center; color:#64748b; padding:20px;">Seu pedido está vazio.</p>';
-      totalLbl.textContent = 'R$ 0,00';
-      const descRow = document.getElementById('carrinho-desconto-row');
-      if (descRow) descRow.style.display = 'none';
-      cupomAplicado = null;
-      gerenciarAberturaModal(modal, triggerEl, () => fecharModalCarrinho());
-      return;
-    }
+    if (!jaAberto) ultimaExibicaoSugestoes = '';
+    renderizarCarrinho();
+    if (!jaAberto) gerenciarAberturaModal(modal, triggerEl, () => fecharModalCarrinho());
+    if (carrinho.length === 0) return;
 
-    atualizarTotaisCarrinhoCliente();
+    conferirCarrinho().then(() => renderizarCarrinho());
 
     if (window.cafeteriaCashback) {
       (async () => {
         try {
-          const sb = window.cafeteriaSupabase || window.supabaseClient;
+          const sb = window.getSupabase();
           const config = await (window.cafeteriaCashback.loadCashbackConfig
             ? window.cafeteriaCashback.loadCashbackConfig(sb)
             : Promise.resolve(null));
@@ -1538,44 +2265,9 @@
       })();
     }
 
-    lista.innerHTML = carrinho.map((it, idx) => {
-      const nomesAdic = (it.adicionais || []).map(id => {
-        const a = allAdicionais.find(x => x.id === id);
-        return a ? a.nome : id;
-      }).join(', ');
-
-      return `
-        <div class="carrinho-item-row">
-          <div class="carrinho-item-info">
-            <h4>${it.quantidade}x ${escapeHtml(it.nome)}</h4>
-            ${nomesAdic ? `<p class="carrinho-item-detalhes">+ ${escapeHtml(nomesAdic)}</p>` : ''}
-            ${it.observacoes ? `<p class="carrinho-item-detalhes" style="font-style:italic;">Obs: ${escapeHtml(it.observacoes)}</p>` : ''}
-          </div>
-          <div class="carrinho-item-acoes">
-            <strong style="font-size:14px; color:#1c1008;">R$ ${(it.quantidade * it.preco_unitario).toFixed(2).replace('.', ',')}</strong>
-            <button type="button" class="btn-remover-item-carrinho" data-idx="${idx}" style="background:none; border:none; color:#dc2626; font-size:12px; cursor:pointer; padding:2px;">✕ Remover</button>
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    lista.querySelectorAll('.btn-remover-item-carrinho').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.dataset.idx);
-        carrinho.splice(idx, 1);
-        salvarCarrinhoCache();
-        anunciarCardapioA11y('Item removido do pedido.');
-        abrirModalCarrinho();
-      });
-    });
-
-    renderizarSugestoesCarrinhoModal();
-
     if (isModoOnline) {
       atualizarModoRetiradaUI();
     }
-
-    gerenciarAberturaModal(modal, triggerEl, () => fecharModalCarrinho());
   }
 
   function fecharModalCarrinho() {
@@ -1636,7 +2328,7 @@
           </div>
           <div class="bloco-sugestoes-carrinho__lista">
             ${res.itens.map(p => {
-              const imgUrl = p.imagem_data || p.imagem;
+              const imgUrl = window.cafeteriaUrl?.imagem(p.imagem_data || p.imagem);
               const precoFmt = `R$ ${Number(p.preco || 0).toFixed(2).replace('.', ',')}`;
               return `
                 <div class="sugestao-carrinho-item">
@@ -1685,7 +2377,7 @@
         carrinho.push({
           produto_id: combo.id,
           nome: combo.nome,
-          preco_unitario: Number(combo.preco || 0),
+          preco_unitario: precoAtual(combo),
           quantidade: 1,
           adicionais: [],
           observacoes: 'Upgrade para combo'
@@ -1715,11 +2407,17 @@
         const pId = btn.getAttribute('data-prod-id');
         const rId = btn.getAttribute('data-regra-id');
         const prod = allProdutos.find(p => String(p.id) === String(pId));
-        if (prod) {
+        if (prod && (prod.tipo_montagem === 'meio_a_meio' || exigeEscolha(prod))) {
+          // CAF-000168: meio a meio só entra no carrinho com os 2 sabores escolhidos
+          // CAF-000143: o mesmo para produto com grupo obrigatório
+          fecharModalCarrinho();
+          abrirModalCustomizar(prod, document.getElementById('btn-abrir-carrinho'));
+          window.SugestoesUtils?.registrarEventoAceite?.(canal, prod.id, rId || null);
+        } else if (prod) {
           carrinho.push({
             produto_id: prod.id,
             nome: prod.nome,
-            preco_unitario: Number(prod.preco || 0),
+            preco_unitario: precoAtual(prod),
             quantidade: 1,
             adicionais: [],
             observacoes: ''
@@ -1733,82 +2431,109 @@
       });
     });
 
-    if (res.itens && res.itens.length > 0) {
+    // O carrinho é redesenhado a cada ajuste: conta a exibição só quando as sugestões mudam
+    const exibidas = (res.itens || []).map((p) => p.id).join(',');
+    if (exibidas && exibidas !== ultimaExibicaoSugestoes) {
+      ultimaExibicaoSugestoes = exibidas;
       window.SugestoesUtils?.registrarEventoExibicao?.(canal, res.itens, res.regraId);
     }
   }
 
-  function verificarViradaDeFaixaNoCarrinho() {
-    if (!window.FaixasHorario || typeof window.FaixasHorario.validarCarrinhoNaVirada !== 'function') {
-      return { valido: true, itensIndisponiveis: [], itensValidos: carrinho };
+  // CAF-000169 (RF06): erro junto ao campo, mantido até a correção
+  function marcarErroCampo(campo, mensagem, valido) {
+    if (!campo) return;
+    let erro = document.getElementById(`${campo.id}-erro`);
+    if (!erro) {
+      erro = document.createElement('p');
+      erro.id = `${campo.id}-erro`;
+      erro.className = 'campo-erro';
+      campo.insertAdjacentElement('afterend', erro);
     }
-    const agora = new Date();
-    const inicioCart = carrinhoIniciadoEm ? new Date(carrinhoIniciadoEm) : null;
-    const dentroTolerancia = inicioCart && (agora - inicioCart) <= (2 * 60 * 1000) && inicioCart <= agora;
-    const momentoEval = dentroTolerancia ? inicioCart : agora;
-
-    return window.FaixasHorario.validarCarrinhoNaVirada(carrinho, allCategorias, allProdutos, {
-      faixas: allFaixasHorario,
-      precosFaixa: allPrecosFaixa,
-      momento: momentoEval,
-      espetaculoConfig: espetaculoHojeConfig,
-      isIntervalo: Boolean(reservandoParaIntervalo),
-      canal: isModoOnline ? 'online' : 'cliente_qr'
-    });
+    erro.textContent = mensagem;
+    campo.setAttribute('aria-invalid', 'true');
+    campo.setAttribute('aria-describedby', erro.id);
+    campo._validar = valido;
+    if (!campo._ouvindoErro) {
+      campo._ouvindoErro = true;
+      const revalidar = () => {
+        if (campo._validar?.()) {
+          document.getElementById(`${campo.id}-erro`)?.remove();
+          campo.removeAttribute('aria-invalid');
+          campo.removeAttribute('aria-describedby');
+        }
+      };
+      campo.addEventListener('input', revalidar);
+      campo.addEventListener('change', revalidar);
+    }
   }
 
-  function exibirAvisoItensForaFaixa(itensIndisponiveis) {
-    const nomes = itensIndisponiveis.map(i => i.nome).join(', ');
-    cardapioShowToast(`Alguns itens não estão mais disponíveis neste horário: ${nomes}.`, 'warning');
+  function focarCampo(campo) {
+    if (!campo) return;
+    campo.focus();
+    campo.scrollIntoView?.({ block: 'center' });
+  }
 
-    const modalCart = document.getElementById('modal-carrinho-cliente') || document.getElementById('cart-modal-body')?.parentElement;
-    let aviso = document.getElementById('aviso-virada-faixa-carrinho');
-    if (!aviso && modalCart) {
-      aviso = document.createElement('div');
-      aviso.id = 'aviso-virada-faixa-carrinho';
-      aviso.setAttribute('role', 'alert');
-      aviso.style.cssText = 'background:#fef3c7;border:1px solid #f59e0b;color:#78350f;padding:12px;border-radius:10px;margin:10px 0;font-size:13px;';
-      const target = document.getElementById('cart-modal-body') || modalCart;
-      target.prepend(aviso);
+  function validarCheckout() {
+    const nome = document.getElementById('input-cliente-nome');
+    const tel = document.getElementById('input-cliente-telefone');
+    const regras = [[nome, 'Informe seu nome para identificação do pedido.', () => Boolean(nome.value.trim())]];
+    if (isModoOnline) {
+      regras.push([tel, 'Informe um WhatsApp válido com DDD (ex: 51 99999-9999).', () => {
+        const digitos = tel.value.replace(/\D/g, '');
+        return digitos.length >= 10 && digitos.length <= 13;
+      }]);
+      const agendado = document.querySelector('input[name="modo_retirada_radio"]:checked')?.value === 'agendado';
+      if (agendado && !reservandoParaIntervalo) {
+        const data = document.getElementById('input-retirada-data');
+        const hora = document.getElementById('select-retirada-hora');
+        regras.push([data, 'Escolha a data da retirada.', () => Boolean(data.value)]);
+        regras.push([hora, 'Escolha uma janela de horário disponível.', () => Boolean(hora.value)]);
+      }
     }
-    if (aviso) {
-      const idsRemover = new Set(itensIndisponiveis.map(i => String(i.produto_id)));
-      aviso.innerHTML = `
-        <div style="font-weight:700;margin-bottom:6px;">⏰ Horário encerrado para: ${nomes}</div>
-        <button type="button" id="btn-remover-indisponiveis-faixa" style="background:#b45309;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;">
-          Remover itens indisponíveis
-        </button>
-      `;
-      aviso.querySelector('#btn-remover-indisponiveis-faixa')?.addEventListener('click', () => {
-        carrinho = carrinho.filter(it => !idsRemover.has(String(it.produto_id)));
-        salvarCarrinhoCache();
-        aviso.remove();
-        if (typeof abrirModalCarrinho === 'function') abrirModalCarrinho();
-      });
-    }
+
+    const invalidas = regras.filter(([campo, , valido]) => campo && !valido());
+    invalidas.forEach(([campo, mensagem, valido]) => marcarErroCampo(campo, mensagem, valido));
+    if (invalidas.length === 0) return true;
+    focarCampo(invalidas[0][0]);
+    anunciarCardapioA11y(invalidas[0][1], true);
+    return false;
   }
 
   async function enviarPedidoFinal() {
+    if (enviandoPedido) return;
     if (carrinho.length === 0) {
       cardapioShowToast('Adicione pelo menos um item ao pedido antes de enviar.', 'warning');
       return;
     }
-
-    const validacaoFaixa = verificarViradaDeFaixaNoCarrinho();
-    if (!validacaoFaixa.valido) {
-      exibirAvisoItensForaFaixa(validacaoFaixa.itensIndisponiveis);
+    if (mesaFechada) {
+      cardapioShowToast('A cafeteria está fechada no momento.', 'warning');
       return;
     }
+    if (!validarCheckout()) return;
 
+    enviandoPedido = true;
+    atualizarBotaoEnviar();
+    try {
+      const conferencia = await conferirCarrinho();
+      if (conferencia.bloqueado || conferencia.precosAlterados.length > 0) {
+        enviandoPedido = false;
+        renderizarCarrinho();
+        const aviso = document.getElementById('aviso-carrinho-conferencia');
+        aviso?.scrollIntoView?.({ block: 'center' });
+        anunciarCardapioA11y(aviso?.textContent || 'Confira o pedido antes de enviar.', true);
+        return;
+      }
+      await transmitirPedido();
+    } finally {
+      enviandoPedido = false;
+      atualizarBotaoEnviar();
+    }
+  }
+
+  async function transmitirPedido() {
     const nomeInput = document.getElementById('input-cliente-nome');
     const obsInput = document.getElementById('input-cliente-obs');
     const clienteNome = (nomeInput?.value || '').trim();
-
-    if (!clienteNome) {
-      cardapioShowToast('Por favor, informe seu nome para identificação do pedido.', 'warning');
-      nomeInput?.focus();
-      return;
-    }
 
     localStorage.setItem('cafeteria_cliente_nome', clienteNome);
 
@@ -1816,39 +2541,28 @@
       produto_id: it.produto_id,
       quantidade: it.quantidade,
       adicionais: it.adicionais || [],
-      sabores: it.sabores || [],
+      sabores: (it.sabores || []).map(({ lado, produto_id }) => ({ lado, produto_id })),
+      ...((it.opcoes || []).length ? { opcoes: it.opcoes.map((o) => o.id) } : {}),
       observacoes: it.observacoes || ''
     }));
 
     const idempotencyKey = crypto.randomUUID ? crypto.randomUUID() : (Math.random().toString(36).slice(2) + Date.now());
-    const btnEnviar = document.getElementById('btn-enviar-pedido-cliente');
 
     if (isModoOnline) {
-      const telInput = document.getElementById('input-cliente-telefone');
-      const telVal = (telInput?.value || '').trim();
-      const digits = telVal.replace(/\D/g, '');
-      if (digits.length < 10 || digits.length > 13) {
-        cardapioShowToast('Por favor, informe um número de WhatsApp válido com DDD (ex: 51 99999-9999).', 'warning');
-        telInput?.focus();
-        return;
-      }
+      const telVal = (document.getElementById('input-cliente-telefone')?.value || '').trim();
       localStorage.setItem('cafeteria_cliente_telefone', telVal);
 
-      const modoRetirada = document.querySelector('input[name="modo_retirada_radio"]:checked')?.value || 'imediato';
+      let modoRetirada = document.querySelector('input[name="modo_retirada_radio"]:checked')?.value || 'imediato';
       let retiradaEmIso = null;
 
-      if (modoRetirada === 'agendado') {
+      if (reservandoParaIntervalo) {
+        retiradaEmIso = retiradaDoIntervalo();
+        modoRetirada = retiradaEmIso ? 'agendado' : 'imediato';
+      } else if (modoRetirada === 'agendado') {
         const dataVal = document.getElementById('input-retirada-data')?.value;
         const horaVal = document.getElementById('select-retirada-hora')?.value;
-        if (!dataVal || !horaVal) {
-          cardapioShowToast('Selecione a data e uma janela de horário disponível para o agendamento.', 'warning');
-          return;
-        }
         retiradaEmIso = new Date(`${dataVal}T${horaVal}:00-03:00`).toISOString();
       }
-
-      btnEnviar.disabled = true;
-      btnEnviar.textContent = 'Enviando Pedido...';
 
       try {
         const subtotalOnline = carrinho.reduce((sum, it) => sum + (it.quantidade * it.preco_unitario), 0);
@@ -1888,7 +2602,7 @@
 
         if (res && res.sucesso) {
           if (window.cafeteriaMenuAnalytics) {
-            window.cafeteriaMenuAnalytics.trackMenuEvent(window.cafeteriaSupabase || window.supabaseClient, {
+            window.cafeteriaMenuAnalytics.trackMenuEvent(window.getSupabase(), {
               canal: 'retirada',
               tipoEvento: 'purchase',
               valor: subtotalOnline
@@ -1898,7 +2612,7 @@
           if (cupomAplicado && cupomAplicado.campanha_id && window.couponValidator && res.pedido_id) {
             try {
               await window.couponValidator.registerCouponUsage(
-                window.cafeteriaSupabase || window.supabaseClient,
+                window.getSupabase(),
                 cupomAplicado.campanha_id,
                 res.pedido_id
               );
@@ -1907,9 +2621,8 @@
             }
           }
           cupomAplicado = null;
-          reservandoParaIntervalo = false;
-          activePedidoToken = res.pedido_token;
-          localStorage.setItem('cafeteria_pedido_cliente_token', activePedidoToken);
+          if (reservandoParaIntervalo) definirReservaIntervalo(false);
+          registrarPedidoNovo(res);
           carrinho = [];
           salvarCarrinhoCache();
           fecharModalCarrinho();
@@ -1918,31 +2631,26 @@
           abrirModalTracking();
 
           if (formaPagamentoOnline === 'pix' || res.exigir_pagamento || res.status === 'aguardando_pagamento') {
+            pedidoExibidoId = String(res.pedido_id);
             iniciarFluxoPixOnline({
               pedidoId: res.pedido_id,
               numeroPedido: res.numero_pedido || res.pedido_id,
-              total: Number(res.total || subtotalOnline)
+              total: Number(res.total || subtotalOnline),
+              exigido: Boolean(res.exigir_pagamento || res.status === 'aguardando_pagamento')
             });
           }
         } else {
-          cardapioShowToast('Erro ao enviar pedido: ' + (res?.mensagem || 'Tente novamente'), 'error');
-          anunciarCardapioA11y('Erro ao enviar pedido: ' + (res?.mensagem || 'Tente novamente'), true);
+          const falha = 'Erro ao enviar pedido: ' + mensagemAmigavel(res?.mensagem);
+          cardapioShowToast(falha, 'error');
+          anunciarCardapioA11y(falha, true);
         }
       } catch (err) {
-        console.error('Erro ao enviar pedido online:', err);
-        cardapioShowToast('Não foi possível enviar seu pedido: ' + (err.message || 'Verifique os dados informados'), 'error');
-        anunciarCardapioA11y('Não foi possível enviar seu pedido: ' + (err.message || 'Verifique os dados informados'), true);
-      } finally {
-        btnEnviar.disabled = false;
-        btnEnviar.textContent = '🛍️ Confirmar Pedido para Retirada';
+        await tratarFalhaEnvio(err);
       }
       return;
     }
 
     // Modo Mesa (CAF-000037)
-    btnEnviar.disabled = true;
-    btnEnviar.textContent = 'Enviando Pedido...';
-
     try {
       const subtotalMesa = carrinho.reduce((sum, it) => sum + (it.quantidade * it.preco_unitario), 0);
       const filtrosSalvosMesa = (window.AlergenicosUtils && typeof window.AlergenicosUtils.getFiltroAlergiasSalvo === 'function')
@@ -1974,7 +2682,7 @@
 
       if (res && res.sucesso) {
         if (window.cafeteriaMenuAnalytics) {
-          window.cafeteriaMenuAnalytics.trackMenuEvent(window.cafeteriaSupabase || window.supabaseClient, {
+          window.cafeteriaMenuAnalytics.trackMenuEvent(window.getSupabase(), {
             canal: 'mesa',
             tipoEvento: 'purchase',
             valor: subtotalMesa
@@ -1984,7 +2692,7 @@
         if (cupomAplicado && cupomAplicado.campanha_id && window.couponValidator && res.pedido_id) {
           try {
             await window.couponValidator.registerCouponUsage(
-              window.cafeteriaSupabase || window.supabaseClient,
+              window.getSupabase(),
               cupomAplicado.campanha_id,
               res.pedido_id
             );
@@ -1993,9 +2701,8 @@
           }
         }
         cupomAplicado = null;
-        reservandoParaIntervalo = false;
-        activePedidoToken = res.pedido_token;
-        localStorage.setItem('cafeteria_pedido_cliente_token', activePedidoToken);
+        if (reservandoParaIntervalo) definirReservaIntervalo(false);
+        registrarPedidoNovo(res);
         carrinho = [];
         salvarCarrinhoCache();
         fecharModalCarrinho();
@@ -2003,45 +2710,57 @@
         anunciarCardapioA11y('Pedido enviado para a mesa com sucesso! Acompanhe o status nesta tela.', true);
         abrirModalTracking();
       } else {
-        cardapioShowToast('Erro ao enviar pedido: ' + (res?.mensagem || 'Tente novamente'), 'error');
-        anunciarCardapioA11y('Erro ao enviar pedido: ' + (res?.mensagem || 'Tente novamente'), true);
+        const falha = 'Erro ao enviar pedido: ' + mensagemAmigavel(res?.mensagem);
+        cardapioShowToast(falha, 'error');
+        anunciarCardapioA11y(falha, true);
       }
     } catch (err) {
-      console.error('Erro ao enviar pedido:', err);
-      cardapioShowToast('Não foi possível enviar seu pedido: ' + (err.message || 'Verifique sua conexão'), 'error');
-      anunciarCardapioA11y('Não foi possível enviar seu pedido: ' + (err.message || 'Verifique sua conexão'), true);
-    } finally {
-      btnEnviar.disabled = false;
-      btnEnviar.textContent = '🚀 Enviar Pedido para o Atendente';
+      await tratarFalhaEnvio(err);
     }
   }
 
+  async function tratarFalhaEnvio(err) {
+    console.error('Erro ao enviar pedido:', err);
+    const falha = 'Não foi possível enviar seu pedido: ' + mensagemAmigavel(err, 'Verifique os dados informados.');
+    cardapioShowToast(falha, 'error');
+    anunciarCardapioA11y(falha, true);
+    await conferirCarrinho();
+    renderizarCarrinho();
+  }
+
+  // ---------- Pix online (CAF-000123 / CAF-000169 RF01) ----------
   let onlinePixMonitor = null;
   let onlinePixPedidoId = null;
-  let ultimoOnlinePixPayload = null;
 
-  async function iniciarFluxoPixOnline({ pedidoId, numeroPedido, total }) {
-    if (!window.cafeteriaPix) return;
-    const pixBox = document.getElementById('tracking-pix-box');
-    const pixQr = document.getElementById('tracking-pix-qr');
-    const timerEl = document.getElementById('tracking-pix-timer');
-    const statusEl = document.getElementById('tracking-pix-status');
-    const fallbackEl = document.getElementById('tracking-pix-fallback-aviso');
-    const btnRegenerar = document.getElementById('btn-tracking-regenerar-pix');
+  function pararMonitorPix() {
+    onlinePixMonitor?.stop();
+    onlinePixMonitor = null;
+    onlinePixPedidoId = null;
+  }
 
-    if (!pixBox || !pixQr) return;
-    if (onlinePixMonitor) {
-      onlinePixMonitor.stop();
-      onlinePixMonitor = null;
+  function motivoSimplesPix(erro) {
+    const texto = String(erro || '');
+    if (/timeout/i.test(texto)) return 'o serviço de pagamento demorou a responder';
+    if (/chave/i.test(texto)) return 'o Pix online não está configurado no momento';
+    return 'o serviço de pagamento está indisponível no momento';
+  }
+
+  async function iniciarFluxoPixOnline({ pedidoId, numeroPedido, total, exigido = false, forcar = false }) {
+    const chave = String(pedidoId);
+    const atual = pixPorPedido.get(chave);
+    if (atual && !forcar) {
+      atual.exigido = atual.exigido || exigido;
+      renderizarPix(chave);
+      return;
     }
-    onlinePixPedidoId = pedidoId;
-    pixBox.style.display = 'block';
-    if (statusEl) statusEl.textContent = 'Aguardando pagamento...';
-    if (timerEl) timerEl.textContent = '--:--';
-    if (fallbackEl) fallbackEl.style.display = 'none';
-    if (btnRegenerar) btnRegenerar.style.display = 'none';
+    if (onlinePixPedidoId === chave) pararMonitorPix();
+
+    const estado = { pedidoId, numeroPedido, total, exigido: exigido || Boolean(atual?.exigido), estado: 'gerando' };
+    pixPorPedido.set(chave, estado);
+    renderizarPix(chave);
 
     try {
+      if (!window.cafeteriaPix) throw new Error('Pix indisponível');
       const cobranca = await window.cafeteriaPix.criarCobrancaDinamica({
         pedidoId,
         valor: total,
@@ -2050,84 +2769,357 @@
         expiracaoMin: 30,
         timeoutMs: 4500
       });
-
-      if (!cobranca.ok) {
-        pixBox.style.display = 'none';
-        return;
-      }
-
-      ultimoOnlinePixPayload = cobranca.payload;
-      pixQr.innerHTML = window.cafeteriaPix.gerarQrSvg(cobranca.payload, 3, 1);
-
-      if (cobranca.fallback && fallbackEl) {
-        fallbackEl.style.display = 'block';
-      }
-
-      if (cobranca.modo === 'dinamico') {
-        onlinePixMonitor = window.cafeteriaPix.monitorarCobrancaPix({
-          txid: cobranca.txid,
-          pedidoId,
-          expiraEm: cobranca.expiraEm,
-          onTick: ({ restanteSegundos }) => {
-            if (timerEl) {
-              timerEl.textContent = window.cafeteriaPix.formatarContagemRegressiva(restanteSegundos);
-            }
-          },
-          onPago: () => {
-            if (statusEl) statusEl.textContent = 'Pagamento Pix Confirmado com Sucesso! ✅';
-            if (timerEl) timerEl.textContent = '00:00';
-            setTimeout(() => {
-              if (activePedidoToken) consultarStatusAtual(activePedidoToken);
-            }, 1000);
-          },
-          onExpirada: () => {
-            if (statusEl) statusEl.textContent = 'Cobrança Pix Expirada ⚠️';
-            if (btnRegenerar) btnRegenerar.style.display = 'inline-block';
-          }
-        });
-      }
+      if (!cobranca?.ok || !cobranca.payload) throw new Error(cobranca?.erro || 'Cobrança não gerada');
+      estado.cobranca = cobranca;
+      estado.estado = 'pronto';
     } catch (e) {
       console.warn('Erro ao gerar Pix no Pedido Online:', e);
-      pixBox.style.display = 'none';
+      estado.estado = 'falhou';
+      estado.motivo = motivoSimplesPix(e?.message);
+    }
+    renderizarPix(chave);
+  }
+
+  function ocultarPix() {
+    const box = document.getElementById('tracking-pix-box');
+    if (box) box.style.display = 'none';
+    document.getElementById('tracking-pix-falha')?.classList.add('hidden');
+  }
+
+  function renderizarPix(chave) {
+    if (chave !== pedidoExibidoId) return;
+    const estado = pixPorPedido.get(chave);
+    const box = document.getElementById('tracking-pix-box');
+    const qr = document.getElementById('tracking-pix-qr');
+    if (!estado || !box || !qr) return;
+
+    const falha = document.getElementById('tracking-pix-falha');
+    const status = document.getElementById('tracking-pix-status');
+    const timer = document.getElementById('tracking-pix-timer');
+    const fallback = document.getElementById('tracking-pix-fallback-aviso');
+    const copiar = document.getElementById('btn-tracking-copiar-pix');
+    const regenerar = document.getElementById('btn-tracking-regenerar-pix');
+
+    descreverPagamento();
+
+    if (estado.estado === 'falhou') {
+      box.style.display = 'none';
+      falha?.classList.remove('hidden');
+      document.getElementById('tracking-pix-falha-texto').textContent =
+        `Não foi possível gerar a cobrança Pix: ${estado.motivo}. Pague no balcão informando o pedido #${estado.numeroPedido}.`;
+      return;
+    }
+
+    falha?.classList.add('hidden');
+    box.style.display = 'block';
+    fallback.style.display = estado.cobranca?.fallback ? 'block' : 'none';
+    regenerar.style.display = estado.estado === 'expirada' ? 'inline-block' : 'none';
+    copiar.style.display = estado.estado === 'pronto' ? 'inline-block' : 'none';
+
+    if (estado.estado === 'gerando') {
+      qr.textContent = '';
+      timer.textContent = '--:--';
+      status.textContent = 'Gerando cobrança Pix...';
+      return;
+    }
+    if (estado.estado === 'expirada') {
+      qr.textContent = '';
+      timer.textContent = '00:00';
+      status.textContent = 'Cobrança Pix Expirada ⚠️';
+      return;
+    }
+
+    const { cobranca } = estado;
+    const svg = window.cafeteriaPix.gerarQrSvg(cobranca.payload, 3, 1);
+    if (svg) qr.innerHTML = svg;
+    else qr.textContent = 'Não foi possível desenhar o QR Code neste aparelho. Use o botão Copiar Pix.';
+    status.textContent = 'Aguardando pagamento...';
+
+    if (cobranca.modo !== 'dinamico') {
+      timer.textContent = '';
+      return;
+    }
+    if (onlinePixMonitor && onlinePixPedidoId === chave) return;
+
+    pararMonitorPix();
+    onlinePixPedidoId = chave;
+    onlinePixMonitor = window.cafeteriaPix.monitorarCobrancaPix({
+      txid: cobranca.txid,
+      pedidoId: estado.pedidoId,
+      expiraEm: cobranca.expiraEm,
+      onTick: ({ formatado }) => {
+        timer.textContent = formatado;
+      },
+      onPago: () => {
+        status.textContent = 'Pagamento Pix Confirmado com Sucesso! ✅';
+        timer.textContent = '00:00';
+        setTimeout(() => {
+          if (activePedidoToken) consultarStatusAtual(activePedidoToken);
+        }, 1000);
+      },
+      onExpirada: () => {
+        estado.estado = 'expirada';
+        onlinePixMonitor = null;
+        renderizarPix(chave);
+      },
+      onDivergente: () => {
+        status.textContent = 'Valor divergente. Confirme o pagamento no balcão.';
+      }
+    });
+  }
+
+  function descreverPagamento() {
+    const info = infoPorToken.get(activePedidoToken);
+    const desc = document.getElementById('tracking-status-desc');
+    if (!desc || info?.status !== 'aguardando_pagamento') return;
+    const estado = pixPorPedido.get(String(info.id));
+    const numero = info.numero_pedido || info.id;
+    if (!estado || estado.estado === 'falhou') {
+      desc.textContent = `Pague no balcão informando o pedido #${numero} para liberar o preparo.`;
+    } else if (estado.estado === 'gerando') {
+      desc.textContent = 'Gerando a cobrança Pix…';
+    } else if (estado.cobranca?.modo === 'dinamico') {
+      desc.textContent = 'Realize o pagamento via Pix pelo QR Code ou Copia e Cola para liberação imediata na cozinha.';
+    } else {
+      desc.textContent = `Pague pelo QR Code ou Copia e Cola e confirme no balcão informando o pedido #${numero}.`;
     }
   }
 
-  document.getElementById('btn-tracking-copiar-pix')?.addEventListener('click', function () {
-    if (ultimoOnlinePixPayload && window.cafeteriaPix) {
-      window.cafeteriaPix.copiarCodigoPix(ultimoOnlinePixPayload, this);
-    }
-  });
+  function atualizarPixDoPedido(info) {
+    const chave = String(info.id);
+    pedidoExibidoId = chave;
+    const estado = pixPorPedido.get(chave);
 
-  document.getElementById('btn-tracking-regenerar-pix')?.addEventListener('click', () => {
-    if (onlinePixPedidoId) {
-      const totalNum = parseFloat((document.getElementById('tracking-total-lbl')?.textContent || '0').replace(/[^\d,]/g, '').replace(',', '.')) || 0;
-      iniciarFluxoPixOnline({
-        pedidoId: onlinePixPedidoId,
-        numeroPedido: onlinePixPedidoId,
-        total: totalNum
-      });
+    if (info.status_pagamento === 'pago' || info.status === 'cancelado') {
+      ocultarPix();
+      if (estado) {
+        pixPorPedido.delete(chave);
+        if (onlinePixPedidoId === chave) pararMonitorPix();
+        if (info.status_pagamento === 'pago') {
+          const box = document.getElementById('tracking-pix-box');
+          document.getElementById('tracking-pix-status').textContent = 'Pagamento Pix Confirmado! ✅';
+          if (box) box.style.display = 'block';
+          setTimeout(() => { if (pedidoExibidoId === chave && box) box.style.display = 'none'; }, 2500);
+        }
+      }
+      return;
     }
-  });
+
+    if (info.status === 'aguardando_pagamento') {
+      if (info.forma_pagamento !== 'pix') return ocultarPix();
+      iniciarFluxoPixOnline({
+        pedidoId: info.id,
+        numeroPedido: info.numero_pedido || info.id,
+        total: Number(info.total || 0),
+        exigido: true
+      });
+      return;
+    }
+
+    // Saiu de "aguardando pagamento" sem pagar (liberado pela equipe): não anuncia confirmação
+    if (!estado || estado.exigido) {
+      pixPorPedido.delete(chave);
+      if (onlinePixPedidoId === chave) pararMonitorPix();
+      ocultarPix();
+      return;
+    }
+    renderizarPix(chave);
+  }
+
+  // ---------- Acompanhamento (CAF-000169 RF08) ----------
+  function carregarPedidosSalvos() {
+    try {
+      const salvos = JSON.parse(localStorage.getItem(CHAVE_PEDIDOS) || '[]');
+      pedidosRecentes = Array.isArray(salvos) ? salvos.filter((p) => p && p.token) : [];
+    } catch (_) {
+      pedidosRecentes = [];
+    }
+    [localStorage.getItem(CHAVE_PEDIDO_LEGADA), pedidoTokenUrl].forEach((token) => {
+      if (token && !pedidosRecentes.some((p) => p.token === token)) pedidosRecentes.push({ token });
+    });
+    pedidosRecentes = pedidosRecentes.filter((p) => p.token === pedidoTokenUrl
+      || !p.criadoEm || Date.now() - new Date(p.criadoEm).getTime() <= VALIDADE_PEDIDO_MS);
+    salvarPedidos();
+    activePedidoToken = pedidoTokenUrl || pedidosRecentes[pedidosRecentes.length - 1]?.token || null;
+  }
+
+  function salvarPedidos() {
+    try {
+      const validos = pedidosRecentes.filter((p) => !p.antigo);
+      localStorage.setItem(CHAVE_PEDIDOS, JSON.stringify(validos));
+      const ultimo = validos[validos.length - 1];
+      if (ultimo) localStorage.setItem(CHAVE_PEDIDO_LEGADA, ultimo.token);
+      else localStorage.removeItem(CHAVE_PEDIDO_LEGADA);
+    } catch (_) { }
+  }
+
+  function registrarPedidoNovo(res) {
+    pedidosRecentes.push({
+      token: res.pedido_token,
+      numero: res.numero_pedido,
+      criadoEm: new Date().toISOString(),
+      confirmado: true
+    });
+    selecionarPedido(res.pedido_token, false);
+    salvarPedidos();
+  }
+
+  // O atalho só aparece para pedido que o servidor já confirmou existir
+  function atualizarAtalhoTracking() {
+    const btn = document.getElementById('btn-ver-tracking-topo');
+    if (btn) btn.classList.toggle('hidden', !pedidosRecentes.some((p) => p.confirmado && !p.antigo));
+    atualizarAlturaTopo();
+  }
 
   function iniciarTrackingPedido(token) {
-    const btnVer = document.getElementById('btn-ver-tracking-topo');
-    if (btnVer) btnVer.classList.remove('hidden');
-
+    if (!pedidosRecentes.some((p) => p.token === token)) pedidosRecentes.push({ token });
+    activePedidoToken = token;
+    atualizarAtalhoTracking();
     if (trackingInterval) clearInterval(trackingInterval);
-    consultarStatusAtual(token);
-    trackingInterval = setInterval(() => consultarStatusAtual(token), 8000);
+    consultarPedidos();
+    trackingInterval = setInterval(consultarPedidos, 8000);
+  }
+
+  function consultarPedidos() {
+    atualizarAvisoDesatualizado();
+    pedidosRecentes
+      .filter((p) => !STATUS_FINAIS.includes(p.status) || !infoPorToken.has(p.token))
+      .forEach((p) => consultarStatusAtual(p.token));
   }
 
   async function consultarStatusAtual(token) {
     if (!token) return;
+    if (!primeiraConsulta.has(token)) primeiraConsulta.set(token, Date.now());
+    let info = null;
     try {
-      const info = await window.cafeteriaDB.clientePedido.consultarStatus(token);
-      if (info && info.encontrado) {
-        atualizarUITracking(info, token);
-      }
+      info = await window.cafeteriaDB.clientePedido.consultarStatus(token);
     } catch (e) {
       console.warn('Erro ao atualizar tracking do pedido:', e);
     }
+    const pedido = pedidosRecentes.find((p) => p.token === token);
+    if (!pedido) return;
+    if (!info) {
+      atualizarAvisoDesatualizado();
+      return;
+    }
+
+    if (info.encontrado === false) {
+      removerPedido(token);
+      return;
+    }
+    if (!info.encontrado) return;
+
+    ultimaConsultaOk.set(token, Date.now());
+    infoPorToken.set(token, info);
+    Object.assign(pedido, {
+      numero: info.numero_pedido,
+      status: info.status,
+      criadoEm: info.created_at || pedido.criadoEm,
+      confirmado: true
+    });
+
+    if (pedido.criadoEm && Date.now() - new Date(pedido.criadoEm).getTime() > VALIDADE_PEDIDO_MS) {
+      if (token !== pedidoTokenUrl) {
+        removerPedido(token);
+        return;
+      }
+      pedido.antigo = true;
+    }
+
+    salvarPedidos();
+    atualizarAtalhoTracking();
+    renderizarListaPedidos();
+    if (token === activePedidoToken) atualizarUITracking(info, token);
+    atualizarAvisoDesatualizado();
+  }
+
+  function removerPedido(token) {
+    pedidosRecentes = pedidosRecentes.filter((p) => p.token !== token);
+    infoPorToken.delete(token);
+    salvarPedidos();
+    atualizarAtalhoTracking();
+    if (token === activePedidoToken) {
+      const proximo = pedidosRecentes[pedidosRecentes.length - 1]?.token || null;
+      if (proximo) {
+        selecionarPedido(proximo);
+        return;
+      }
+      activePedidoToken = null;
+      limparDetalhesTracking('Pedido não encontrado', 'Este pedido não existe mais ou é antigo demais. Consulte o balcão.');
+    }
+    renderizarListaPedidos();
+  }
+
+  function limparDetalhesTracking(titulo, descricao) {
+    pararMonitorPix();
+    pedidoExibidoId = null;
+    ocultarPix();
+    const txt = document.getElementById('tracking-status-txt');
+    if (!txt) return;
+    txt.textContent = titulo;
+    document.getElementById('tracking-status-desc').textContent = descricao;
+    document.getElementById('tracking-status-badge').className = 'status-badge-live aguardando';
+    document.getElementById('tracking-total-lbl').textContent = 'R$ 0,00';
+    document.getElementById('tracking-itens-lista').textContent = '';
+    document.getElementById('tracking-retirada-row').style.display = 'none';
+    document.getElementById('tracking-avaliacao-cta').style.display = 'none';
+    atualizarUiPushTracking(null, null);
+  }
+
+  function selecionarPedido(token, consultar = true) {
+    activePedidoToken = token;
+    limparDetalhesTracking('Consultando pedido…', 'Buscando o status atualizado.');
+    renderizarListaPedidos();
+    const info = infoPorToken.get(token);
+    if (info) atualizarUITracking(info, token);
+    else atualizarUiPushTracking(null, token);
+    atualizarAvisoDesatualizado();
+    if (consultar) consultarStatusAtual(token);
+  }
+
+  function rotuloStatus(status) {
+    return {
+      aguardando_pagamento: 'Aguardando pagamento',
+      aguardando_aprovacao: 'Aguardando confirmação',
+      pendente: 'Confirmado',
+      em_preparo: 'Em preparo',
+      concluido: 'Pronto',
+      pronto: 'Pronto',
+      entregue: 'Entregue',
+      cancelado: 'Cancelado'
+    }[status] || 'Consultando…';
+  }
+
+  function renderizarListaPedidos() {
+    const lista = document.getElementById('tracking-lista-pedidos');
+    if (!lista) return;
+    lista.classList.toggle('hidden', pedidosRecentes.length < 2);
+    const focado = lista.contains(document.activeElement) ? document.activeElement.dataset.token : null;
+    lista.innerHTML = pedidosRecentes.map((p) => `
+      <button type="button" class="tracking-lista__item" data-token="${escapeHtml(p.token)}" aria-pressed="${p.token === activePedidoToken}">
+        ${p.numero ? `Pedido #${escapeHtml(p.numero)}` : 'Pedido'} · ${rotuloStatus(p.status)}
+      </button>
+    `).join('');
+    lista.querySelectorAll('button').forEach((b) => {
+      b.addEventListener('click', () => selecionarPedido(b.dataset.token));
+      if (b.dataset.token === focado) b.focus();
+    });
+  }
+
+  function atualizarAvisoDesatualizado() {
+    const aviso = document.getElementById('tracking-desatualizado');
+    if (!aviso) return;
+    const token = activePedidoToken;
+    const ok = ultimaConsultaOk.get(token);
+    const referencia = ok || primeiraConsulta.get(token);
+    const encerrado = STATUS_FINAIS.includes(infoPorToken.get(token)?.status);
+    const atrasado = Boolean(token && referencia && !encerrado && Date.now() - referencia > ATRASO_STATUS_MS);
+    aviso.classList.toggle('hidden', !atrasado);
+    if (!atrasado) return;
+    const hora = ok
+      ? (window.datasSP?.formatarHoraSP?.(new Date(ok), false) || new Date(ok).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))
+      : '';
+    aviso.textContent = hora ? `⚠️ Atualizado às ${hora}, tentando reconectar…` : '⚠️ Sem conexão, tentando reconectar…';
   }
 
   function atualizarUITracking(info, token) {
@@ -2163,7 +3155,7 @@
       }
     }
 
-    totalLbl.textContent = `R$ ${Number(info.total || 0).toFixed(2).replace('.', ',')}`;
+    totalLbl.textContent = formatarReais(info.total);
 
     if (info.itens && itensLista) {
       itensLista.innerHTML = info.itens.map(i => `
@@ -2179,15 +3171,7 @@
 
     if (info.status === 'aguardando_pagamento') {
       badge.classList.add('aguardando');
-      txt.textContent = 'Aguardando Pagamento Pix...';
-      desc.textContent = 'Realize o pagamento via Pix pelo QR Code ou Copia e Cola para liberação imediata na cozinha.';
-      if (info.forma_pagamento === 'pix' && (!onlinePixMonitor || onlinePixPedidoId !== info.id)) {
-        iniciarFluxoPixOnline({
-          pedidoId: info.id,
-          numeroPedido: info.numero_pedido || info.id,
-          total: Number(info.total || 0)
-        });
-      }
+      txt.textContent = info.forma_pagamento === 'pix' ? 'Aguardando Pagamento Pix...' : 'Aguardando Pagamento...';
     } else if (info.status === 'aguardando_aprovacao') {
       badge.classList.add('aguardando');
       txt.textContent = 'Aguardando confirmação do atendente...';
@@ -2212,22 +3196,14 @@
       badge.classList.add('pronto');
       txt.textContent = '🎉 Entregue! Bom apetite.';
       desc.textContent = 'Pedido finalizado. Desejamos uma excelente experiência!';
-      if (trackingInterval) clearInterval(trackingInterval);
     } else if (info.status === 'cancelado') {
       badge.classList.add('cancelado');
       txt.textContent = '❌ Pedido não pôde ser atendido';
       desc.textContent = info.motivo_cancelamento ? `Motivo: ${info.motivo_cancelamento}` : 'Por favor, consulte o atendente no balcão.';
-      if (trackingInterval) clearInterval(trackingInterval);
     }
 
-    if (onlinePixMonitor && (info.status_pagamento === 'pago' || (info.status && info.status !== 'aguardando_pagamento'))) {
-      onlinePixMonitor.stop();
-      onlinePixMonitor = null;
-      const pixBox = document.getElementById('tracking-pix-box');
-      const pixStatus = document.getElementById('tracking-pix-status');
-      if (pixStatus) pixStatus.textContent = 'Pagamento Pix Confirmado! ✅';
-      if (pixBox) setTimeout(() => { pixBox.style.display = 'none'; }, 2500);
-    }
+    atualizarPixDoPedido(info);
+    descreverPagamento();
 
     // CAF-000147: Atualiza CTA de Web Push conforme status, plataforma e consentimento
     atualizarUiPushTracking(info.status, token);
@@ -2307,17 +3283,20 @@
   function abrirModalTracking(triggerEl) {
     const modal = document.getElementById('modal-tracking-pedido');
     if (modal) gerenciarAberturaModal(modal, triggerEl, () => fecharModalTracking());
+    renderizarListaPedidos();
     if (activePedidoToken) {
       atualizarUiPushTracking(null, activePedidoToken);
+      const info = infoPorToken.get(activePedidoToken);
+      if (info) atualizarUITracking(info, activePedidoToken);
       consultarStatusAtual(activePedidoToken);
     }
   }
 
   function fecharModalTracking() {
     const modal = document.getElementById('modal-tracking-pedido');
+    pararMonitorPix();
     if (modal) gerenciarFechamentoModal(modal);
   }
-  document.getElementById('modal-tracking-close')?.addEventListener('click', fecharModalTracking);
 
   async function dispararChamado(tipo) {
     if (!currentMesa) return;
@@ -2343,7 +3322,7 @@
         }
       }
     } catch (err) {
-      cardapioShowToast('Não foi possível registrar o chamado: ' + (err.message || 'Verifique a conexão'), 'error');
+      cardapioShowToast('Não foi possível registrar o chamado: ' + mensagemAmigavel(err, 'Verifique a conexão'), 'error');
     }
   }
 
