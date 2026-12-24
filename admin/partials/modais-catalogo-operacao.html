@@ -66,6 +66,22 @@
         </div>
 
         <div class="field">
+          <div class="toggle-wrap">
+            <label class="toggle" for="produto-expresso">
+              <input type="checkbox" id="produto-expresso" />
+              <span class="toggle__slider"></span>
+            </label>
+            <span class="toggle-wrap__label">⚡ Item Expresso (disponível no cardápio do intervalo)</span>
+          </div>
+        </div>
+
+        <div class="field" id="field-produto-faixas">
+          <label class="field__label">Disponibilidade e Preço por Faixa de Horário <span class="adm-s-260">(Opcional)</span></label>
+          <div id="produto-faixas-wrap" class="adm-faixas-wrap"></div>
+          <div id="produto-precos-faixa-wrap" class="adm-precos-faixa-wrap"></div>
+        </div>
+
+        <div class="field">
           <label class="field__label" for="produto-descricao">Descrição</label>
           <textarea class="field__textarea" id="produto-descricao"
                     placeholder="Descreva o produto de forma apetitosa..." rows="3"></textarea>
@@ -428,6 +444,21 @@
             </label>
             <span class="toggle-wrap__label">Categoria ativa no cardápio</span>
           </div>
+        </div>
+
+        <div class="field">
+          <div class="toggle-wrap">
+            <label class="toggle" for="cat-expresso">
+              <input type="checkbox" id="cat-expresso" />
+              <span class="toggle__slider"></span>
+            </label>
+            <span class="toggle-wrap__label">⚡ Categoria Expressa (visível no intervalo)</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field__label">Disponível apenas nas faixas (vazio = o dia todo)</label>
+          <div id="cat-faixas-wrap" class="adm-cat-faixas-wrap"></div>
         </div>
       </form>
     </div>

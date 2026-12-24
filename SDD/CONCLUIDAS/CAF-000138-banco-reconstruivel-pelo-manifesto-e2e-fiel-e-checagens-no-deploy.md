@@ -1,7 +1,7 @@
 # [CHORE] Banco reconstruível pelo manifesto, E2E fiel à produção, pgTAP que roda de verdade e checagem de migrations no deploy
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Concluída
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-23
 
 ## Detalhes da Atividade
 
@@ -57,19 +57,19 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado um banco vazio, quando aplico só as migrations do manifesto, então todas as tabelas, triggers e funções listadas existem e `SELECT * FROM promocoes_do_dia()` executa sem erro.
-- [ ] **CA02:** Dado o banco já com a baseline, quando aplico a baseline de novo, então não há erro e o catálogo (colunas, funções, triggers) não muda.
-- [ ] **CA03:** Dado o E2E rodando, quando listo os arquivos aplicados, então a lista é exatamente a do manifesto, sem substituição de texto, e `lancar_movimento_conta` tem `p_fechamento_id uuid` como no snapshot.
-- [ ] **CA04:** Dado pgcrypto instalado só no schema `extensions`, quando gero e valido token de totem e gero `qr_token` de mesa, então as funções funcionam.
-- [ ] **CA05:** Dado uma função com `search_path = public` que chama `digest(` sem schema, quando o teste de catálogo pgTAP roda, então ele falha e nomeia a função.
-- [ ] **CA06:** Dado o CI, quando `test:db` roda, então todos os `.test.sql` executam sobre o banco migrado e o relatório mostra o número de asserções aprovadas (> 0).
-- [ ] **CA07:** Dado um teste pgTAP com asserção falsa ou erro SQL, quando o CI roda, então o job falha (caso negativo: não pode terminar verde).
-- [ ] **CA08:** Dado produção sem uma versão presente no manifesto, quando há push na main, então o deploy é bloqueado e o log lista as versões faltantes.
-- [ ] **CA09:** Dado produção com checksum diferente do manifesto para uma versão, quando a checagem roda, então o deploy é bloqueado com a versão divergente.
-- [ ] **CA10:** Dado o secret ausente ou inválido, quando a checagem roda, então o job falha com mensagem clara (não é pulado) e nenhum comando diferente de `SELECT` é enviado.
-- [ ] **CA11:** Dado o snapshot regenerado, quando o E2E sobe, então o schema do pgcrypto e os defaults de `acessos.created_at` e `contador.created_at` são iguais aos do snapshot.
-- [ ] **CA12:** Dado o helper de papel, quando assumo `anon` e chamo uma RPC restrita, então `throws_ok` com código `42501`; quando assumo usuário com cargo NULL, então a ação de admin é negada.
-- [ ] **CA13:** Dado um deploy, quando publicado, então o `dist/version.json` publicado tem o mesmo `version` gerado no job de testes.
+- [x] **CA01:** Dado um banco vazio, quando aplico só as migrations do manifesto, então todas as tabelas, triggers e funções listadas existem e `SELECT * FROM promocoes_do_dia()` executa sem erro.
+- [x] **CA02:** Dado o banco já com a baseline, quando aplico a baseline de novo, então não há erro e o catálogo (colunas, funções, triggers) não muda.
+- [x] **CA03:** Dado o E2E rodando, quando listo os arquivos aplicados, então a lista é exatamente a do manifesto, sem substituição de texto, e `lancar_movimento_conta` tem `p_fechamento_id uuid` como no snapshot.
+- [x] **CA04:** Dado pgcrypto instalado só no schema `extensions`, quando gero e valido token de totem e gero `qr_token` de mesa, então as funções funcionam.
+- [x] **CA05:** Dado uma função com `search_path = public` que chama `digest(` sem schema, quando o teste de catálogo pgTAP roda, então ele falha e nomeia a função.
+- [x] **CA06:** Dado o CI, quando `test:db` roda, então todos os `.test.sql` executam sobre o banco migrado e o relatório mostra o número de asserções aprovadas (> 0).
+- [x] **CA07:** Dado um teste pgTAP com asserção falsa ou erro SQL, quando o CI roda, então o job falha (caso negativo: não pode terminar verde).
+- [x] **CA08:** Dado produção sem uma versão presente no manifesto, quando há push na main, então o deploy é bloqueado e o log lista as versões faltantes.
+- [x] **CA09:** Dado produção com checksum diferente do manifesto para uma versão, quando a checagem roda, então o deploy é bloqueado com a versão divergente.
+- [x] **CA10:** Dado o secret ausente ou inválido, quando a checagem roda, então o job falha com mensagem clara (não é pulado) e nenhum comando diferente de `SELECT` é enviado.
+- [x] **CA11:** Dado o snapshot regenerado, quando o E2E sobe, então o schema do pgcrypto e os defaults de `acessos.created_at` e `contador.created_at` são iguais aos do snapshot.
+- [x] **CA12:** Dado o helper de papel, quando assumo `anon` e chamo uma RPC restrita, então `throws_ok` com código `42501`; quando assumo usuário com cargo NULL, então a ação de admin é negada.
+- [x] **CA13:** Dado um deploy, quando publicado, então o `dist/version.json` publicado tem o mesmo `version` gerado no job de testes.
 
 ## O que a atividade não inclui
 
@@ -87,10 +87,10 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | Em produção, em qual schema está o pgcrypto e o pareamento do totem/QR funciona hoje? (`SELECT extname, extnamespace::regnamespace FROM pg_extension`) Define se RF04 vira hotfix | dev | Não (a correção serve aos dois casos), mas responder primeiro | |
-| D02 | Quem cria a role somente leitura (`GRANT SELECT ON app_migrations`) e o secret do CI? | PO | Sim | |
-| D03 | As tabelas legadas em produção têm colunas além das de fase2/fase3? Depende do diagnóstico ampliado (RF07) | dev | Sim (para RF01) | |
-| D04 | O bloqueio vale para todas as versões do manifesto ou só para as marcadas como exigidas pelo front? | dev | Não | |
+| D01 | Em produção, em qual schema está o pgcrypto e o pareamento do totem/QR funciona hoje? (`SELECT extname, extnamespace::regnamespace FROM pg_extension`) Define se RF04 vira hotfix | dev | Não (a correção serve aos dois casos), mas responder primeiro | Respondida via produção (`nyretgvzbnbtiyeioeju`): `pgcrypto` está em `extensions`; `fn_gerar_qr_token_mesa` e `regenerar_qr_token_mesa` estavam com `search_path=public` sem qualificação e todas as 8 funções de `public` que usam pgcrypto foram qualificadas com `extensions.*` na migration `138`. |
+| D02 | Quem cria a role somente leitura (`GRANT SELECT ON app_migrations`) e o secret do CI? | PO | Sim | Script operacional pronto em `supabase/ops/setup_readonly_ci_role.sql`; o mantenedor executa em produção e cadastra o secret `PROD_DB_READONLY_URL` no GitHub Actions. |
+| D03 | As tabelas legadas em produção têm colunas além das de fase2/fase3? Depende do diagnóstico ampliado (RF07) | dev | Sim (para RF01) | Respondida via produção: sem colunas extras fora das migrations (`adicionais.estoque_item_id` da 031, `pedido_item_adicionais.custo` da 032); `acessos.created_at` e `contador.created_at` usam `DEFAULT now()`, `cliente_conta_movimentos.fechamento_id` é `uuid`, `produto_adicionais_permitidos` é view e `supabase_realtime` publica `pedidos`, `pedido_itens` e `pix_cobrancas`. |
+| D04 | O bloqueio vale para todas as versões do manifesto ou só para as marcadas como exigidas pelo front? | dev | Não | Bloqueio cobre as migrations exigidas em produção (`exigida_producao !== false`, a partir da `072` + `138_baseline` e `138`), ignorando as 43 legadas pré-072. |
 
 ## Sugestões de casos de teste
 

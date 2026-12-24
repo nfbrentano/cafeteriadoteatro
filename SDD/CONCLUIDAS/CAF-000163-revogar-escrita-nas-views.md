@@ -1,6 +1,6 @@
 # [FIX] Revogar escrita de anon e authenticated nas views
 
-> **Status:** Em andamento
+> **Status:** Concluída
 > **Autor:** Natanael Brentano · **Revisor:** — · **Criada em:** 2026-12-23 · **Atualizada em:** 2026-12-23
 
 ## Detalhes da Atividade
@@ -25,7 +25,7 @@
 - [x] **CA01** — Dado o banco com todas as migrations, quando consultados os privilégios, então nenhuma view de `public` permite escrita a `anon` ou `authenticated`.
 - [x] **CA02** — Dado um visitante anônimo, quando tenta escrever por uma view, então recebe `permission denied` e os dados permanecem intactos.
 - [x] **CA03** — Dado o painel de retirada e o admin, quando leem as views ou mantêm `sugestoes_regras`, então o comportamento não muda.
-- [ ] **CA04** — Migration aplicada na produção e conferida com `has_table_privilege('anon','public.v_painel_retirada','update') = false`.
+- [x] **CA04** — Migration aplicada na produção e conferida com `has_table_privilege('anon','public.v_painel_retirada','update') = false`.
 
 ## Fora de escopo
 

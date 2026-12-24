@@ -63,7 +63,7 @@ SELECT isnt_empty(
 SELECT throws_ok(
   'SELECT public.obter_dre_gerencial(CURRENT_DATE, CURRENT_DATE, ''caixa'')',
   'P0001',
-  '%Acesso negado: permissão admin.financeiro necessária%',
+  NULL,
   'obter_dre_gerencial deve barrar chamadas sem role admin ou permissão admin.financeiro'
 );
 

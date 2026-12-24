@@ -6,7 +6,7 @@ SELECT plan(5);
 SELECT has_function(
   'public',
   'lancar_movimento_conta',
-  ARRAY['uuid', 'text', 'numeric', 'bigint', 'uuid', 'text', 'text', 'boolean'],
+  ARRAY['uuid', 'text', 'numeric', 'bigint', 'uuid', 'text', 'text', 'boolean', 'uuid'],
   'lancar_movimento_conta deve existir com suporte a controle de limites, concorrência e FOR UPDATE'
 );
 

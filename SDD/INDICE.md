@@ -144,9 +144,9 @@ Este documento é o inventário oficial de todas as Especificações e Demandas 
 | **CAF-000133** | [FIX] PDV: envio de pedido sem perda, recebimento do totem, cancelamento por RPC, observações, toasts e fila offline | Concluída | `migration_caf_000133_pdv_envio_seguro_totem_cancelamento.sql` | `caf-000133-pdv-envio-sem-perda.test.js` | — |
 | **CAF-000134** | [FIX] KDS e impressão: fila de impressão, trava por estação, ressincronização no reconnect, SLA de agendados e voz | Concluída | `migration_caf_000134_kds_impressao_confirmacao.sql` | `caf-000134-kds-impressao-trava-reconnect-sla-voz.test.js` | — |
 | **CAF-000135** | [FIX] Pedido do intervalo e "adicionar itens" descartados pelo servidor; repetir rodada; promoção por categoria | Concluída | `migration_caf_000135_intervalo_adicional_promocoes.sql` | `caf-000135-intervalo-adicional-repetir-promocoes.test.js` | — |
-| **CAF-000136** | [FIX] Estoque: trigger de combos quebrado, PEPS no estorno e saldo incremental com lock | Rascunho | — | — | — |
+| **CAF-000136** | [FIX] Estoque: trigger de combos quebrado, PEPS no estorno e saldo incremental com lock | Em revisão | `migration_caf_000136_estoque_combos_peps_saldo.sql` | `caf-000136-estoque-combos-peps-saldo.test.js` | — |
 | **CAF-000137** | [REFACTOR] PDV/KDS usando os módulos de js/utils (centavos), fim das cópias e cliente Supabase único | Rascunho | — | — | — |
-| **CAF-000138** | [CHORE] Banco reconstruível pelo manifesto, E2E fiel à produção, pgTAP que roda de verdade e checagem de migrations no deploy | Rascunho | — | — | — |
+| **CAF-000138** | [CHORE] Banco reconstruível pelo manifesto, E2E fiel à produção, pgTAP que roda de verdade e checagem de migrations no deploy | Concluída | `supabase/migration_caf_000138_*.sql` | `caf-000138-banco-reconstruivel-e2e-pgtap-deploy.test.js` | — |
 | **CAF-000139** | [FIX] Desempenho: realtime filtrado no admin e no site, paginação do admin e KPIs no fuso de SP | Rascunho | — | — | — |
 | **CAF-000140** | [FIX] Web: precache do SW por perfil, manifests separados, LCP e SEO do cardápio | Rascunho | — | — | — |
 | **CAF-000141** | [CHORE] Retenção e telemetria: expurgo agendado, limites de payload, contador via service role e avisos de lint/build | Rascunho | — | — | — |
@@ -159,7 +159,7 @@ Este documento é o inventário oficial de todas as Especificações e Demandas 
 | **CAF-000148** | [FEAT] Vale-presente digital sobre a carteira de créditos | Rascunho | — | — | — |
 | **CAF-000149** | [FEAT] Fidelidade com níveis sobre o cashback | Rascunho | — | — | — |
 | **CAF-000150** | [FEAT] Sugestão de itens (upsell) no QR, pedido online e PDV | Concluída | `migration_caf_000150_sugestoes_upsell.sql` | `caf-000150-sugestoes-upsell.test.js` | — |
-| **CAF-000151** | [FEAT] Cardápio e preço por horário (dayparting) e cardápio expresso do intervalo | Rascunho | — | — | — |
+| **CAF-000151** | [FEAT] Cardápio e preço por horário (dayparting) e cardápio expresso do intervalo | Concluída | `migration_caf_000151_dayparting_cardapio_expresso.sql` | `caf-000151-dayparting.test.js`<br>`faixas_horario.test.sql` | — |
 | **CAF-000152** | [FEAT] Alergênicos e restrições alimentares no cardápio, totem, PDV e KDS | Concluída | `migration_caf_000152_alergenicos_restricoes.sql` | `caf-000152-alergenicos-restricoes.test.js` | — |
 | **CAF-000153** | [FEAT] Voucher "ingresso + consumo" com a bilheteria do teatro | Rascunho | — | — | — |
 | **CAF-000154** | [FEAT] Escala da equipe por turno/espetáculo | Rascunho | — | — | — |
@@ -171,8 +171,14 @@ Este documento é o inventário oficial de todas as Especificações e Demandas 
 | **CAF-000160** | [FIX] Sincronização de Relógio no KDS sem Erro 401 em auth/v1/health (RPC get_server_time) | Concluída | `migration_caf_000160_get_server_time.sql` | `caf-000160-kds-sincronizacao-relogio-sem-401.test.js` | — |
 | **CAF-000161** | [FIX] Resolução dos Alertas Dependabot #3, #4, #5, #7 e #8 (cross-spawn e minimatch) | Concluída | — | `caf-000161-dependabot-cross-spawn-minimatch.test.js` | — |
 | **CAF-000162** | [FEAT] "Como chegar" com rota direta no Google Maps | Concluída | — | `caf-000162-como-chegar-google-maps.test.js` | — |
-| **CAF-000163** | [FIX] Revogar escrita de anon e authenticated nas views | Em andamento | `migration_caf_000163_revoga_escrita_views.sql` | `caf-000163-revoga-escrita-views.test.js` | — |
+| **CAF-000163** | [FIX] Revogar escrita de anon e authenticated nas views | Concluída | `migration_caf_000163_revoga_escrita_views.sql` | `caf-000163-revoga-escrita-views.test.js` | — |
 | **CAF-000164** | [FIX] Valor da cobrança Pix decidido pelo servidor | Em andamento | `migration_caf_000164_pix_valor_no_servidor.sql` | `caf-000164-pix-valor-no-servidor.test.js` | — |
+| **CAF-000165** | [UI] Usabilidade da interface do garçom (PDV no celular) | Rascunho | — | — | — |
+| **CAF-000166** | [UI] Usabilidade da Cozinha/KDS: tudo alcançável no celular, legível de longe e sem toque sem volta | Rascunho | — | — | — |
+| **CAF-000167** | [UI] Usabilidade do Admin: modais, retorno das ações, formulários, celular, navegação e acessibilidade | Rascunho | — | — | — |
+| **CAF-000168** | [UI] Usabilidade da interface do Totem: pagamento, preço, carrinho e troca de cliente | Rascunho | — | — | — |
+| **CAF-000169** | [UI] Usabilidade do cardápio no celular: pedido pelo QR da mesa e retirada sem becos sem saída | Rascunho | — | — | — |
+| **CAF-000170** | [UI] Usabilidade do painel de retirada: senhas prontas visíveis, fila inteira na TV e avisos de falha | Rascunho | — | — | — |
 
 ---
 

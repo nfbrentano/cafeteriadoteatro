@@ -10,8 +10,8 @@ SELECT has_function(
   'criar_pedido deve existir aceitando payload JSONB estruturado'
 );
 
--- 2. Verifica existência da relação de adicionais permitidos
-SELECT has_table(
+-- 2. Verifica existência da relação de adicionais permitidos (view)
+SELECT has_view(
   'public',
   'produto_adicionais_permitidos',
   'produto_adicionais_permitidos deve existir como fonte de validação de adicionais'

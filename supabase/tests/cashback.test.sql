@@ -21,6 +21,8 @@ SELECT has_column(
 -- 3. Proteção contra chamadas com p_pedido_id NULL ou valor inválido
 SELECT throws_ok(
   $$ SELECT processar_cashback_pedido(NULL, NULL, 0) $$,
+  NULL,
+  NULL,
   'processar_cashback_pedido deve falhar se parâmetros obrigatórios forem nulos'
 );
 

@@ -46,44 +46,12 @@ export function validarAmbienteSeguroE2E(env = process.env) {
 
 export function getOrderedE2EMigrationEntries(manifest) {
   const manifestList = Array.isArray(manifest?.migrations) ? manifest.migrations : [];
-  const ordered = [];
-  let insertedLegacyPreReqs = false;
-
-  for (const entry of manifestList) {
-    ordered.push({ ...entry, isManifest: true });
-    if (!insertedLegacyPreReqs && entry.arquivo === 'migration_CAF-000001.sql') {
-      ordered.push(
-        { versao: 'pre_fase2', arquivo: 'migration_fase2.sql', isManifest: false },
-        { versao: 'pre_fase3', arquivo: 'migration_fase3_final.sql', isManifest: false }
-      );
-      insertedLegacyPreReqs = true;
-    }
-  }
-
-  return ordered;
+  return manifestList.map((entry) => ({ ...entry, isManifest: true }));
 }
 
 function readSqlNormalized(filePath) {
   const raw = fs.readFileSync(filePath, 'utf8');
   return raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-}
-
-function normalizeSqlForE2E(arquivo, sql) {
-  let out = sql.replace(/NOTIFY\s+pgrst,\s*reload_schema\s*;/gi, "NOTIFY pgrst, 'reload schema';");
-  if (arquivo === 'migration_caf_000034_conta_cliente.sql') {
-    out = out
-      .replace(/fechamento_id BIGINT REFERENCES public\.fechamentos_caixa\(id\) ON DELETE SET NULL,/g, 'fechamento_id BIGINT,')
-      .replace(
-        /CREATE OR REPLACE FUNCTION public\.buscar_clientes_pdv\(/g,
-        'DROP FUNCTION IF EXISTS public.buscar_clientes_pdv(TEXT, INT);\nCREATE OR REPLACE FUNCTION public.buscar_clientes_pdv('
-      );
-  }
-  if (arquivo === 'migration_caf_000072_baseline_producao.sql') {
-    out = out
-      .replace(/produto_id BIGINT NOT NULL REFERENCES public\.produtos\(id\)/g, 'produto_id TEXT NOT NULL REFERENCES public.produtos(id)')
-      .replace(/adicional_id BIGINT NOT NULL REFERENCES public\.adicionais\(id\)/g, 'adicional_id TEXT NOT NULL REFERENCES public.adicionais(id)');
-  }
-  return out;
 }
 
 async function applyAllSqlToInstance(pg, options = {}) {
@@ -106,12 +74,8 @@ async function applyAllSqlToInstance(pg, options = {}) {
     }
 
     const sql = readSqlNormalized(filePath);
-    const execSql = normalizeSqlForE2E(entry.arquivo, sql);
     try {
-      await pg.exec(execSql);
-      if (entry.arquivo === 'pedidos_schema.sql') {
-        await pg.exec('ALTER TABLE public.pedidos ADD COLUMN IF NOT EXISTS pronto_em TIMESTAMPTZ;');
-      }
+      await pg.exec(sql);
     } catch (err) {
       throw new Error(
         `[CAF-000120] Falha ao aplicar migration ${entry.arquivo} (${entry.versao}): ${err.message}`,

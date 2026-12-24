@@ -12,4 +12,61 @@
 
         <div class="cat-list" id="cat-list-container">
         </div>
+
+        <div id="faixas-horario-admin-section" class="adm-faixas-section">
+          <div class="page-header adm-faixas-header">
+            <div>
+              <div class="page-header__title adm-faixas-title">⏰ Faixas de Horário (Dayparting) &amp; Pré-visualização</div>
+              <div class="page-header__sub">Configure janelas de exibição/preço e simule como o cliente vê o cardápio em qualquer dia e hora</div>
+            </div>
+          </div>
+
+          <form id="form-nova-faixa-horario" class="adm-faixas-form">
+            <div class="field adm-faixas-field--grow">
+              <label class="field__label" for="faixa-nome">Nome da Faixa</label>
+              <input class="field__input" type="text" id="faixa-nome" placeholder="Ex: Manhã Universitária" required />
+            </div>
+            <div class="field adm-faixas-field">
+              <label class="field__label" for="faixa-hora-inicio">Início (SP)</label>
+              <input class="field__input" type="time" id="faixa-hora-inicio" value="07:00" required />
+            </div>
+            <div class="field adm-faixas-field">
+              <label class="field__label" for="faixa-hora-fim">Fim (SP)</label>
+              <input class="field__input" type="time" id="faixa-hora-fim" value="10:00" required />
+            </div>
+            <div class="adm-faixas-dias">
+              <label class="adm-faixas-dia-label"><input type="checkbox" name="faixa-dia" value="0" checked /> Dom</label>
+              <label class="adm-faixas-dia-label"><input type="checkbox" name="faixa-dia" value="1" checked /> Seg</label>
+              <label class="adm-faixas-dia-label"><input type="checkbox" name="faixa-dia" value="2" checked /> Ter</label>
+              <label class="adm-faixas-dia-label"><input type="checkbox" name="faixa-dia" value="3" checked /> Qua</label>
+              <label class="adm-faixas-dia-label"><input type="checkbox" name="faixa-dia" value="4" checked /> Qui</label>
+              <label class="adm-faixas-dia-label"><input type="checkbox" name="faixa-dia" value="5" checked /> Sex</label>
+              <label class="adm-faixas-dia-label"><input type="checkbox" name="faixa-dia" value="6" checked /> Sáb</label>
+            </div>
+            <button type="submit" class="btn btn--primary" id="btn-salvar-faixa-horario">+ Adicionar Faixa</button>
+          </form>
+
+          <div id="faixas-horario-list" class="adm-faixas-list"></div>
+
+          <div class="adm-faixas-preview-box">
+            <div class="adm-faixas-preview-controls">
+              <strong>👁️ Pré-visualização do Cardápio:</strong>
+              <select class="field__select adm-faixas-preview-dia" id="faixas-preview-dia">
+                <option value="0">Domingo</option>
+                <option value="1">Segunda-feira</option>
+                <option value="2">Terça-feira</option>
+                <option value="3">Quarta-feira</option>
+                <option value="4">Quinta-feira</option>
+                <option value="5">Sexta-feira</option>
+                <option value="6" selected>Sábado</option>
+              </select>
+              <input class="field__input adm-faixas-preview-hora" type="time" id="faixas-preview-hora" value="21:00" />
+              <label class="adm-faixas-preview-intervalo">
+                <input type="checkbox" id="faixas-preview-intervalo" />
+                ⚡ Simular Intervalo (Expresso)
+              </label>
+            </div>
+            <div id="faixas-preview-resultado"></div>
+          </div>
+        </div>
       </section>

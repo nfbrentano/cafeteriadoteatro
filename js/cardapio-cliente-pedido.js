@@ -30,10 +30,14 @@
   let currentMesa = null;
   let allAdicionais = [];
   let allVinculosProduto = [];
+  let allCategorias = [];
   let allProdutos = [];
   let allSugestoesRegras = [];
   let allCombos = [];
+  let allFaixasHorario = [];
+  let allPrecosFaixa = [];
   let carrinho = [];
+  let carrinhoIniciadoEm = null;
   let cupomAplicado = null;
   let espetaculoHojeConfig = null;
   let reservandoParaIntervalo = false;
@@ -217,6 +221,8 @@
 
           btn?.addEventListener('click', () => {
             reservandoParaIntervalo = true;
+            window.__cafeteriaReservandoIntervalo = true;
+            window.reavaliarCardapioFaixas?.();
             if (carrinho.length > 0) {
               abrirModalCarrinho();
             } else {
@@ -409,17 +415,23 @@
 
   async function carregarDadosApoio() {
     try {
-      const [{ data: adic }, { data: vinc }, { data: prods }, { data: sugs }, { data: cGrupos }] = await Promise.all([
+      const [{ data: adic }, { data: vinc }, { data: cats }, { data: prods }, { data: sugs }, { data: cGrupos }, { data: faixas }, { data: precos }] = await Promise.all([
         window.cafeteriaSupabase.from('adicionais').select('*').eq('ativo', true).order('ordem'),
         window.cafeteriaSupabase.from('v_adicionais_produto').select('*'),
+        window.cafeteriaSupabase.from('categorias').select('*').eq('ativo', true).order('ordem'),
         window.cafeteriaSupabase.from('produtos').select('*').eq('ativo', true),
         window.cafeteriaSupabase.from('sugestoes_regras').select('*').eq('ativo', true).order('ordem'),
-        window.cafeteriaSupabase.from('combo_grupos').select('*, opcoes:combo_grupo_opcoes(*)')
+        window.cafeteriaSupabase.from('combo_grupos').select('*, opcoes:combo_grupo_opcoes(*)'),
+        window.cafeteriaSupabase.from('faixas_horario').select('*').order('ordem'),
+        window.cafeteriaSupabase.from('produto_precos_faixa').select('*')
       ]);
       allAdicionais = adic || [];
       allVinculosProduto = vinc || [];
+      allCategorias = cats || [];
       allProdutos = prods || [];
       allSugestoesRegras = sugs || [];
+      allFaixasHorario = faixas || [];
+      allPrecosFaixa = precos || [];
       const combosProds = (prods || []).filter(p => p.tipo_montagem === 'combo');
       allCombos = combosProds.map(cp => ({
         ...cp,
@@ -434,14 +446,27 @@
     try {
       const raw = localStorage.getItem(getCacheKeyCarrinho());
       if (raw) carrinho = JSON.parse(raw);
+      if (carrinho.length > 0 && !carrinhoIniciadoEm) {
+        carrinhoIniciadoEm = localStorage.getItem(getCacheKeyCarrinho() + '_inicio') || new Date().toISOString();
+      }
     } catch (e) {
       carrinho = [];
     }
   }
 
   function salvarCarrinhoCache() {
+    if (carrinho.length > 0 && !carrinhoIniciadoEm) {
+      carrinhoIniciadoEm = new Date().toISOString();
+    } else if (carrinho.length === 0) {
+      carrinhoIniciadoEm = null;
+    }
     try {
       localStorage.setItem(getCacheKeyCarrinho(), JSON.stringify(carrinho));
+      if (carrinhoIniciadoEm) {
+        localStorage.setItem(getCacheKeyCarrinho() + '_inicio', carrinhoIniciadoEm);
+      } else {
+        localStorage.removeItem(getCacheKeyCarrinho() + '_inicio');
+      }
     } catch (e) { }
     atualizarBarraCarrinho();
   }
@@ -1713,9 +1738,65 @@
     }
   }
 
+  function verificarViradaDeFaixaNoCarrinho() {
+    if (!window.FaixasHorario || typeof window.FaixasHorario.validarCarrinhoNaVirada !== 'function') {
+      return { valido: true, itensIndisponiveis: [], itensValidos: carrinho };
+    }
+    const agora = new Date();
+    const inicioCart = carrinhoIniciadoEm ? new Date(carrinhoIniciadoEm) : null;
+    const dentroTolerancia = inicioCart && (agora - inicioCart) <= (2 * 60 * 1000) && inicioCart <= agora;
+    const momentoEval = dentroTolerancia ? inicioCart : agora;
+
+    return window.FaixasHorario.validarCarrinhoNaVirada(carrinho, allCategorias, allProdutos, {
+      faixas: allFaixasHorario,
+      precosFaixa: allPrecosFaixa,
+      momento: momentoEval,
+      espetaculoConfig: espetaculoHojeConfig,
+      isIntervalo: Boolean(reservandoParaIntervalo),
+      canal: isModoOnline ? 'online' : 'cliente_qr'
+    });
+  }
+
+  function exibirAvisoItensForaFaixa(itensIndisponiveis) {
+    const nomes = itensIndisponiveis.map(i => i.nome).join(', ');
+    cardapioShowToast(`Alguns itens não estão mais disponíveis neste horário: ${nomes}.`, 'warning');
+
+    const modalCart = document.getElementById('modal-carrinho-cliente') || document.getElementById('cart-modal-body')?.parentElement;
+    let aviso = document.getElementById('aviso-virada-faixa-carrinho');
+    if (!aviso && modalCart) {
+      aviso = document.createElement('div');
+      aviso.id = 'aviso-virada-faixa-carrinho';
+      aviso.setAttribute('role', 'alert');
+      aviso.style.cssText = 'background:#fef3c7;border:1px solid #f59e0b;color:#78350f;padding:12px;border-radius:10px;margin:10px 0;font-size:13px;';
+      const target = document.getElementById('cart-modal-body') || modalCart;
+      target.prepend(aviso);
+    }
+    if (aviso) {
+      const idsRemover = new Set(itensIndisponiveis.map(i => String(i.produto_id)));
+      aviso.innerHTML = `
+        <div style="font-weight:700;margin-bottom:6px;">⏰ Horário encerrado para: ${nomes}</div>
+        <button type="button" id="btn-remover-indisponiveis-faixa" style="background:#b45309;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;">
+          Remover itens indisponíveis
+        </button>
+      `;
+      aviso.querySelector('#btn-remover-indisponiveis-faixa')?.addEventListener('click', () => {
+        carrinho = carrinho.filter(it => !idsRemover.has(String(it.produto_id)));
+        salvarCarrinhoCache();
+        aviso.remove();
+        if (typeof abrirModalCarrinho === 'function') abrirModalCarrinho();
+      });
+    }
+  }
+
   async function enviarPedidoFinal() {
     if (carrinho.length === 0) {
       cardapioShowToast('Adicione pelo menos um item ao pedido antes de enviar.', 'warning');
+      return;
+    }
+
+    const validacaoFaixa = verificarViradaDeFaixaNoCarrinho();
+    if (!validacaoFaixa.valido) {
+      exibirAvisoItensForaFaixa(validacaoFaixa.itensIndisponiveis);
       return;
     }
 
@@ -1795,6 +1876,7 @@
           alergias_cliente: filtrosSalvosOnline,
           observacoes: obsOnlineFinal,
           is_intervalo: Boolean(reservandoParaIntervalo),
+          carrinho_iniciado_em: carrinhoIniciadoEm,
           espetaculo_nome: (reservandoParaIntervalo && espetaculoHojeConfig) ? espetaculoHojeConfig.espetaculo_nome : null,
           horario_retirada: (reservandoParaIntervalo && espetaculoHojeConfig) ? espetaculoHojeConfig.espetaculo_horario_intervalo : null,
           cupom_codigo: cupomAplicado?.cupom_codigo || null,
@@ -1881,6 +1963,7 @@
         alergias_cliente: filtrosSalvosMesa,
         observacoes: obsMesaFinal,
         is_intervalo: Boolean(reservandoParaIntervalo),
+        carrinho_iniciado_em: carrinhoIniciadoEm,
         espetaculo_nome: (reservandoParaIntervalo && espetaculoHojeConfig) ? espetaculoHojeConfig.espetaculo_nome : null,
         horario_retirada: (reservandoParaIntervalo && espetaculoHojeConfig) ? espetaculoHojeConfig.espetaculo_horario_intervalo : null,
         cupom_codigo: cupomAplicado?.cupom_codigo || null,

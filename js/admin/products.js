@@ -61,6 +61,42 @@
   let activeFichaItens = [];
   let activeComboGrupos = [];
 
+  function renderProdutoFaixasEPrecos(produtoId = null, selectedFaixas = []) {
+    const faixasWrap = document.getElementById('produto-faixas-wrap');
+    const precosWrap = document.getElementById('produto-precos-faixa-wrap');
+    if (!faixasWrap || !precosWrap) return;
+
+    const faixas = admin.appData?.faixasHorario || [];
+    if (faixas.length === 0) {
+      faixasWrap.innerHTML = `<span class="hint">Nenhuma faixa cadastrada.</span>`;
+      precosWrap.innerHTML = '';
+      return;
+    }
+
+    const selSet = new Set((selectedFaixas || []).map(String));
+    const precosExistentes = (admin.appData?.precosFaixa || [])
+      .filter(pf => produtoId && String(pf.produto_id) === String(produtoId));
+    const precoMap = new Map(precosExistentes.map(pf => [String(pf.faixa_id), pf.preco]));
+    const esc = window.escapeHtml || (s => String(s || ''));
+
+    faixasWrap.innerHTML = faixas.map(f => `
+      <label style="font-size:12px;display:flex;align-items:center;gap:4px;">
+        <input type="checkbox" name="produto-faixa" value="${f.id}" ${selSet.has(String(f.id)) ? 'checked' : ''} />
+        ${esc(f.nome)}
+      </label>
+    `).join('');
+
+    precosWrap.innerHTML = faixas.map(f => {
+      const val = precoMap.has(String(f.id)) ? Number(precoMap.get(String(f.id))).toFixed(2) : '';
+      return `
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:12px;min-width:140px;">Preço "${esc(f.nome)}":</span>
+          <input type="number" class="field__input produto-preco-faixa-input" data-faixa-id="${f.id}" step="0.01" min="0" placeholder="Padrão" value="${val}" style="max-width:120px;min-height:34px;padding:4px 8px;font-size:13px;" />
+        </div>
+      `;
+    }).join('');
+  }
+
   // --- Gestão de Combos (CAF-000110) ---
   function renderComboGrupos() {
     const el = productsEls();
@@ -510,8 +546,11 @@
         if (el.selectEstoqueItem) el.selectEstoqueItem.value = p.estoque_item_id ? String(p.estoque_item_id) : '';
         const inputAntec = document.getElementById('produto-antecedencia-horas');
         const cbEncomenda = document.getElementById('produto-apenas-encomenda');
+        const cbExpresso = document.getElementById('produto-expresso');
         if (inputAntec) inputAntec.value = Number(p.antecedencia_min_horas || 0);
         if (cbEncomenda) cbEncomenda.checked = Boolean(p.apenas_encomenda);
+        if (cbExpresso) cbExpresso.checked = Boolean(p.expresso);
+        renderProdutoFaixasEPrecos(id, p.disponivel_em_faixas || []);
         
         // Badges
         (p.badges || []).forEach(b => {
@@ -557,7 +596,10 @@
       if (el.selectEstoqueItem) el.selectEstoqueItem.value = '';
       const inputAntec = document.getElementById('produto-antecedencia-horas');
       const cbEncomenda = document.getElementById('produto-apenas-encomenda');
+      const cbExpresso = document.getElementById('produto-expresso');
       if (inputAntec) inputAntec.value = '0';
+      if (cbExpresso) cbExpresso.checked = false;
+      renderProdutoFaixasEPrecos(null, []);
       if (cbEncomenda) cbEncomenda.checked = false;
       activeFichaItens = [];
     }
@@ -627,9 +669,20 @@
     const estoque_item_id = el.selectEstoqueItem?.value ? parseInt(el.selectEstoqueItem.value, 10) : null;
     const antecedencia_min_horas = Math.max(0, parseInt(document.getElementById('produto-antecedencia-horas')?.value, 10) || 0);
     const apenas_encomenda = Boolean(document.getElementById('produto-apenas-encomenda')?.checked);
-
     const tempoAlvoStr = document.getElementById('produto-tempo-alvo')?.value.trim();
     const tempo_alvo_min = tempoAlvoStr ? parseInt(tempoAlvoStr, 10) : null;
+    const catSelecionada = (admin.appData?.categorias || []).find(c => String(c.id) === String(categoria_id));
+    const isEdit = Boolean(document.getElementById('produto-id')?.value);
+    const cbExpressoEl = document.getElementById('produto-expresso');
+    // D01: se usuário não marcou manualmente na criação, sugere expresso quando <= 5 min ou categoria bar
+    const expresso = cbExpressoEl
+      ? Boolean(cbExpressoEl.checked || (!isEdit && ((tempo_alvo_min !== null && tempo_alvo_min <= 5) || catSelecionada?.estacao === 'bar')))
+      : false;
+    const disponivel_em_faixas = Array.from(document.querySelectorAll('input[name="produto-faixa"]:checked')).map(cb => cb.value);
+    const precosFaixaPayload = Array.from(document.querySelectorAll('.produto-preco-faixa-input')).map(inp => ({
+      faixa_id: inp.dataset.faixaId,
+      preco: inp.value
+    }));
     const ncm = (document.getElementById('produto-ncm')?.value || '').replace(/\D/g, '').slice(0, 8) || null;
     const cfop = (document.getElementById('produto-cfop')?.value || '').replace(/\D/g, '').slice(0, 4) || null;
     const csosn = (document.getElementById('produto-csosn')?.value || '').replace(/\D/g, '').slice(0, 4) || null;
@@ -673,6 +726,8 @@
         tempo_alvo_min,
         antecedencia_min_horas,
         apenas_encomenda,
+        expresso,
+        disponivel_em_faixas,
         ncm,
         cfop,
         csosn,
@@ -686,6 +741,11 @@
       // Salva Grupos de Combo (CAF-000110)
       if (tipo_montagem === 'combo' && window.cafeteriaDB?.combos?.saveGrupos) {
         await window.cafeteriaDB.combos.saveGrupos(id, activeComboGrupos);
+      }
+
+      // Salva Preços por Faixa de Horário (CAF-000151)
+      if (window.cafeteriaDB?.faixasHorario?.salvarPrecosProduto) {
+        await window.cafeteriaDB.faixasHorario.salvarPrecosProduto(id, precosFaixaPayload);
       }
       
       // Salva Vínculos de Adicionais Diretos

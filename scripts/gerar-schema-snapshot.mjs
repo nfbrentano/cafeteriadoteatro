@@ -2,23 +2,77 @@ import fs from 'fs';
 import path from 'path';
 
 /**
+ * Faz o parse de uma linha CSV respeitando campos entre aspas e aspas duplicadas ("").
+ * @param {string} line
+ * @returns {string[]}
+ */
+export function parseCsvLine(line) {
+  const fields = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        current += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      fields.push(current);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  fields.push(current);
+  return fields;
+}
+
+/**
+ * Localiza o snapshot CSV de produção mais recente em supabase/snapshots/.
+ * @param {string} [snapshotsDir]
+ * @returns {string|null}
+ */
+export function encontrarSnapshotProducaoMaisRecente(snapshotsDir = path.resolve('supabase/snapshots')) {
+  if (!fs.existsSync(snapshotsDir)) return null;
+  const arquivos = fs.readdirSync(snapshotsDir)
+    .filter(f => /^producao-.*\.csv$/i.test(f))
+    .sort();
+  if (arquivos.length === 0) return null;
+  return path.join(snapshotsDir, arquivos[arquivos.length - 1]);
+}
+
+/**
  * Builds schema-snapshot.json from diagnosis CSV and supabase/ migrations,
- * ensuring all tables and views have their real columns and RPC parameters mapped.
+ * ensuring all tables, views, extensions, defaults, realtime and RPC parameters are mapped.
  */
 export function buildSchemaSnapshot(csvContent = null) {
   const rpcs = {};
   const tables = {};
+  const extensions = {};
+  const defaults = {};
+  const realtime = {};
   const csvRpcs = new Set();
 
   // 1. Extração prioritária do CSV de produção real
   if (csvContent) {
-    const lines = csvContent.split('\n');
+    const lines = csvContent.replace(/^\uFEFF/, '').split(/\r?\n/);
     for (const line of lines) {
-      const parts = line.split(',');
+      if (!line.trim()) continue;
+      const parts = parseCsvLine(line);
       if (parts.length >= 3) {
-        const secao = parts[0].trim().replace(/^"|"$/g, '');
-        const item = parts[1].trim().replace(/^"|"$/g, '');
-        const detalhe = parts.slice(2).join(',').trim().replace(/^"|"$/g, '');
+        const secao = parts[0].trim();
+        const item = parts[1].trim();
+        const detalhe = parts.slice(2).join(',').trim();
+
+        if (secao === 'secao') continue;
 
         if (secao === '1_funcao') {
           const argsMatch = detalhe.match(/^\((.*?)\)/);
@@ -27,13 +81,29 @@ export function buildSchemaSnapshot(csvContent = null) {
             .split(',')
             .map(a => a.trim().split(/\s+/)[0])
             .filter(Boolean);
-          rpcs[item] = { parameters: params };
+          if (!rpcs[item]) {
+            rpcs[item] = { parameters: params };
+          } else {
+            const set = new Set([...(rpcs[item].parameters || []), ...params]);
+            rpcs[item] = { parameters: [...set] };
+          }
           csvRpcs.add(item);
         } else if (secao === '3_coluna') {
           const cols = detalhe.split(',').map(c => c.trim().split(':')[0]).filter(Boolean);
           tables[item] = { columns: cols };
         } else if (secao === '7_view') {
           if (!tables[item]) tables[item] = { columns: [] };
+        } else if (secao === '10_extensao') {
+          const [schemaPart, versionPart] = detalhe.split('|').map(s => s.trim());
+          const version = versionPart ? versionPart.replace(/^version=/, '').trim() : null;
+          extensions[item] = { schema: schemaPart || null, version };
+        } else if (secao === '11_default') {
+          defaults[item] = detalhe;
+        } else if (secao === '12_realtime') {
+          realtime[item] = detalhe
+            .split(',')
+            .map(t => t.trim())
+            .filter(Boolean);
         }
       }
     }
@@ -162,23 +232,32 @@ export function buildSchemaSnapshot(csvContent = null) {
   return {
     origem: csvContent ? 'producao_real' : 'migrations_locais',
     gerado_em: new Date().toISOString(),
+    extensions,
+    defaults,
+    realtime,
     rpcs,
     tables
   };
 }
 
-const defaultCsv = path.resolve('supabase/snapshots/producao-2026-10-22-depois.csv');
-const inputCsv = process.argv[2] || (fs.existsSync(defaultCsv) ? defaultCsv : null);
-let csvContent = null;
-if (inputCsv && fs.existsSync(inputCsv)) {
-  csvContent = fs.readFileSync(inputCsv, 'utf-8');
-}
+const isCli = process.argv[1] && path.resolve(process.argv[1]) === path.resolve('scripts/gerar-schema-snapshot.mjs');
+if (isCli) {
+  const inputCsv = process.argv[2] || encontrarSnapshotProducaoMaisRecente();
+  let csvContent = null;
+  if (inputCsv && fs.existsSync(inputCsv)) {
+    csvContent = fs.readFileSync(inputCsv, 'utf-8');
+  }
 
-const snapshot = buildSchemaSnapshot(csvContent);
-const outputPath = path.resolve(process.cwd(), 'tests/fixtures/schema-snapshot.json');
-fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-fs.writeFileSync(outputPath, JSON.stringify(snapshot, null, 2), 'utf-8');
-console.log(`Schema snapshot gerado com sucesso em: ${outputPath}`);
-console.log(`- Origem: ${snapshot.origem}`);
-console.log(`- RPCs mapeadas: ${Object.keys(snapshot.rpcs).length}`);
-console.log(`- Tabelas/Views mapeadas: ${Object.keys(snapshot.tables).length}`);
+  const snapshot = buildSchemaSnapshot(csvContent);
+  const outputPath = path.resolve(process.cwd(), 'tests/fixtures/schema-snapshot.json');
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, JSON.stringify(snapshot, null, 2), 'utf-8');
+  console.log(`Schema snapshot gerado com sucesso em: ${outputPath}`);
+  console.log(`- Fonte CSV: ${inputCsv || '(nenhum)'}`);
+  console.log(`- Origem: ${snapshot.origem}`);
+  console.log(`- Extensões mapeadas: ${Object.keys(snapshot.extensions).length}`);
+  console.log(`- Defaults mapeados: ${Object.keys(snapshot.defaults).length}`);
+  console.log(`- Publicações realtime: ${Object.keys(snapshot.realtime).length}`);
+  console.log(`- RPCs mapeadas: ${Object.keys(snapshot.rpcs).length}`);
+  console.log(`- Tabelas/Views mapeadas: ${Object.keys(snapshot.tables).length}`);
+}

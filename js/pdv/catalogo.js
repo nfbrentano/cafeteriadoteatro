@@ -75,11 +75,28 @@ export function registrarCatalogoPDV() {
 
   async function loadProdutos() {
     try {
-      const { data: produtosData, error } = await window.cafeteriaSupabase
-        .from('produtos')
-        .select('*')
-        .eq('ativo', true)
-        .order('ordem');
+      const [{ data: produtosData, error }, { data: catsData }, { data: faixasData }, { data: precosData }] = await Promise.all([
+        window.cafeteriaSupabase
+          .from('produtos')
+          .select('*')
+          .eq('ativo', true)
+          .order('ordem'),
+        window.cafeteriaSupabase
+          .from('categorias')
+          .select('*')
+          .eq('ativo', true),
+        window.cafeteriaSupabase
+          .from('faixas_horario')
+          .select('*')
+          .order('ordem'),
+        window.cafeteriaSupabase
+          .from('produto_precos_faixa')
+          .select('*')
+      ]);
+
+      estadoPDV.allCategories = catsData || [];
+      estadoPDV.allFaixasHorario = faixasData || [];
+      estadoPDV.allPrecosFaixa = precosData || [];
 
       if (!error && produtosData) {
         estadoPDV.allProducts = produtosData.filter(p => !p.apenas_encomenda);
@@ -242,6 +259,19 @@ export function registrarCatalogoPDV() {
         (totalQtyVal > 0 ? ' is-in-cart' : '');
 
       const descHtml = p.descricao ? `<p class="product-card__desc">${escapeHtml(p.descricao)}</p>` : '';
+      const catObj = (estadoPDV.allCategories || []).find(c => String(c.id) === String(p.categoria_id)) || null;
+      const vigencia = (window.FaixasHorario && typeof window.FaixasHorario.avaliarProdutoVigente === 'function')
+        ? window.FaixasHorario.avaliarProdutoVigente(p, catObj, {
+            faixas: estadoPDV.allFaixasHorario || [],
+            precosFaixa: estadoPDV.allPrecosFaixa || [],
+            canal: 'pdv'
+          })
+        : { preco: Number(p.preco), expresso: Boolean(p.expresso || catObj?.expresso) };
+      const precoExibido = Number(vigencia.preco ?? p.preco);
+      const isExpresso = Boolean(vigencia.expresso);
+      const expressoBadgeHtml = isExpresso
+        ? `<span class="badge-expresso-pdv" style="background:#5b21b6; color:#fff; font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; margin-left:6px; vertical-align:middle;">⚡ Expresso</span>`
+        : '';
       const isPromo = activePromos.some(promo => promo.produto_id === p.id || promo.categoria_id === p.categoria_id);
       const promoBadgeHtml = isPromo ? `<span style="background:#e74c3c; color:#fff; font-size:10px; padding:2px 6px; border-radius:4px; margin-left:8px; vertical-align:middle;">PROMO</span>` : '';
       const stampHtml = p.disponivel === false ? `<div class="esgotado-stamp">ESGOTADO</div>` : '';
@@ -270,12 +300,12 @@ export function registrarCatalogoPDV() {
 
       card.innerHTML = `
         <div class="product-card__header">
-          <h4>${escapeHtml(p.nome)}${promoBadgeHtml}</h4>
+          <h4>${escapeHtml(p.nome)}${expressoBadgeHtml}${promoBadgeHtml}</h4>
           ${descHtml}
           ${selosHtml}
         </div>
         <div class="product-card__bottom">
-          <span class="price">R$ ${Number(p.preco).toFixed(2).replace('.', ',')}</span>
+          <span class="price">R$ ${precoExibido.toFixed(2).replace('.', ',')}</span>
           ${actionBadgeHtml}
         </div>
         ${stampHtml}

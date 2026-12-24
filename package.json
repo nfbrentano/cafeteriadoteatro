@@ -19,7 +19,8 @@
     "test:coverage": "vitest run --coverage",
     "test:db": "node scripts/test-db-runner.js",
     "test:e2e": "playwright test",
-    "db:migrate": "node scripts/db-migrate.mjs"
+    "db:migrate": "node scripts/db-migrate.mjs",
+    "db:check-prod": "node scripts/verificar-migrations-producao.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",

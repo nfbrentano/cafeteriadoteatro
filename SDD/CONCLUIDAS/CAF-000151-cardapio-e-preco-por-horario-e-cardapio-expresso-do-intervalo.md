@@ -1,7 +1,7 @@
 # [FEAT] Cardápio e preço por horário (dayparting) e cardápio expresso do intervalo
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Concluída
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-23
 
 ## Detalhes da Atividade
 
@@ -54,17 +54,17 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado a categoria "Almoço" vinculada à faixa seg–sex 11h–14h, quando o cliente abre o QR às 15h de terça, então a categoria não aparece; às 12h, aparece.
-- [ ] **CA02:** Dado nenhum vínculo de faixa, quando qualquer canal carrega o cardápio, então todos os itens ativos aparecem com o preço de hoje (caso negativo: nada muda).
-- [ ] **CA03:** Dado o "Combo Universitário" a R$ 14,00 na faixa 7h–10h e R$ 17,00 fora dela, quando pedido às 9h, então custa R$ 14,00; às 11h, R$ 17,00.
-- [ ] **CA04:** Dado um payload enviado às 15h com um item da faixa do almoço, quando chega ao servidor, então é recusado com "Item disponível das 11h às 14h".
-- [ ] **CA05:** Dado um aparelho com o relógio errado (2 horas adiantado), quando envia um pedido, então vale o horário do servidor em SP.
-- [ ] **CA06:** Dado o modo espetáculo ativo com intervalo às 21:00, quando o cliente abre o QR às 21:02, então vê só os itens expressos e um aviso "Cardápio do intervalo".
-- [ ] **CA07:** Dado o mesmo momento, quando o operador abre o PDV, então vê todos os itens e os expressos com selo.
-- [ ] **CA08:** Dado um pré-pedido do intervalo com um crepe (não expresso), quando enviado, então o servidor recusa e indica o item.
-- [ ] **CA09:** Dado um cliente com item da faixa no carrinho quando a faixa termina, quando toca em enviar, então vê o aviso e a opção de remover o item, sem perder o resto do carrinho.
-- [ ] **CA10:** Dado o editor do admin, quando escolho "sábado 21h", então a pré-visualização mostra exatamente os itens e preços que o cliente veria.
-- [ ] **CA11:** Dado um carrinho montado às 9:59 com o preço da manhã, quando enviado às 10:01, então o preço da manhã é honrado e o pedido registra a tolerância; enviado às 10:03, vale o preço novo.
+- [x] **CA01:** Dado a categoria "Almoço" vinculada à faixa seg–sex 11h–14h, quando o cliente abre o QR às 15h de terça, então a categoria não aparece; às 12h, aparece.
+- [x] **CA02:** Dado nenhum vínculo de faixa, quando qualquer canal carrega o cardápio, então todos os itens ativos aparecem com o preço de hoje (caso negativo: nada muda).
+- [x] **CA03:** Dado o "Combo Universitário" a R$ 14,00 na faixa 7h–10h e R$ 17,00 fora dela, quando pedido às 9h, então custa R$ 14,00; às 11h, R$ 17,00.
+- [x] **CA04:** Dado um payload enviado às 15h com um item da faixa do almoço, quando chega ao servidor, então é recusado com "Item disponível das 11h às 14h".
+- [x] **CA05:** Dado um aparelho com o relógio errado (2 horas adiantado), quando envia um pedido, então vale o horário do servidor em SP.
+- [x] **CA06:** Dado o modo espetáculo ativo com intervalo às 21:00, quando o cliente abre o QR às 21:02, então vê só os itens expressos e um aviso "Cardápio do intervalo".
+- [x] **CA07:** Dado o mesmo momento, quando o operador abre o PDV, então vê todos os itens e os expressos com selo.
+- [x] **CA08:** Dado um pré-pedido do intervalo com um crepe (não expresso), quando enviado, então o servidor recusa e indica o item.
+- [x] **CA09:** Dado um cliente com item da faixa no carrinho quando a faixa termina, quando toca em enviar, então vê o aviso e a opção de remover o item, sem perder o resto do carrinho.
+- [x] **CA10:** Dado o editor do admin, quando escolho "sábado 21h", então a pré-visualização mostra exatamente os itens e preços que o cliente veria.
+- [x] **CA11:** Dado um carrinho montado às 9:59 com o preço da manhã, quando enviado às 10:01, então o preço da manhã é honrado e o pedido registra a tolerância; enviado às 10:03, vale o preço novo.
 
 ## O que a atividade não inclui
 
@@ -81,9 +81,9 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | Quais itens são "expressos" e até quantos minutos de preparo? | PO | Sim (para ligar o expresso) | |
-| D02 | O cardápio expresso começa no início do intervalo ou X minutos antes (pré-pedidos)? | PO | Não | |
-| D03 | Tolerância de virada de faixa de 2 minutos é aceitável? | PO | Não | |
+| D01 | Quais itens são "expressos" e até quantos minutos de preparo? | PO | Sim (para ligar o expresso) | Flag manual `expresso` por categoria/produto no Admin (sugerindo/marcando automaticamente itens com `tempo_preparo_min <= 5` ou estação `bar` quando aplicável). |
+| D02 | O cardápio expresso começa no início do intervalo ou X minutos antes (pré-pedidos)? | PO | Não | Da abertura do intervalo até o fim (+120 min, conforme `theater-mode`) para o cardápio ao vivo; pré-pedidos ("Reservar para o intervalo") sempre restringem a itens expressos. |
+| D03 | Tolerância de virada de faixa de 2 minutos é aceitável? | PO | Não | Sim, tolerância de 2 minutos a partir de `carrinho_iniciado_em`, registrada em `pedidos.faixa_tolerancia_aplicada`. |
 
 ## Sugestões de casos de teste
 

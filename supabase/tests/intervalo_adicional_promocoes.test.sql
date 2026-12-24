@@ -31,6 +31,12 @@ INSERT INTO public.perfis (id, nome, role, ativo)
 VALUES ('00000000-0000-0000-0000-000000000135', 'Barista 135', 'barista', true)
 ON CONFLICT (id) DO UPDATE SET role = 'barista', ativo = true;
 
+INSERT INTO public.mesas (codigo, descricao, ativo)
+VALUES
+  ('M05', 'Mesa 05', true),
+  ('M06', 'Mesa 06', true)
+ON CONFLICT (codigo) DO NOTHING;
+
 INSERT INTO public.categorias (id, nome, estacao, ativo, ordem)
 VALUES ('cat-salg-135', 'Salgados 135', 'cozinha', true, 99)
 ON CONFLICT (id) DO NOTHING;
@@ -42,14 +48,20 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- CT01 / CA03: Payload antigo (sem is_intervalo, retirada_em, pedido_origem_id)
-WITH created AS (
-  SELECT (public.criar_pedido(jsonb_build_object(
+-- Separa a escrita da leitura em statements distintos para enxergar o novo CommandId no MVCC do Postgres.
+SELECT set_config(
+  'test.pedido_legado_id',
+  (public.criar_pedido(jsonb_build_object(
     'mesa_codigo', 'M05',
     'itens', jsonb_build_array(jsonb_build_object('produto_id', 'coxinha-135', 'quantidade', 1))
-  ))->>'id')::BIGINT AS id
-)
+  ))->>'id'),
+  true
+);
+
 SELECT is(
-  (SELECT is_intervalo IS FALSE AND retirada_em IS NULL AND pedido_origem_id IS NULL FROM public.pedidos WHERE id = (SELECT id FROM created)),
+  (SELECT is_intervalo IS FALSE AND retirada_em IS NULL AND pedido_origem_id IS NULL
+   FROM public.pedidos
+   WHERE id = current_setting('test.pedido_legado_id')::BIGINT),
   true,
   'Payload legado deve gravar is_intervalo=false, retirada_em=NULL, pedido_origem_id=NULL'
 );
@@ -59,15 +71,20 @@ INSERT INTO public.pedidos (id, numero_pedido, mesa_codigo, status, total)
 VALUES (9991351, 120, 'M05', 'pendente', 8.00)
 ON CONFLICT (id) DO NOTHING;
 
-WITH created_add AS (
-  SELECT (public.criar_pedido(jsonb_build_object(
+SELECT set_config(
+  'test.pedido_adicional_id',
+  (public.criar_pedido(jsonb_build_object(
     'mesa_codigo', 'M05',
     'pedido_origem_id', 9991351,
     'itens', jsonb_build_array(jsonb_build_object('produto_id', 'coxinha-135', 'quantidade', 1))
-  ))->>'id')::BIGINT AS id
-)
+  ))->>'id'),
+  true
+);
+
 SELECT is(
-  (SELECT pedido_origem_id FROM public.pedidos WHERE id = (SELECT id FROM created_add)),
+  (SELECT pedido_origem_id
+   FROM public.pedidos
+   WHERE id = current_setting('test.pedido_adicional_id')::BIGINT),
   9991351::BIGINT,
   'Pedido adicional válido deve gravar pedido_origem_id'
 );

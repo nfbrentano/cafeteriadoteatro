@@ -115,9 +115,13 @@
   let vinculosAdicionais = [];
   let promocoesAtivas = [];
   let sugestoesConfig = [];
+  let faixasHorario = [];
+  let precosFaixa = [];
 
   let categoriaAtivaId = null;
   let carrinho = [];
+  let carrinhoIniciadoEm = null;
+  let totemDaypartTimerId = null;
   let jaMostrouSugestoesNoCiclo = false;
   let itemEmEdicao = null;
   let paraViagem = false;
@@ -493,14 +497,18 @@
         { data: adics },
         { data: vincs },
         { data: promos },
-        { data: sugs }
+        { data: sugs },
+        { data: faixas },
+        { data: precos }
       ] = await Promise.all([
         window.cafeteriaSupabase.from('categorias').select('*').eq('ativo', true).order('ordem'),
         window.cafeteriaSupabase.from('produtos').select('*').eq('ativo', true).eq('disponivel', true).order('ordem'),
         window.cafeteriaSupabase.from('adicionais').select('*').eq('ativo', true).order('nome'),
         window.cafeteriaSupabase.from('v_adicionais_produto').select('produto_id, adicional_id'),
         window.cafeteriaSupabase.from('promocoes').select('*').eq('ativo', true),
-        window.cafeteriaSupabase.from('sugestoes_regras').select('*').eq('ativo', true).order('ordem')
+        window.cafeteriaSupabase.from('sugestoes_regras').select('*').eq('ativo', true).order('ordem'),
+        window.cafeteriaSupabase.from('faixas_horario').select('*').order('ordem'),
+        window.cafeteriaSupabase.from('produto_precos_faixa').select('*')
       ]);
 
       categorias = (cats || []).filter((c) => c.id !== 'todos');
@@ -509,6 +517,8 @@
       adicionais = adics || [];
       vinculosAdicionais = vincs || [];
       sugestoesConfig = sugs || [];
+      faixasHorario = faixas || [];
+      precosFaixa = precos || [];
 
       const agora = new Date();
       promocoesAtivas = (promos || []).filter((pr) => {
@@ -544,6 +554,13 @@
       initBuscaTotem();
       renderizarCategorias();
       renderizarProdutos();
+
+      if (!totemDaypartTimerId) {
+        totemDaypartTimerId = setInterval(() => {
+          renderizarCategorias();
+          renderizarProdutos();
+        }, 60000);
+      }
     } catch (err) {
       console.error('Erro ao carregar dados do totem:', err);
     }
@@ -584,6 +601,8 @@
             btn.style.background = '#fff';
             btn.style.color = '#6b21a8';
           }
+          renderizarCategorias();
+          renderizarProdutos();
         });
       }
     } else {
@@ -616,9 +635,26 @@
     }
   }
 
+  function obterCatalogoVigenteTotem() {
+    if (!window.FaixasHorario || typeof window.FaixasHorario.filtrarCatalogoVigente !== 'function') {
+      return { categorias, produtos, intervaloExpressoAtivo: false };
+    }
+    return window.FaixasHorario.filtrarCatalogoVigente(categorias, produtos, {
+      faixas: faixasHorario,
+      precosFaixa,
+      espetaculoConfig: espetaculoTotemConfig,
+      isIntervalo: Boolean(reservandoParaIntervaloTotem),
+      canal: 'totem'
+    });
+  }
+
   function renderizarCategorias() {
     if (!categoriesBar) return;
-    categoriesBar.innerHTML = categorias.map((c) => {
+    const { categorias: catsVisiveis } = obterCatalogoVigenteTotem();
+    if (catsVisiveis.length > 0 && !catsVisiveis.some((c) => c.id === categoriaAtivaId)) {
+      categoriaAtivaId = catsVisiveis[0].id;
+    }
+    categoriesBar.innerHTML = catsVisiveis.map((c) => {
       const active = c.id === categoriaAtivaId ? 'is-active' : '';
       const isSelected = c.id === categoriaAtivaId ? 'true' : 'false';
       const icone = c.icone || '☕';
@@ -654,17 +690,32 @@
 
   function renderizarProdutos() {
     if (!productsGrid) return;
+    const { produtos: prodsVigentes, intervaloExpressoAtivo } = obterCatalogoVigenteTotem();
     let lista = categoriaAtivaId
-      ? produtos.filter((p) => p.categoria_id === categoriaAtivaId)
-      : produtos;
+      ? prodsVigentes.filter((p) => p.categoria_id === categoriaAtivaId)
+      : prodsVigentes;
 
     if (termoBuscaTotem) {
       if (window.SmartSearch && typeof window.SmartSearch.filterProducts === 'function') {
-        lista = window.SmartSearch.filterProducts(produtos, termoBuscaTotem);
+        lista = window.SmartSearch.filterProducts(prodsVigentes, termoBuscaTotem);
       } else {
         const q = termoBuscaTotem.toLowerCase();
-        lista = produtos.filter((p) => p.nome.toLowerCase().includes(q) || (p.descricao && p.descricao.toLowerCase().includes(q)));
+        lista = prodsVigentes.filter((p) => p.nome.toLowerCase().includes(q) || (p.descricao && p.descricao.toLowerCase().includes(q)));
       }
+    }
+
+    const avisoTotemId = 'totem-aviso-expresso';
+    let avisoTotem = document.getElementById(avisoTotemId);
+    if (intervaloExpressoAtivo) {
+      if (!avisoTotem && productsGrid.parentElement) {
+        avisoTotem = document.createElement('div');
+        avisoTotem.id = avisoTotemId;
+        avisoTotem.style.cssText = 'background:#4c1d95;color:#fff;text-align:center;padding:8px 14px;border-radius:10px;margin-bottom:12px;font-weight:700;font-size:14px;';
+        avisoTotem.textContent = '⚡ Cardápio do intervalo — exibindo apenas itens expressos.';
+        productsGrid.parentElement.insertBefore(avisoTotem, productsGrid);
+      }
+    } else if (avisoTotem) {
+      avisoTotem.remove();
     }
 
     if (lista.length === 0) {
@@ -909,6 +960,9 @@
       precoBase = (p1 * 0.5) + (p2 * 0.5);
     }
 
+    if (carrinho.length === 0) {
+      carrinhoIniciadoEm = new Date().toISOString();
+    }
     carrinho.push({
       produto: prod,
       quantidade: itemEmEdicao.quantidade,
@@ -957,6 +1011,7 @@
 
   function limparCarrinhoSilencioso() {
     carrinho = [];
+    carrinhoIniciadoEm = null;
     jaMostrouSugestoesNoCiclo = false;
     reservandoParaIntervaloTotem = false;
     const btnReservar = document.getElementById('btn-totem-reservar-intervalo');
@@ -1070,7 +1125,10 @@
         const prodId = btn.getAttribute('data-prod-id');
         const prod = produtos.find((x) => x.id === prodId);
         if (prod) {
-          carrinho.push({
+          if (carrinho.length === 0) {
+      carrinhoIniciadoEm = new Date().toISOString();
+    }
+    carrinho.push({
             produto: prod,
             quantidade: 1,
             adicionais: [],
@@ -1304,6 +1362,30 @@
       return;
     }
 
+    if (window.FaixasHorario && typeof window.FaixasHorario.validarCarrinhoNaVirada === 'function') {
+      const agora = new Date();
+      const inicioCart = carrinhoIniciadoEm ? new Date(carrinhoIniciadoEm) : null;
+      const dentroTolerancia = inicioCart && (agora - inicioCart) <= (2 * 60 * 1000) && inicioCart <= agora;
+      const validacao = window.FaixasHorario.validarCarrinhoNaVirada(carrinho, categorias, produtos, {
+        faixas: faixasHorario,
+        precosFaixa,
+        momento: dentroTolerancia ? inicioCart : agora,
+        espetaculoConfig: espetaculoTotemConfig,
+        isIntervalo: Boolean(reservandoParaIntervaloTotem),
+        canal: 'totem'
+      });
+      if (!validacao.valido) {
+        const idsRemover = new Set(validacao.itensIndisponiveis.map((i) => String(i.produto_id)));
+        const nomes = validacao.itensIndisponiveis.map((i) => i.nome).join(', ');
+        carrinho = carrinho.filter((it) => !idsRemover.has(String(it.produto?.id || it.produto_id)));
+        if (carrinho.length === 0) carrinhoIniciadoEm = null;
+        anunciarA11y(`Itens indisponíveis removidos do carrinho: ${nomes}.`, true);
+        renderizarCategorias();
+        renderizarProdutos();
+        return;
+      }
+    }
+
     btnEnviarPedido.disabled = true;
     const originalTxt = btnEnviarPedido.innerHTML;
     btnEnviarPedido.innerHTML = '⏳ Gerando sua senha...';
@@ -1323,6 +1405,7 @@
         campanha_id: totemCupomAplicado?.campanha_id || null,
         desconto_cupom: totemCupomAplicado?.desconto_calculado || 0,
         is_intervalo: Boolean(reservandoParaIntervaloTotem),
+        carrinho_iniciado_em: carrinhoIniciadoEm,
         retirada_em: retiradaEmIso,
         espetaculo_nome: (reservandoParaIntervaloTotem && espetaculoTotemConfig) ? (espetaculoTotemConfig.nome || espetaculoTotemConfig.espetaculo_nome) : null,
         horario_retirada: (reservandoParaIntervaloTotem && espetaculoTotemConfig) ? (espetaculoTotemConfig.horario_intervalo || espetaculoTotemConfig.espetaculo_horario_intervalo) : null,

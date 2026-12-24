@@ -2946,4 +2946,23 @@ tbody tr:hover { background: var(--admin-hover); }
 .adm-metricas-sug-card-stats[class] { font-size: 11px; color: #64748b; margin-top: 2px; }
 .adm-metricas-sug-card-taxa[class] { font-size: 13px; font-weight: 800; color: #16a34a; margin-top: 4px; }
 
+/* CAF-000151: Faixas de Horário (Dayparting) & Pré-visualização */
+.adm-faixas-section[class] { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--admin-border2, #334155); }
+.adm-faixas-header[class] { margin-bottom: 14px; }
+.adm-faixas-title[class] { font-size: 1.15rem; }
+.adm-faixas-form[class] { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
+.adm-faixas-field[class] { margin: 0; }
+.adm-faixas-field--grow[class] { margin: 0; min-width: 180px; flex: 1; }
+.adm-faixas-dias[class] { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding-bottom: 6px; }
+.adm-faixas-dia-label[class] { font-size: 12px; }
+.adm-faixas-list[class] { margin-bottom: 18px; }
+.adm-faixas-preview-box[class] { background: rgba(0, 0, 0, 0.12); padding: 14px; border-radius: 10px; }
+.adm-faixas-preview-controls[class] { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+.adm-faixas-preview-dia[class] { width: auto; min-width: 130px; }
+.adm-faixas-preview-hora[class] { width: auto; }
+.adm-faixas-preview-intervalo[class] { font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.adm-faixas-wrap[class] { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+.adm-precos-faixa-wrap[class] { display: flex; flex-direction: column; gap: 6px; }
+.adm-cat-faixas-wrap[class] { display: flex; flex-wrap: wrap; gap: 10px; }
+
 

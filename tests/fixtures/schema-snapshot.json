@@ -1,6 +1,96 @@
 {
   "origem": "producao_real",
-  "gerado_em": "2026-12-14T13:39:54.112Z",
+  "gerado_em": "2026-12-24T02:58:37.485Z",
+  "extensions": {
+    "pg_cron": {
+      "schema": "pg_catalog",
+      "version": "1.6.4"
+    },
+    "pg_stat_statements": {
+      "schema": "extensions",
+      "version": "1.11"
+    },
+    "pgcrypto": {
+      "schema": "extensions",
+      "version": "1.3"
+    },
+    "plpgsql": {
+      "schema": "pg_catalog",
+      "version": "1.0"
+    },
+    "supabase_vault": {
+      "schema": "vault",
+      "version": "0.3.1"
+    },
+    "uuid-ossp": {
+      "schema": "extensions",
+      "version": "1.1"
+    }
+  },
+  "defaults": {
+    "acessos.created_at": "now()",
+    "acessos.data_visita": "((now() AT TIME ZONE 'America/Sao_Paulo'::text))::date",
+    "acessos.id": "nextval('acessos_id_seq'::regclass)",
+    "acessos.pagina": "'/'::text",
+    "adicionais.ativo": "true",
+    "adicionais.ordem": "0",
+    "adicionais.preco": "0",
+    "cliente_conta_movimentos.created_at": "now()",
+    "cliente_conta_movimentos.id": "nextval('cliente_conta_movimentos_id_seq'::regclass)",
+    "contador.created_at": "now()",
+    "contador.data_referencia": "CURRENT_DATE",
+    "contador.id": "nextval('contador_id_seq'::regclass)",
+    "contador.quantidade_acessos": "0",
+    "cortesia_regras.ativo": "true",
+    "cortesia_regras.id": "nextval('cortesia_regras_id_seq'::regclass)",
+    "cortesia_regras.qtd_por_unidade": "1",
+    "fechamentos.created_at": "now()",
+    "fechamentos.desconto_manual": "0",
+    "fechamentos.id": "gen_random_uuid()",
+    "fechamentos.parcial": "false",
+    "fechamentos.taxa_servico": "0",
+    "fechamentos.total_conta": "0",
+    "fechamentos.troco": "0",
+    "fechamentos.valor_abatido": "0",
+    "pedido_item_adicionais.custo": "0",
+    "pedido_item_adicionais.id": "nextval('pedido_item_adicionais_id_seq'::regclass)",
+    "pedido_itens.cancelado": "false",
+    "pedido_itens.custo_unitario": "0",
+    "pedido_itens.desconto": "0",
+    "pedido_itens.id": "nextval('pedido_itens_id_seq'::regclass)",
+    "pedido_itens.lancado_depois": "false",
+    "pedido_itens.quantidade": "1",
+    "pedido_itens.quantidade_paga": "0",
+    "pedidos.alergias_cliente": "'{}'::text[]",
+    "pedidos.created_at": "now()",
+    "pedidos.desconto_cupom": "0",
+    "pedidos.id": "nextval('pedidos_id_seq'::regclass)",
+    "pedidos.is_intervalo": "false",
+    "pedidos.nao_retirado": "false",
+    "pedidos.numero_pedido": "nextval('pedidos_numero_pedido_seq'::regclass)",
+    "pedidos.origem": "'pdv'::text",
+    "pedidos.para_viagem": "false",
+    "pedidos.pedido_token": "gen_random_uuid()",
+    "pedidos.prioridade": "0",
+    "pedidos.status": "'pendente'::text",
+    "pedidos.status_pagamento": "'pendente'::text",
+    "pedidos.taxa_pagamento_fixa": "0",
+    "pedidos.taxa_pagamento_percentual": "0",
+    "pedidos.taxa_pagamento_valor": "0",
+    "pedidos.total": "0",
+    "pedidos.updated_at": "now()",
+    "promocoes.ativo": "true",
+    "promocoes.created_at": "now()",
+    "promocoes.id": "nextval('promocoes_id_seq'::regclass)",
+    "promocoes.ordem": "0"
+  },
+  "realtime": {
+    "supabase_realtime": [
+      "public.pedido_itens",
+      "public.pedidos",
+      "public.pix_cobrancas"
+    ]
+  },
   "rpcs": {
     "adicionar_itens_pedido": {
       "parameters": [
@@ -13,6 +103,9 @@
         "p_item_id",
         "p_motivo"
       ]
+    },
+    "consolidar_contador_dia_anterior": {
+      "parameters": []
     },
     "criar_pedido": {
       "parameters": [
@@ -39,6 +132,14 @@
         "p_idempotency_key"
       ]
     },
+    "fechar_caixa": {
+      "parameters": [
+        "p_caixa_id",
+        "p_contagem",
+        "p_observacoes",
+        "p_valores_informados"
+      ]
+    },
     "fechar_conta_mesa": {
       "parameters": [
         "p_mesa_codigo",
@@ -49,8 +150,8 @@
         "p_idempotency_key",
         "p_cupom_codigo",
         "p_campanha_id",
-        "2)",
-        "p_autorizacao_id"
+        "p_autorizacao_id",
+        "2)"
       ]
     },
     "fn_calcular_custo_adicional": {
@@ -68,6 +169,9 @@
         "p_caixa_id"
       ]
     },
+    "fn_gerar_qr_token_mesa": {
+      "parameters": []
+    },
     "get_user_role": {
       "parameters": []
     },
@@ -84,11 +188,26 @@
         "p_fechamento_mesa_id"
       ]
     },
+    "parear_totem": {
+      "parameters": [
+        "p_codigo"
+      ]
+    },
     "processar_cashback_pedido": {
       "parameters": [
         "p_pedido_id",
         "p_cliente_id",
         "p_valor_elegivel"
+      ]
+    },
+    "promocoes_do_dia": {
+      "parameters": [
+        "p_data"
+      ]
+    },
+    "regenerar_qr_token_mesa": {
+      "parameters": [
+        "p_mesa_id"
       ]
     },
     "registrar_uso_cupom": {
@@ -119,8 +238,10 @@
         "p_autorizador_id"
       ]
     },
-    "consolidar_contador_dia_anterior": {
-      "parameters": []
+    "validar_sessao_totem": {
+      "parameters": [
+        "p_token"
+      ]
     },
     "validar_cupom": {
       "parameters": [
@@ -158,11 +279,6 @@
     },
     "cancelar_cortesia_em_cascata": {
       "parameters": []
-    },
-    "promocoes_do_dia": {
-      "parameters": [
-        "p_data"
-      ]
     },
     "aplicar_promocoes_pedido": {
       "parameters": [
@@ -205,14 +321,6 @@
     "get_totais_caixa": {
       "parameters": [
         "p_caixa_id"
-      ]
-    },
-    "fechar_caixa": {
-      "parameters": [
-        "p_caixa_id",
-        "p_valores_informados",
-        "p_observacoes",
-        "p_contagem"
       ]
     },
     "fn_checar_conclusao_pedido": {
@@ -357,9 +465,6 @@
     "fn_proteger_cargo_sistema": {
       "parameters": []
     },
-    "fn_gerar_qr_token_mesa": {
-      "parameters": []
-    },
     "consultar_status_pedido_cliente": {
       "parameters": [
         "p_pedido_token"
@@ -385,11 +490,6 @@
     "atender_chamado_mesa": {
       "parameters": [
         "p_chamado_id"
-      ]
-    },
-    "regenerar_qr_token_mesa": {
-      "parameters": [
-        "p_mesa_id"
       ]
     },
     "consultar_janelas_ocupadas_online": {
@@ -420,16 +520,6 @@
     },
     "expirar_pedidos_totem_vencidos": {
       "parameters": []
-    },
-    "parear_totem": {
-      "parameters": [
-        "p_codigo"
-      ]
-    },
-    "validar_sessao_totem": {
-      "parameters": [
-        "p_token"
-      ]
     },
     "receber_pedido_totem": {
       "parameters": [
@@ -772,9 +862,75 @@
     },
     "fn_notificar_push_pedido_status": {
       "parameters": []
+    },
+    "fn_inserir_combo_escolhas": {
+      "parameters": [
+        "p_pedido_item_id",
+        "p_componentes"
+      ]
+    },
+    "reconciliar_estoque_e_lotes": {
+      "parameters": [
+        "p_aplicar"
+      ]
+    },
+    "fn_formatar_hora_faixa": {
+      "parameters": [
+        "p_hora"
+      ]
+    },
+    "fn_faixa_horario_ativa": {
+      "parameters": [
+        "p_faixa_id",
+        "p_momento"
+      ]
+    },
+    "fn_intervalo_expresso_ativo": {
+      "parameters": [
+        "p_momento"
+      ]
+    },
+    "fn_produto_vigente": {
+      "parameters": [
+        "p_produto_id",
+        "p_momento",
+        "p_carrinho_iniciado_em",
+        "p_is_intervalo",
+        "p_canal"
+      ]
     }
   },
   "tables": {
+    "acessos": {
+      "columns": [
+        "id",
+        "pagina",
+        "data_visita",
+        "created_at",
+        "ip",
+        "user_agent"
+      ]
+    },
+    "adicionais": {
+      "columns": [
+        "id",
+        "nome",
+        "preco",
+        "ativo",
+        "ordem",
+        "estoque_item_id",
+        "created_at"
+      ]
+    },
+    "adicional_vinculos": {
+      "columns": [
+        "id",
+        "adicional_id",
+        "categoria_id",
+        "produto_id",
+        "created_at"
+      ]
+    },
     "campanhas": {
       "columns": [
         "id",
@@ -791,11 +947,27 @@
         "ativa",
         "usos_registrados",
         "receita_atribuida",
-        "descricao",
         "valido_de",
         "valido_ate",
         "max_usos",
-        "max_usos_por_cliente"
+        "max_usos_por_cliente",
+        "descricao"
+      ]
+    },
+    "cliente_conta_movimentos": {
+      "columns": [
+        "id",
+        "cliente_id",
+        "tipo",
+        "valor",
+        "pedido_id",
+        "fechamento_id",
+        "forma_pagamento",
+        "motivo",
+        "criado_por",
+        "criado_por_nome",
+        "created_at",
+        "fechamento_mesa_id"
       ]
     },
     "clientes": {
@@ -815,6 +987,27 @@
         "limite_credito",
         "dia_vencimento",
         "saldo_conta"
+      ]
+    },
+    "contador": {
+      "columns": [
+        "id",
+        "numero",
+        "data_referencia",
+        "created_at",
+        "quantidade_acessos",
+        "valor",
+        "updated_at"
+      ]
+    },
+    "cortesia_regras": {
+      "columns": [
+        "id",
+        "produto_cortesia_id",
+        "categoria_liberadora_id",
+        "produto_liberador_id",
+        "qtd_por_unidade",
+        "ativo"
       ]
     },
     "despesas": {
@@ -874,7 +1067,8 @@
         "fornecedor_id",
         "despesa_id",
         "lote_id",
-        "lote_codigo"
+        "lote_codigo",
+        "movimento_origem_id"
       ]
     },
     "fechamentos": {
@@ -905,6 +1099,26 @@
         "estoque_item_id",
         "quantidade",
         "created_at"
+      ]
+    },
+    "pedido_item_adicionais": {
+      "columns": [
+        "id",
+        "pedido_item_id",
+        "adicional_id",
+        "nome",
+        "preco",
+        "custo"
+      ]
+    },
+    "pedido_item_sabores": {
+      "columns": [
+        "id",
+        "pedido_item_id",
+        "lado",
+        "produto_id",
+        "nome",
+        "preco"
       ]
     },
     "pedido_itens": {
@@ -981,7 +1195,9 @@
         "prioridade",
         "prioridade_motivo",
         "pago_em",
-        "alergias_cliente"
+        "alergias_cliente",
+        "faixa_tolerancia_aplicada",
+        "faixa_tolerancia_detalhe"
       ]
     },
     "perfis": {
@@ -1004,6 +1220,45 @@
         "produto_id",
         "adicional_id",
         "criado_em"
+      ]
+    },
+    "promocao_itens": {
+      "columns": [
+        "id",
+        "promocao_id",
+        "produto_id",
+        "categoria_id"
+      ]
+    },
+    "promocoes": {
+      "columns": [
+        "id",
+        "nome",
+        "descricao",
+        "tipo",
+        "percentual",
+        "qtd_compra",
+        "qtd_leva",
+        "dias_semana",
+        "vigencia_inicio",
+        "vigencia_fim",
+        "imagem_url",
+        "ativo",
+        "ordem",
+        "created_at"
+      ]
+    },
+    "totem_sugestoes": {
+      "columns": [
+        "id",
+        "gatilho_categoria_id",
+        "gatilho_produto_id",
+        "produto_sugerido_id",
+        "frase_destaque",
+        "ordem",
+        "ativo",
+        "created_at",
+        "produto_id"
       ]
     },
     "v_adicionais_produto": {
@@ -1080,25 +1335,31 @@
         "retirada_em"
       ]
     },
-    "acessos": {
-      "columns": [
-        "id",
-        "pagina",
-        "data_visita",
-        "created_at",
-        "ip",
-        "user_agent"
-      ]
+    "v_produto_alergenicos": {
+      "columns": []
     },
-    "contador": {
+    "v_produtos_revisao_alergenicos": {
+      "columns": []
+    },
+    "v_saldo_mesa": {
+      "columns": []
+    },
+    "business_hours": {
       "columns": [
         "id",
-        "numero",
-        "data_referencia",
-        "quantidade_acessos",
-        "created_at",
-        "valor",
-        "updated_at"
+        "seg_qui_abre",
+        "seg_qui_fecha",
+        "sex_abre",
+        "sex_fecha",
+        "sab_dom_ativo",
+        "sab_dom_abre",
+        "sab_dom_fecha",
+        "aviso_especial",
+        "updated_at",
+        "dia_semana",
+        "abertura",
+        "fechamento",
+        "ativo"
       ]
     },
     "configuracoes_sistema": {
@@ -1132,22 +1393,6 @@
         "created_at"
       ]
     },
-    "cliente_conta_movimentos": {
-      "columns": [
-        "id",
-        "cliente_id",
-        "tipo",
-        "valor",
-        "pedido_id",
-        "fechamento_id",
-        "forma_pagamento",
-        "motivo",
-        "criado_por",
-        "criado_por_nome",
-        "created_at",
-        "fechamento_mesa_id"
-      ]
-    },
     "cardapio_eventos_diarios": {
       "columns": [
         "id",
@@ -1173,87 +1418,11 @@
         "capacidade"
       ]
     },
-    "adicionais": {
-      "columns": [
-        "id",
-        "nome",
-        "preco",
-        "ativo",
-        "ordem",
-        "estoque_item_id",
-        "created_at"
-      ]
-    },
-    "adicional_vinculos": {
-      "columns": [
-        "id",
-        "adicional_id",
-        "categoria_id",
-        "produto_id",
-        "created_at"
-      ]
-    },
-    "pedido_item_adicionais": {
-      "columns": [
-        "id",
-        "pedido_item_id",
-        "adicional_id",
-        "nome",
-        "preco",
-        "custo"
-      ]
-    },
-    "cortesia_regras": {
-      "columns": [
-        "id",
-        "produto_cortesia_id",
-        "categoria_liberadora_id",
-        "produto_liberador_id",
-        "qtd_por_unidade",
-        "ativo"
-      ]
-    },
-    "pedido_item_sabores": {
-      "columns": [
-        "id",
-        "pedido_item_id",
-        "lado",
-        "produto_id",
-        "nome",
-        "preco"
-      ]
-    },
-    "promocoes": {
-      "columns": [
-        "id",
-        "nome",
-        "descricao",
-        "tipo",
-        "percentual",
-        "qtd_compra",
-        "qtd_leva",
-        "dias_semana",
-        "vigencia_inicio",
-        "vigencia_fim",
-        "imagem_url",
-        "ativo",
-        "ordem",
-        "created_at"
-      ]
-    },
-    "promocao_itens": {
-      "columns": [
-        "id",
-        "promocao_id",
-        "produto_id",
-        "categoria_id"
-      ]
-    },
     "produtos": {
       "columns": [
         "tipo_montagem",
-        "disponivel",
         "permite_adicionais",
+        "disponivel",
         "tempo_alvo_min",
         "estoque_item_id",
         "esgotado_automatico",
@@ -1270,6 +1439,8 @@
         "alergenicos_revisado_por",
         "contaminacao_cruzada_aviso",
         "restricoes_alimentares",
+        "disponivel_em_faixas",
+        "expresso",
         "id",
         "nome",
         "descricao",
@@ -1306,6 +1477,8 @@
         "ncm_padrao",
         "cfop_padrao",
         "csosn_padrao",
+        "disponivel_em_faixas",
+        "expresso",
         "id",
         "nome",
         "descricao",
@@ -1461,19 +1634,6 @@
         "token"
       ]
     },
-    "totem_sugestoes": {
-      "columns": [
-        "id",
-        "gatilho_categoria_id",
-        "gatilho_produto_id",
-        "produto_sugerido_id",
-        "frase_destaque",
-        "ordem",
-        "ativo",
-        "created_at",
-        "produto_id"
-      ]
-    },
     "cliente_tags": {
       "columns": [
         "id",
@@ -1520,24 +1680,6 @@
         "nome_produto",
         "nota",
         "created_at"
-      ]
-    },
-    "business_hours": {
-      "columns": [
-        "aviso_especial",
-        "id",
-        "seg_qui_abre",
-        "seg_qui_fecha",
-        "sex_abre",
-        "sex_fecha",
-        "sab_dom_ativo",
-        "sab_dom_abre",
-        "sab_dom_fecha",
-        "updated_at",
-        "dia_semana",
-        "abertura",
-        "fechamento",
-        "ativo"
       ]
     },
     "app_migrations": {
@@ -1715,9 +1857,6 @@
         "created_at"
       ]
     },
-    "v_saldo_mesa": {
-      "columns": []
-    },
     "solicitacoes_titular": {
       "columns": [
         "id",
@@ -1770,12 +1909,6 @@
         "created_at"
       ]
     },
-    "v_produto_alergenicos": {
-      "columns": []
-    },
-    "v_produtos_revisao_alergenicos": {
-      "columns": []
-    },
     "sugestoes_regras": {
       "columns": [
         "id",
@@ -1814,6 +1947,38 @@
         "erro_detalhe",
         "criado_em",
         "enviado_em"
+      ]
+    },
+    "estoque_movimento_lotes": {
+      "columns": [
+        "id",
+        "movimento_id",
+        "lote_id",
+        "quantidade",
+        "created_at"
+      ]
+    },
+    "faixas_horario": {
+      "columns": [
+        "id",
+        "nome",
+        "dias_semana",
+        "hora_inicio",
+        "hora_fim",
+        "ativo",
+        "ordem",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "produto_precos_faixa": {
+      "columns": [
+        "id",
+        "produto_id",
+        "faixa_id",
+        "preco",
+        "created_at",
+        "updated_at"
       ]
     },
     "site_settings": {

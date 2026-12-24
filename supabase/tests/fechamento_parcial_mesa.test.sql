@@ -52,6 +52,8 @@ SELECT columns_are(
 -- 7. Teste de rejeição quando tenta pagar mesa inexistente ou sem pedidos abertos
 SELECT throws_ok(
   $$ SELECT registrar_pagamento_parcial_mesa('MESA_INEXISTENTE_999', '[{"forma":"pix","valor":10.00}]'::jsonb, '[]'::jsonb, 10.00, 0, 'test-key-parcial-1') $$,
+  NULL,
+  NULL,
   'registrar_pagamento_parcial_mesa deve falhar para mesa sem pedidos abertos'
 );
 

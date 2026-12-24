@@ -350,6 +350,20 @@
           this.appData.fichasTecnicas = [];
         }
 
+        try {
+          if (window.cafeteriaDB.faixasHorario) {
+            const [faixas, precos] = await Promise.all([
+              window.cafeteriaDB.faixasHorario.all(),
+              window.cafeteriaDB.faixasHorario.precosAll()
+            ]);
+            this.appData.faixasHorario = faixas || [];
+            this.appData.precosFaixa = precos || [];
+          }
+        } catch (e) {
+          this.appData.faixasHorario = [];
+          this.appData.precosFaixa = [];
+        }
+
         this.refreshCurrentPage();
       } catch (err) {
         console.error('Erro ao carregar dados:', err);

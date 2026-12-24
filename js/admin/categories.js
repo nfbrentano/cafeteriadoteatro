@@ -42,7 +42,27 @@
       </div>`).join('');
 
     setupDragAndDrop();
+    if (typeof window.renderFaixasHorarioAdmin === 'function') {
+      window.renderFaixasHorarioAdmin();
+    }
   };
+
+  function renderCatFaixasCheckboxes(selectedIds = []) {
+    const wrap = document.getElementById('cat-faixas-wrap');
+    if (!wrap) return;
+    const faixas = admin.appData?.faixasHorario || [];
+    if (faixas.length === 0) {
+      wrap.innerHTML = `<span class="hint">Nenhuma faixa cadastrada.</span>`;
+      return;
+    }
+    const selSet = new Set((selectedIds || []).map(String));
+    wrap.innerHTML = faixas.map(f => `
+      <label style="font-size:12px;display:flex;align-items:center;gap:4px;">
+        <input type="checkbox" name="cat-faixa" value="${f.id}" ${selSet.has(String(f.id)) ? 'checked' : ''} />
+        ${window.escapeHtml ? window.escapeHtml(f.nome) : f.nome}
+      </label>
+    `).join('');
+  }
 
   window.openCatModal = function(id) {
     const el = catEls();
@@ -61,12 +81,18 @@
         document.getElementById('cat-estacao').value = c.estacao || 'cozinha';
         document.getElementById('cat-tempo-alvo').value = (c.tempo_alvo_min !== null && c.tempo_alvo_min !== undefined) ? c.tempo_alvo_min : 15;
         document.getElementById('cat-ativo').checked = !!c.ativo;
+        const cbExpresso = document.getElementById('cat-expresso');
+        if (cbExpresso) cbExpresso.checked = Boolean(c.expresso);
+        renderCatFaixasCheckboxes(c.disponivel_em_faixas || []);
       }
     } else {
       document.getElementById('cat-icone').value = '☕';
       document.getElementById('cat-icone-preview').textContent = '☕';
       document.getElementById('cat-estacao').value = 'cozinha';
       document.getElementById('cat-tempo-alvo').value = 15;
+      const cbExpresso = document.getElementById('cat-expresso');
+      if (cbExpresso) cbExpresso.checked = false;
+      renderCatFaixasCheckboxes([]);
     }
     
     admin.openModal(el.modal);
@@ -82,6 +108,9 @@
     const tempoAlvoInput = document.getElementById('cat-tempo-alvo').value.trim();
     const tempo_alvo_min = tempoAlvoInput ? parseInt(tempoAlvoInput, 10) : 15;
     const ativo = document.getElementById('cat-ativo').checked;
+    const expresso = Boolean(document.getElementById('cat-expresso')?.checked);
+    const disponivel_em_faixas = Array.from(document.querySelectorAll('input[name="cat-faixa"]:checked'))
+      .map(cb => cb.value);
 
     if (!nome) return admin.toast('Erro', 'Nome é obrigatório', 'error');
 
@@ -96,6 +125,7 @@
 
       await window.cafeteriaDB.categories.upsert({
         id, nome, icone, descricao, estacao, tempo_alvo_min, ativo, ordem,
+        expresso, disponivel_em_faixas,
         updated_at: new Date().toISOString()
       });
 

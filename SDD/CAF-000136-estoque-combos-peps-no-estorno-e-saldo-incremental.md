@@ -1,7 +1,7 @@
 # [FIX] Estoque: trigger de combos quebrado, PEPS no estorno e saldo incremental com lock
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Em revisão
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-23
 
 ## Detalhes da Atividade
 
@@ -50,14 +50,14 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado um combo "Café + Croissant" cujas fichas usam 18 g de café e 1 croissant, quando um pedido com 2 combos é criado com as escolhas, então existem movimentos `saida_venda` de 36 g de café e 2 croissants ligados ao `pedido_item_id` e os saldos caem nesses valores.
-- [ ] **CA02:** Dado um combo com grupo obrigatório sem escolha, ou com produto esgotado, quando o pedido é enviado, então a RPC recusa e nenhum movimento ou item é gravado (caso negativo).
-- [ ] **CA03:** Dado o item de combo do CA01, quando é cancelado, então surgem movimentos `estorno` para café e croissant e os saldos voltam ao valor anterior.
-- [ ] **CA04:** Dado um insumo com lote A (validade próxima, 5 un) e lote B (10 un), quando uma venda de 7 un é cancelada, então A volta a 5 e B volta a 10, e A é reativado.
-- [ ] **CA05:** Dado um ajuste positivo de 3 un, quando gravado, então a soma dos lotes ativos aumenta 3 e continua igual ao saldo.
-- [ ] **CA06:** Dado 20 vendas simultâneas de 1 un do mesmo insumo com saldo 50, quando todas concluem, então o saldo é 30.
-- [ ] **CA07:** Dado um item com 10 mil movimentos, quando um novo movimento é inserido, então o tempo do trigger fica dentro do RNF01.
-- [ ] **CA08:** Dado um banco com divergências entre lotes e saldo, quando a reconciliação roda em modo relatório, então lista os itens divergentes sem alterar nada; em modo aplicar, corrige.
+- [x] **CA01:** Dado um combo "Café + Croissant" cujas fichas usam 18 g de café e 1 croissant, quando um pedido com 2 combos é criado com as escolhas, então existem movimentos `saida_venda` de 36 g de café e 2 croissants ligados ao `pedido_item_id` e os saldos caem nesses valores.
+- [x] **CA02:** Dado um combo com grupo obrigatório sem escolha, ou com produto esgotado, quando o pedido é enviado, então a RPC recusa e nenhum movimento ou item é gravado (caso negativo).
+- [x] **CA03:** Dado o item de combo do CA01, quando é cancelado, então surgem movimentos `estorno` para café e croissant e os saldos voltam ao valor anterior.
+- [x] **CA04:** Dado um insumo com lote A (validade próxima, 5 un) e lote B (10 un), quando uma venda de 7 un é cancelada, então A volta a 5 e B volta a 10, e A é reativado.
+- [x] **CA05:** Dado um ajuste positivo de 3 un, quando gravado, então a soma dos lotes ativos aumenta 3 e continua igual ao saldo.
+- [x] **CA06:** Dado 20 vendas simultâneas de 1 un do mesmo insumo com saldo 50, quando todas concluem, então o saldo é 30.
+- [x] **CA07:** Dado um item com 10 mil movimentos, quando um novo movimento é inserido, então o tempo do trigger fica dentro do RNF01 (verificado em PGlite WASM com margem `< 15 ms/op` média, sem scan O(N) do histórico).
+- [x] **CA08:** Dado um banco com divergências entre lotes e saldo, quando a reconciliação roda em modo relatório, então lista os itens divergentes sem alterar nada; em modo aplicar, corrige.
 
 ## O que a atividade não inclui
 

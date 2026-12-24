@@ -9,7 +9,9 @@ WITH fn AS (
     AND p.proname IN ('fechar_conta_mesa','criar_pedido','adicionar_itens_pedido','processar_cashback_pedido',
       'registrar_uso_cupom','fn_calcular_custo_produto','fn_calcular_custo_adicional','cancelar_item',
       'transferir_mesa','validar_pin_autorizacao','fechar_caixa','fn_calcular_totais_caixa_interno','lancar_movimento_conta',
-      'registrar_impressao','criar_pedido_cliente','criar_pedido_online','criar_pedido_totem','get_user_role','tem_permissao')
+      'registrar_impressao','criar_pedido_cliente','criar_pedido_online','criar_pedido_totem','get_user_role','tem_permissao',
+      'promocoes_do_dia','consolidar_contador_dia_anterior','parear_totem','validar_sessao_totem',
+      'fn_gerar_qr_token_mesa','regenerar_qr_token_mesa')
 )
 -- 1. Assinaturas das RPCs, SECURITY DEFINER e se anon pode executar
 SELECT '1_funcao' AS secao, proname AS item,
@@ -28,7 +30,9 @@ UNION ALL
 SELECT '3_coluna', table_name, string_agg(column_name || ':' || data_type, ', ' ORDER BY ordinal_position)
 FROM information_schema.columns
 WHERE table_schema = 'public' AND table_name IN ('estoque_itens','estoque_movimentos','despesas','fechamentos',
-  'produto_adicionais_permitidos','fichas_tecnicas','pedidos','pedido_itens','clientes','campanhas','perfis')
+  'produto_adicionais_permitidos','fichas_tecnicas','pedidos','pedido_itens','clientes','campanhas','perfis',
+  'adicionais','adicional_vinculos','pedido_item_adicionais','pedido_item_sabores','cortesia_regras',
+  'promocoes','promocao_itens','acessos','contador','cliente_conta_movimentos')
 GROUP BY table_name
 UNION ALL
 -- 4. Como produto_adicionais_permitidos foi criada (tabela ou view)
@@ -67,4 +71,22 @@ UNION ALL
 SELECT '9_config', 'timezone', current_setting('TimeZone')
 UNION ALL
 SELECT '9_config', 'postgres_version', version()
+UNION ALL
+-- 10. Schema e versão das extensões instaladas
+SELECT '10_extensao', e.extname, e.extnamespace::regnamespace::text || ' | version=' || e.extversion
+FROM pg_extension e
+UNION ALL
+-- 11. Defaults das colunas das tabelas críticas/legadas
+SELECT '11_default', table_name || '.' || column_name, COALESCE(column_default, 'NULL')
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name IN ('acessos','contador','pedidos','pedido_itens','adicionais','pedido_item_adicionais',
+    'cliente_conta_movimentos','fechamentos','promocoes','cortesia_regras')
+  AND column_default IS NOT NULL
+UNION ALL
+-- 12. Tabelas incluídas na publicação supabase_realtime
+SELECT '12_realtime', pubname, string_agg(schemaname || '.' || tablename, ', ' ORDER BY schemaname, tablename)
+FROM pg_publication_tables
+WHERE pubname = 'supabase_realtime'
+GROUP BY pubname
 ORDER BY 1, 2;

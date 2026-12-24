@@ -498,6 +498,84 @@
       }
     },
 
+    faixasHorario: {
+      async all() {
+        if (!window.cafeteriaSupabase) return [];
+        const { data, error } = await window.cafeteriaSupabase
+          .from('faixas_horario')
+          .select('*')
+          .order('ordem', { ascending: true });
+        if (error) {
+          db.logger.error('faixasHorario.all', error);
+          throw error;
+        }
+        return data || [];
+      },
+      async upsert(faixa) {
+        if (!window.cafeteriaSupabase) throw new Error('Supabase indisponível');
+        const { data, error } = await window.cafeteriaSupabase
+          .from('faixas_horario')
+          .upsert(faixa)
+          .select()
+          .single();
+        if (error) {
+          db.logger.error('faixasHorario.upsert', error);
+          throw error;
+        }
+        return data;
+      },
+      async remove(id) {
+        if (!window.cafeteriaSupabase) throw new Error('Supabase indisponível');
+        const { error } = await window.cafeteriaSupabase
+          .from('faixas_horario')
+          .delete()
+          .eq('id', id);
+        if (error) {
+          db.logger.error('faixasHorario.remove', error);
+          throw error;
+        }
+        return true;
+      },
+      async precosAll() {
+        if (!window.cafeteriaSupabase) return [];
+        const { data, error } = await window.cafeteriaSupabase
+          .from('produto_precos_faixa')
+          .select('*');
+        if (error) {
+          db.logger.error('faixasHorario.precosAll', error);
+          throw error;
+        }
+        return data || [];
+      },
+      async salvarPrecosProduto(produtoId, precos = []) {
+        if (!window.cafeteriaSupabase) throw new Error('Supabase indisponível');
+        const { error: delErr } = await window.cafeteriaSupabase
+          .from('produto_precos_faixa')
+          .delete()
+          .eq('produto_id', produtoId);
+        if (delErr) throw delErr;
+
+        const validos = (precos || [])
+          .filter(p => p.faixa_id && p.preco !== null && p.preco !== '' && Number(p.preco) >= 0)
+          .map(p => ({
+            produto_id: produtoId,
+            faixa_id: p.faixa_id,
+            preco: Number(Number(p.preco).toFixed(2))
+          }));
+
+        if (validos.length === 0) return [];
+        const { data, error } = await window.cafeteriaSupabase
+          .from('produto_precos_faixa')
+          .insert(validos)
+          .select();
+        if (error) {
+          db.logger.error('faixasHorario.salvarPrecosProduto', error);
+          throw error;
+        }
+        return data || [];
+      }
+    },
+
     // --- Settings / Textos ---
     settings: {
       async all() {

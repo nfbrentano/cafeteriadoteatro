@@ -6,13 +6,15 @@ SELECT plan(6);
 SELECT has_function(
   'public',
   'fechar_conta_mesa',
-  ARRAY['text', 'jsonb', 'numeric', 'numeric', 'text', 'text', 'text', 'bigint'],
+  ARRAY['text', 'jsonb', 'numeric', 'numeric', 'text', 'text', 'text', 'bigint', 'uuid'],
   'fechar_conta_mesa deve existir com assinatura reconciliada da CAF-000073'
 );
 
 -- 2. Teste de rejeição quando pagamentos são menores que o total
 SELECT throws_ok(
   $$ SELECT fechar_conta_mesa('M99', '[{"forma":"dinheiro","valor":5.00}]'::jsonb, 0, 0, NULL, 'test-key-1', NULL, NULL) $$,
+  NULL,
+  NULL,
   'fechar_conta_mesa deve falhar se pagamento for menor que o total ou mesa inexistente'
 );
 

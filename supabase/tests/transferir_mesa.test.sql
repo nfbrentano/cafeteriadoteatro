@@ -25,12 +25,12 @@ SELECT has_table(
   'mesas deve existir para verificar origem e destino registrando auditoria'
 );
 
--- 4. Status da mesa
+-- 4. Disponibilidade da mesa
 SELECT has_column(
   'public',
   'mesas',
-  'status',
-  'mesas deve possuir status livre/ocupada'
+  'ativo',
+  'mesas deve possuir coluna ativo para controle de mesas disponíveis'
 );
 
 SELECT * FROM finish();

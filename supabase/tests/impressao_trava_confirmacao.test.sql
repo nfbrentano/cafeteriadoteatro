@@ -32,6 +32,10 @@ INSERT INTO public.perfis (id, nome, role, ativo)
 VALUES ('00000000-0000-0000-0000-000000000134', 'Cozinha 134', 'cozinha', true)
 ON CONFLICT (id) DO UPDATE SET role = 'cozinha', ativo = true;
 
+INSERT INTO public.mesas (codigo, descricao, ativo)
+VALUES ('M01', 'Mesa 01', true)
+ON CONFLICT (codigo) DO NOTHING;
+
 INSERT INTO public.pedidos (id, mesa_codigo, status, total)
 VALUES (999134, 'M01', 'pendente', 25.00)
 ON CONFLICT (id) DO NOTHING;

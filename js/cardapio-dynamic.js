@@ -15,6 +15,10 @@
   let allProdutos = [];
   let allPromosHoje = [];
   let allPromosSemana = [];
+  let allFaixasHorario = [];
+  let allPrecosFaixa = [];
+  let espetaculoConfigCardapio = null;
+  let daypartTimerId = null;
 
   async function loadAndRender() {
     // Se o PDF estiver ativo, não faz nada
@@ -27,11 +31,30 @@
     const nav = document.getElementById('dyn-cat-nav');
 
     try {
-      const [cats, prods, promosData] = await Promise.all([
+      const [cats, prods, promosData, faixasData, precosData] = await Promise.all([
         window.cafeteriaDB.categories.all(),
         window.cafeteriaDB.products.all(),
-        window.cafeteriaDB.promocoesCardapio ? window.cafeteriaDB.promocoesCardapio.all() : []
+        window.cafeteriaDB.promocoesCardapio ? window.cafeteriaDB.promocoesCardapio.all() : [],
+        window.cafeteriaDB.faixasHorario ? window.cafeteriaDB.faixasHorario.all() : [],
+        window.cafeteriaDB.faixasHorario ? window.cafeteriaDB.faixasHorario.precosAll() : []
       ]);
+
+      allFaixasHorario = faixasData || [];
+      allPrecosFaixa = precosData || [];
+
+      if (window.cafeteriaSupabase) {
+        try {
+          const { data: espRows } = await window.cafeteriaSupabase
+            .from('configuracoes_sistema')
+            .select('chave, valor')
+            .in('chave', ['espetaculo_ativo', 'espetaculo_nome', 'espetaculo_data', 'espetaculo_horario_intervalo']);
+          const cfg = {};
+          (espRows || []).forEach(r => {
+            cfg[r.chave] = typeof r.valor === 'string' ? r.valor.replace(/^"|"$/g, '') : r.valor;
+          });
+          espetaculoConfigCardapio = cfg;
+        } catch (_) { }
+      }
 
       // Processa Promoções (CAF-000080: Fuso America/Sao_Paulo sem distorção UTC)
       const currentDayOfWeek = (window.datasSP && window.datasSP.diaSemanaSP)
@@ -88,6 +111,12 @@
       aplicarFiltrosCardapio();
       setupScrollSpy();
       initBuscaCardapio();
+
+      if (!daypartTimerId) {
+        daypartTimerId = setInterval(() => {
+          aplicarFiltrosCardapio();
+        }, 60000);
+      }
     } catch (err) {
       console.error('Erro na carga dinâmica:', err);
       // Opcional: carregar do cache se falhar
@@ -110,13 +139,45 @@
       btnLimpar.style.display = termoClean ? 'flex' : 'none';
     }
 
-    let prodsFiltrados = allProdutos;
+    let prodsBase = allProdutos;
+    let catsBase = allCategorias;
+    let intervaloExpressoAtivo = false;
+
+    if (window.FaixasHorario && typeof window.FaixasHorario.filtrarCatalogoVigente === 'function') {
+      const resVig = window.FaixasHorario.filtrarCatalogoVigente(allCategorias, allProdutos, {
+        faixas: allFaixasHorario,
+        precosFaixa: allPrecosFaixa,
+        espetaculoConfig: espetaculoConfigCardapio,
+        isIntervalo: window.__cafeteriaReservandoIntervalo === true,
+        canal: 'cliente'
+      });
+      catsBase = resVig.categorias;
+      prodsBase = resVig.produtos;
+      intervaloExpressoAtivo = resVig.intervaloExpressoAtivo;
+    }
+
+    const avisoExpressoId = 'aviso-cardapio-expresso-intervalo';
+    let avisoExpresso = document.getElementById(avisoExpressoId);
+    if (intervaloExpressoAtivo) {
+      if (!avisoExpresso && root && root.parentElement) {
+        avisoExpresso = document.createElement('div');
+        avisoExpresso.id = avisoExpressoId;
+        avisoExpresso.setAttribute('role', 'status');
+        avisoExpresso.style.cssText = 'background:#4c1d95;color:#fff;text-align:center;padding:10px 16px;font-weight:700;font-size:14px;';
+        avisoExpresso.textContent = '⚡ Cardápio do intervalo — exibindo apenas itens expressos para retirada rápida.';
+        root.parentElement.insertBefore(avisoExpresso, root);
+      }
+    } else if (avisoExpresso) {
+      avisoExpresso.remove();
+    }
+
+    let prodsFiltrados = prodsBase;
     if (termoClean) {
       if (window.SmartSearch && typeof window.SmartSearch.filterProducts === 'function') {
-        prodsFiltrados = window.SmartSearch.filterProducts(allProdutos, termoClean);
+        prodsFiltrados = window.SmartSearch.filterProducts(prodsBase, termoClean);
       } else {
         const queryLower = termoClean.toLowerCase();
-        prodsFiltrados = allProdutos.filter(p =>
+        prodsFiltrados = prodsBase.filter(p =>
           p.nome.toLowerCase().includes(queryLower) ||
           (p.descricao && p.descricao.toLowerCase().includes(queryLower))
         );
@@ -133,10 +194,10 @@
       );
     }
 
-    let catsFiltradas = allCategorias;
+    let catsFiltradas = catsBase;
     if (termoClean || filtrosAtivos.length > 0) {
       const catIdsComProdutos = new Set(prodsFiltrados.map(p => p.categoria_id || p.categoriaId));
-      catsFiltradas = allCategorias.filter(c => catIdsComProdutos.has(c.id));
+      catsFiltradas = catsBase.filter(c => catIdsComProdutos.has(c.id));
     }
 
     if (catsFiltradas.length === 0) {
@@ -237,6 +298,7 @@
   }
 
   window.filtrarCardapio = filtrarCardapio;
+  window.reavaliarCardapioFaixas = aplicarFiltrosCardapio;
 
   function renderNav(cats, container) {
     if (!container) return;

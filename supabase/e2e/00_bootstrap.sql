@@ -4,7 +4,9 @@
 -- legacy dashboard tables expected before running canonical migrations.
 -- ==============================================================================
 
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+SET search_path TO "$user", public, extensions;
 
 DO $$
 BEGIN
@@ -30,6 +32,7 @@ BEGIN
 END $$;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role, supabase_auth_admin;
+GRANT USAGE ON SCHEMA extensions TO postgres, anon, authenticated, service_role, supabase_auth_admin;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO postgres, anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres, anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO postgres, anon, authenticated, service_role;
@@ -259,15 +262,15 @@ CREATE TABLE IF NOT EXISTS public.acessos (
   id BIGSERIAL PRIMARY KEY,
   pagina TEXT DEFAULT '/',
   data_visita DATE NOT NULL DEFAULT ((now() AT TIME ZONE 'America/Sao_Paulo')::date),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('America/Sao_Paulo'::text, now())
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS public.contador (
   id BIGSERIAL PRIMARY KEY,
   numero BIGINT NOT NULL,
-  data_referencia DATE NOT NULL UNIQUE,
+  data_referencia DATE NOT NULL UNIQUE DEFAULT CURRENT_DATE,
   quantidade_acessos BIGINT NOT NULL DEFAULT 0,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('America/Sao_Paulo'::text, now())
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 GRANT SELECT ON public.categorias, public.produtos, public.site_settings, public.business_hours,

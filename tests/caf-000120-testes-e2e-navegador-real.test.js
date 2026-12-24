@@ -93,19 +93,16 @@ describe('CAF-000120: Testes E2E em Navegador Real, PGlite Isolado e Correções
       }
     });
 
-    it('getOrderedE2EMigrationEntries preserva ordem canônica com pré-requisitos antes das demais migrations', () => {
+    it('getOrderedE2EMigrationEntries preserva ordem canônica exatamente igual ao manifesto (sem arquivos externos)', () => {
       const manifest = carregarManifesto();
       const ordered = getOrderedE2EMigrationEntries(manifest);
-      const manifestItems = ordered.filter((m) => m.isManifest);
 
-      expect(manifestItems).toHaveLength(manifest.migrations.length);
+      expect(ordered).toHaveLength(manifest.migrations.length);
+      expect(ordered.every((m) => m.isManifest === true)).toBe(true);
+      expect(ordered.map((m) => m.arquivo)).toEqual(manifest.migrations.map((m) => m.arquivo));
       expect(ordered[0].arquivo).toBe('pedidos_schema.sql');
       expect(ordered[1].arquivo).toBe('migration_CAF-000001.sql');
-      expect(ordered[2].arquivo).toBe('migration_fase2.sql');
-      expect(ordered[3].arquivo).toBe('migration_fase3_final.sql');
-      expect(ordered[ordered.length - 1].arquivo).toBe(
-        manifest.migrations[manifest.migrations.length - 1].arquivo
-      );
+      expect(ordered[2].arquivo).toBe('migration_caf_000138_baseline_legado.sql');
     });
 
     it('createE2EDatabase aplica migrations do manifesto, seed sintético mínimo e restaura estado limpo via reset()', async () => {
