@@ -1,5 +1,9 @@
 // CAF-000117: Pré-renderização de cache do Hero e Sobre na Home para conformidade com CSP
 (function() {
+  // CAF-000140: ativa Google Fonts sem bloquear a primeira pintura (sem handler inline por CSP)
+  const fontes = document.getElementById('google-fonts-css');
+  if (fontes) fontes.media = 'all';
+
   function getCached(key) {
     try {
       const raw = localStorage.getItem(key);

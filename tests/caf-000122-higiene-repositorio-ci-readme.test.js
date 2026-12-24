@@ -104,9 +104,13 @@ describe('CAF-000122: Higiene do Repositório, Node do CI e README', () => {
             expect(heroImgs.length).toBeGreaterThanOrEqual(8);
             for (const el of heroImgs) {
               const styleAttr = el.getAttribute('style') || '';
-              const m = styleAttr.match(/url\(['"]?(assets\/[^'")]+)['"]?\)/i);
-              expect(m, `Hero carousel sem url de imagem válida: ${styleAttr}`).not.toBeNull();
-              expect(fs.existsSync(path.join(ROOT_DIR, m[1])), `Hero image ausente: ${m[1]}`).toBe(true);
+              const assetPath =
+                el.getAttribute('src') ||
+                el.getAttribute('data-bg') ||
+                styleAttr.match(/url\(['"]?(assets\/[^'")]+)['"]?\)/i)?.[1] ||
+                '';
+              expect(assetPath, `Hero carousel sem url de imagem válida: ${el.outerHTML}`).toMatch(/^assets\//);
+              expect(fs.existsSync(path.join(ROOT_DIR, assetPath)), `Hero image ausente: ${assetPath}`).toBe(true);
             }
           }
         } finally {

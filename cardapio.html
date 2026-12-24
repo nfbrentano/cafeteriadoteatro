@@ -21,7 +21,7 @@
   <link rel="stylesheet" href="css/opcoes-produto.css" />
   <link rel="stylesheet" href="css/cookie-consent.css" />
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Jost:wght@400..700&display=swap" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Jost:wght@400..700&display=swap" />
+  <link rel="stylesheet" id="google-fonts-css" media="print" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Jost:wght@400..700&display=swap" />
   <noscript>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Jost:wght@400..700&display=swap" />
   </noscript>
@@ -31,8 +31,9 @@
   <link rel="canonical" href="https://cafeteriadoteatro.com.br/cardapio.html" />
   
   <!-- Pre-render Hero cache instant-load -->
-  <script src="js/utils/url-segura.js"></script>
-  <script src="js/cardapio-init.js"></script>
+  <script defer src="js/utils/url-segura.js"></script>
+  <script defer src="js/cardapio-init.js"></script>
+  <script defer src="js/cookie-consent.js"></script>
   <!-- Schema.org JSON-LD -->
   <script type="application/ld+json">
   {
@@ -127,6 +128,13 @@
           aria-label="Limpar busca"
         >✕</button>
       </div>
+      <!-- CAF-000140: chips estáticos no HTML para não empurrar o cardápio (CLS) -->
+      <div id="chips-filtro-restricoes" class="chips-filtro-restricoes" role="group" aria-label="Filtros de restrições alimentares">
+        <button type="button" class="chip-filtro-restricao" data-restricao="sem_gluten" aria-pressed="false">🚫🌾 Sem Glúten</button>
+        <button type="button" class="chip-filtro-restricao" data-restricao="sem_lactose" aria-pressed="false">🚫🥛 Sem Lactose</button>
+        <button type="button" class="chip-filtro-restricao" data-restricao="vegano" aria-pressed="false">🌱 Vegano</button>
+        <button type="button" class="chip-filtro-restricao" data-restricao="vegetariano" aria-pressed="false">🥗 Vegetariano</button>
+      </div>
     </div>
 
     <!-- ═══════════════════════════════════════
@@ -142,7 +150,7 @@
     <!-- ═══════════════════════════════════════
          CARDÁPIO INTERATIVO / PDF FLIPBOOK
     ══════════════════════════════════════════ -->
-    <section id="cardapio-digital" class="pdf-viewer-section" aria-label="Cardápio Interativo">
+    <section id="cardapio-digital" class="pdf-viewer-section" aria-label="Cardápio Interativo" style="display:none">
       <div class="container">
         <!-- Estado: carregando -->
         <div id="pdf-viewer-loading" class="pdf-state pdf-state--loading">
@@ -417,7 +425,6 @@
   <script defer src="js/cardapio.js"></script>
   <script defer src="js/cardapio-pdf-viewer.js"></script>
   <script defer src="js/analytics.js"></script>
-  <script defer src="js/cookie-consent.js"></script>
   <script defer src="js/sw-register.js"></script>
 </body>
 </html>

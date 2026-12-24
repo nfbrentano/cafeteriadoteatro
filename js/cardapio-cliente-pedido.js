@@ -592,9 +592,12 @@
   }
 
   // CAF-000169 (RF03): o menu fixo desce o que as faixas do topo ocupam na tela
+  // A faixa do modo retirada fica dentro do hero, não no topo da tela
+  const SELETOR_FAIXAS_TOPO = '#mesa-qr-banner:not(.mesa-qr-banner--hero), .aviso-autoatendimento, #promo-bar-root .promo-bar';
+
   function atualizarAlturaTopo() {
     let altura = 0;
-    document.querySelectorAll('#mesa-qr-banner, .aviso-autoatendimento, #promo-bar-root .promo-bar').forEach((el) => {
+    document.querySelectorAll(SELETOR_FAIXAS_TOPO).forEach((el) => {
       altura = Math.max(altura, el.getBoundingClientRect().bottom);
     });
     document.documentElement.style.setProperty('--altura-faixa-topo', `${Math.round(altura)}px`);
@@ -602,10 +605,18 @@
   }
 
   let topoObservado = false;
+  let observadorFaixas = null;
   function observarAlturaTopo() {
     atualizarAlturaTopo();
+    // A altura muda quando o texto quebra linha ou a fonte termina de carregar
+    if (window.ResizeObserver) {
+      observadorFaixas ||= new ResizeObserver(atualizarAlturaTopo);
+      document.querySelectorAll(SELETOR_FAIXAS_TOPO).forEach((el) => observadorFaixas.observe(el));
+    }
     if (topoObservado) return;
     topoObservado = true;
+    // A faixa entra deslizando (translateY): a medida só vale quando a animação termina
+    document.addEventListener('animationend', atualizarAlturaTopo);
     window.addEventListener('scroll', atualizarAlturaTopo, { passive: true });
     window.addEventListener('resize', atualizarAlturaTopo);
     const promoRoot = document.getElementById('promo-bar-root');
@@ -1119,9 +1130,15 @@
         </div>
       `;
     }
-    document.body.prepend(banner);
+    const heroHeader = !isModoMesa ? document.querySelector('.cardapio-hero') : null;
+    if (heroHeader) {
+      banner.classList.add('mesa-qr-banner--hero');
+      heroHeader.appendChild(banner);
+    } else {
+      document.body.prepend(banner);
+      observarAlturaTopo();
+    }
     uiInjetada = true;
-    observarAlturaTopo();
 
     document.getElementById('btn-chamar-atendente-topo')?.addEventListener('click', () => dispararChamado('atendente'));
     document.getElementById('btn-pedir-conta-topo')?.addEventListener('click', () => dispararChamado('conta'));
@@ -1164,7 +1181,7 @@
             <span id="cust-qty-val" aria-live="polite">1</span>
             <button type="button" id="btn-cust-qty-inc" aria-label="Aumentar quantidade">+</button>
           </div>
-          <button type="button" class="btn btn--primary" id="btn-cust-adicionar" style="flex:1; height:44px; font-weight:700;">
+          <button type="button" class="btn btn--primary" id="btn-cust-adicionar" style="flex:1; min-height:44px; font-weight:700;">
             Adicionar ao Pedido
           </button>
         </div>

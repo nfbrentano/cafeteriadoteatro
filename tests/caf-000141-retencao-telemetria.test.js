@@ -116,6 +116,12 @@ describe('CAF-000141 RF07 — workflow diário só com a service role', () => {
 
   const credenciais = { SUPABASE_URL: 'https://projeto.test', SUPABASE_SERVICE_ROLE_KEY: 'chave-de-teste' };
 
+  it('não agenda cron no GitHub Actions (produção usa pg_cron sem expor service role)', () => {
+    expect(yml).not.toMatch(/^\s*schedule:/m);
+    expect(yml).not.toMatch(/^\s*-\s*cron:/m);
+    expect(yml).toMatch(/^\s*workflow_dispatch:/m);
+  });
+
   it('CA10: sem o secret, falha com mensagem clara e não usa a chave anon', () => {
     const r = rodar({ SUPABASE_URL: 'https://projeto.test', SUPABASE_ANON_KEY: 'chave-anon' });
 

@@ -26,6 +26,32 @@
   to { transform: translateY(0); }
 }
 
+/* CAF-000140: depois de .mesa-qr-banner para vencer a cascata CSS e evitar CLS no modo retirada */
+.mesa-qr-banner--hero {
+  position: absolute;
+  top: auto;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 24px), 760px);
+  z-index: 2;
+  padding: 6px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(197, 155, 39, 0.55);
+  justify-content: center;
+  animation: none;
+}
+
+.mesa-qr-banner--hero .mesa-qr-banner__info {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 10px;
+}
+
+.mesa-qr-banner--hero .mesa-qr-banner__text {
+  font-size: 12px;
+}
+
 .mesa-qr-banner__info {
   display: flex;
   align-items: center;
@@ -279,6 +305,22 @@
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+/* CAF-000169 (CA16): em 360 px o rótulo quebra linha em vez de sair da tela */
+.modal-cliente-footer .btn {
+  min-width: 0;
+  padding-inline: 12px;
+  white-space: normal;
+  line-height: 1.25;
+  font-size: 0.8rem;
+  letter-spacing: 0.02em;
+}
+
+/* CAF-000169 (RNF01): fechar as sugestões com área de toque de 44 px */
+#btn-fechar-sugestoes {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 /* Seletor de Quantidade */

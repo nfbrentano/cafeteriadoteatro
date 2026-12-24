@@ -64,7 +64,7 @@
 - [x] **CA01:** Dado o pedido online com "Pix Online" e exigência de pagamento ativa, quando o cliente confirma, então vê o QR, o botão "Copiar Pix" e, na cobrança dinâmica, o tempo diminuindo em minutos e segundos.
 - [x] **CA02:** Dado que a geração da cobrança falha, quando o acompanhamento abre, então o cliente lê o motivo em linguagem simples e a orientação para pagar no balcão com o número do pedido, sem instrução para usar QR (cenário de erro).
 - [x] **CA03:** Dado o cardápio em PDF ativo, quando o cliente abre o link pelo QR da mesa, então consegue adicionar um item e chegar à confirmação; sem QR e com pedido online desligado, vê só o PDF (caso negativo).
-- [ ] **CA04:** Dado uma tela de 360×640 com um item no carrinho e o WhatsApp ativo, quando o cliente toca qualquer ponto de "Ver Pedido"/"Finalizar Retirada", então o carrinho abre; no topo, o menu e as ações da mesa são tocáveis sem sobreposição.
+- [x] **CA04:** Dado uma tela de 360×640 com um item no carrinho e o WhatsApp ativo, quando o cliente toca qualquer ponto de "Ver Pedido"/"Finalizar Retirada", então o carrinho abre; no topo, o menu e as ações da mesa são tocáveis sem sobreposição.
 - [x] **CA05:** Dado um carrinho salvo ontem com um produto hoje esgotado, quando o cliente abre o carrinho, então o item aparece pelo nome como indisponível, o envio fica bloqueado até removê-lo e um toque o remove.
 - [x] **CA06:** Dado um carrinho salvo com preço antigo, quando o carrinho abre, então mostra o preço atual e avisa da mudança antes de permitir o envio.
 - [x] **CA07:** Dado um item meio a meio no carrinho, quando o cliente muda a quantidade de 1 para 2, então vê os dois sabores, o subtotal e o total no botão atualizados; a quantidade fica entre 1 e 10 (caso-limite).
@@ -76,7 +76,7 @@
 - [x] **CA13:** Dado a rede caída por mais de 30 s, quando o acompanhamento está aberto, então mostra "atualizado às HH:MM, tentando reconectar" e um único botão de fechar.
 - [x] **CA14:** Dado que a consulta do catálogo falha, quando a página abre, então em até 10 s o carregamento dá lugar à mensagem com "Tentar novamente", que recarrega a lista quando a rede volta.
 - [x] **CA15:** Dado o carrinho aberto, quando o cliente usa o "voltar" do celular, então o painel fecha, o cardápio permanece e os itens continuam no carrinho.
-- [ ] **CA16:** Dado o checkout num celular de 360 px, quando inspeciono campos e controles e rodo o axe, então atendem aos RNF01 e RNF03.
+- [x] **CA16:** Dado o checkout num celular de 360 px, quando inspeciono campos e controles e rodo o axe, então atendem aos RNF01 e RNF03.
 - [x] **CA17:** Dado um preço alterado no navegador, quando o pedido é enviado, então é gravado com o valor do banco, e nenhuma permissão nova para `anon` foi criada (caso negativo).
 
 ## O que a atividade não inclui
@@ -112,7 +112,9 @@
 - **RF07/CA11:** a mesa só é bloqueada quando o servidor também recusaria o pedido (`pedido_cliente_exigir_horario` ou `loja_exigir_horario_qr` ligado, padrão desligado). Com a chave desligada, os botões continuam. Se o PO quiser bloquear sempre, é preciso ligar a chave.
 - **RF02:** quem pode pedir vê a lista e um botão "Ver cardápio em PDF"; quem não pode vê só o PDF, como antes.
 - **CAF-000168 (2 sabores no meio a meio):** a sugestão do carrinho abre a escolha dos sabores em vez de adicionar direto; carrinho antigo sem os 2 sabores aparece bloqueado para ser refeito.
-- **Pendente de verificação em navegador/aparelho:** CA04 (sobreposição real em 360×640), CA16 (ausência de rolagem horizontal em 360 px e zoom no iOS) e o gesto "voltar" em iOS e Android. Os testes cobrem classes, CSS, axe e o evento `popstate` simulado.
+- **Verificação em navegador (2026-12-24, Chromium a 360×640, banco em memória do `scripts/e2e-server.mjs`):** CA04, CA16 (no checkout) e o "voltar" (`history.back()`) conferidos. Corrigidos: a altura da faixa da mesa era medida durante a animação de entrada (0 px) e a faixa cobria o menu; o menu e o rodapé estavam no formato de desktop no celular desde o CAF-000103 (afeta também `index.html` e `404.html`); o botão "Adicionar" saía 21 px da tela; o fechar das sugestões media 19×22 px.
+- **Ainda pendente em aparelho:** gesto "voltar" e zoom de campos em iOS e Android.
+- **Fora desta atividade, observado na verificação:** o axe na página inteira do cardápio aponta 18 elementos com contraste insuficiente ("serious": rótulo de preço, subtítulos, hero e rodapé); o checkout não tem violações. A faixa da mesa não permanece fixa ao rolar (`overflow-x: hidden` em `html` e `body`).
 - P2 não implementado.
 
 ## Sugestões de casos de teste

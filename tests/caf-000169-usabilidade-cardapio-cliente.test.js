@@ -219,6 +219,32 @@ describe('CAF-000169: usabilidade do cardápio no celular', () => {
       expect(css).toMatch(/body\.tem-barra-carrinho \.fab-whatsapp \{\s*bottom: calc\(var\(--altura-barra-carrinho/);
       expect(css).toMatch(/body\.tem-faixa-topo \.navbar \{\s*top: var\(--altura-faixa-topo/);
     });
+
+    it('CA04: mede a faixa da mesa de novo quando a animação de entrada termina', async () => {
+      await abrirCardapio({ url: URL_MESA });
+      const faixa = $('mesa-qr-banner');
+      faixa.getBoundingClientRect = () => ({ bottom: 105 });
+
+      faixa.dispatchEvent(new window.Event('animationend', { bubbles: true }));
+
+      expect(document.documentElement.style.getPropertyValue('--altura-faixa-topo')).toBe('105px');
+    });
+
+    it('CA04: em 360 px o menu vira botão e o rodapé fica em uma coluna', () => {
+      const css = fs.readFileSync('css/components.css', 'utf-8');
+      const base = css.slice(0, css.indexOf('RESPONSIVIDADE (MOBILE-FIRST)'));
+
+      expect(base).toMatch(/\.navbar__links \{\s*display: none;/);
+      expect(base).toMatch(/\.navbar__hamburger \{\s*display: flex;/);
+      expect(base).toMatch(/\.footer__grid \{\s*display: grid;\s*grid-template-columns: 1fr;/);
+    });
+
+    it('CA16: o botão "Adicionar" pode encolher e quebrar linha', () => {
+      const css = fs.readFileSync('css/cardapio-cliente-pedido.css', 'utf-8');
+
+      expect(css).toMatch(/\.modal-cliente-footer \.btn \{\s*min-width: 0;/);
+      expect(css).toMatch(/#btn-fechar-sugestoes \{\s*min-width: 44px;\s*min-height: 44px;/);
+    });
   });
 
   describe('RF04: conferência do carrinho', () => {

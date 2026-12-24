@@ -136,13 +136,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const imagemHero = window.cafeteriaUrl?.imagem(hero.image_url);
       if (imagemHero) {
-        // 2. Precarrega a imagem HD
-        const imgHD = new Image();
-        imgHD.onload = () => {
-          // 3. Aplica a HD
-          document.documentElement.style.setProperty('--dynamic-hero-bg', window.cafeteriaUrl.css(imagemHero));
-        };
-        imgHD.src = imagemHero;
+        // CAF-000140: no cardápio o fundo é só textura a 15% de opacidade; evita baixar a foto HD no mobile (LCP)
+        const conexaoLenta = Boolean(navigator.connection?.saveData);
+        if (window.innerWidth >= 1024 && !conexaoLenta) {
+          // 2. Precarrega a imagem HD apenas em telas maiores
+          const imgHD = new Image();
+          imgHD.onload = () => {
+            // 3. Aplica a HD
+            document.documentElement.style.setProperty('--dynamic-hero-bg', window.cafeteriaUrl.css(imagemHero));
+          };
+          imgHD.src = imagemHero;
+        }
 
         // Atualiza cache para próxima carga instantânea
         window.cafeteriaDB.cache.set('cafeteria_hero_cache', hero);

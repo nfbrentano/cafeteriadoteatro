@@ -84,6 +84,10 @@
     const prev = current;
     current = ((index % slides.length) + slides.length) % slides.length;
 
+    // Garante imagem carregada no slide ativo e pré-carrega vizinhos sob demanda
+    loadSlideImage(current);
+    loadNeighborSlides(current);
+
     // Crossfade classes
     slides[prev].classList.remove('hero-carousel__slide--active');
     slides[current].classList.add('hero-carousel__slide--active');
@@ -269,24 +273,45 @@
     }
   });
 
-  // ─── Preload images ────────────────────────────
-  function preloadSlideImages() {
-    slides.forEach((slide) => {
-      const imgDiv = slide.querySelector('.hero-carousel__img');
-      if (imgDiv) {
-        const bgUrl = imgDiv.style.backgroundImage;
-        const match = bgUrl.match(/url\(['"]?([^'"()]+)['"]?\)/);
-        if (match && match[1]) {
-          const img = new Image();
-          img.src = match[1];
-        }
+  // ─── Lazy-load de slides para não disputar banda com o LCP (CAF-000140) ───
+  function loadSlideImage(index) {
+    const N = slides.length;
+    if (!N) return;
+    const norm = ((index % N) + N) % N;
+    const imgDiv = slides[norm]?.querySelector('.hero-carousel__img');
+    if (!imgDiv) return;
+    const pendingBg = imgDiv.dataset.bg;
+    if (pendingBg) {
+      imgDiv.style.backgroundImage = `url('${pendingBg}')`;
+      delete imgDiv.dataset.bg;
+    }
+  }
+
+  function loadNeighborSlides(index) {
+    const offsets = window.innerWidth >= 1024 ? [-2, -1, 1, 2] : [-1, 1];
+    offsets.forEach((off) => loadSlideImage(index + off));
+  }
+
+  function scheduleInitialNeighbors() {
+    // Aguarda a carga inicial estabilizar antes de baixar slides vizinhos (LCP/4G)
+    setTimeout(() => {
+      const run = () => loadNeighborSlides(current);
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(run, { timeout: 2000 });
+      } else {
+        run();
       }
-    });
+    }, 3500);
   }
 
   // ─── Initialize ────────────────────────────────
-  preloadSlideImages();
+  loadSlideImage(current);
   updateDesktopSlides();
   startAutoplay();
+  if (document.readyState === 'complete') {
+    scheduleInitialNeighbors();
+  } else {
+    window.addEventListener('load', scheduleInitialNeighbors, { once: true });
+  }
 
 })();

@@ -79,8 +79,16 @@
     if (imagemSobre) {
       const sobreImg = document.getElementById('dyn-sobre-img');
       if (sobreImg) {
-        sobreImg.src = imagemSobre;
-        document.documentElement.style.setProperty('--dynamic-sobre-bg', window.cafeteriaUrl.css(imagemSobre));
+        const aplicarSobre = () => {
+          sobreImg.src = imagemSobre;
+          document.documentElement.style.setProperty('--dynamic-sobre-bg', window.cafeteriaUrl.css(imagemSobre));
+        };
+        // CAF-000140: evita trocar a foto abaixo da dobra durante a carga inicial (preserva LCP)
+        if (window.scrollY > 0) {
+          aplicarSobre();
+        } else {
+          window.addEventListener('scroll', aplicarSobre, { once: true, passive: true });
+        }
       }
     }
 

@@ -2,8 +2,9 @@
 module.exports = {
   ci: {
     collect: {
-      staticDistDir: './dist',
-      url: ['http://localhost/index.html', 'http://localhost/cardapio.html'],
+      startServerCommand: 'node scripts/lhci-server.mjs',
+      startServerReadyPattern: 'LHCI static server ready',
+      url: ['http://127.0.0.1:4173/index.html', 'http://127.0.0.1:4173/cardapio.html'],
       numberOfRuns: 3,
       settings: {
         // GA fica fora do orçamento; os RPCs registrar_* gravariam estatística e erro em produção

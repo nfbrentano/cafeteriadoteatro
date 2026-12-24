@@ -451,7 +451,6 @@
   async function init() {
     const section = $('cardapio-digital');
     if (!section || !window.cafeteriaDB) return;
-    showState('loading');
     try {
       const meta = await window.cafeteriaDB.menuPdf.get();
       const rootMenu = $('cardapio-root');
@@ -472,10 +471,15 @@
         return;
       }
       window.cafeteriaPdfActive = true;
+      section.style.display = '';
+      showState('loading');
       if (rootMenu) rootMenu.style.display = 'none';
       if (catNav) catNav.style.display = 'none';
       await loadPDF(meta.pdfUrl);
-    } catch { showState('error'); }
+    } catch {
+      section.style.display = '';
+      showState('error');
+    }
   }
 
   function oferecerPdfComoConsulta(section, url) {
@@ -485,7 +489,13 @@
     const wrap = document.createElement('div');
     wrap.className = 'container cardapio-pdf-opcao';
     wrap.innerHTML = '<button type="button" class="btn btn--outline-dark" id="btn-ver-cardapio-pdf" aria-expanded="false" aria-controls="cardapio-digital">📄 Ver cardápio em PDF</button>';
-    section.parentNode.insertBefore(wrap, section);
+    // CAF-000140: insere após o catálogo para não deslocar a lista (CLS) ao resolver o PDF
+    const rootMenu = $('cardapio-root');
+    if (rootMenu && rootMenu.parentNode) {
+      rootMenu.parentNode.insertBefore(wrap, rootMenu.nextSibling);
+    } else {
+      section.parentNode.insertBefore(wrap, section);
+    }
 
     const btn = wrap.querySelector('button');
     btn.addEventListener('click', async () => {
@@ -493,7 +503,10 @@
       section.style.display = abrir ? '' : 'none';
       btn.setAttribute('aria-expanded', String(abrir));
       btn.textContent = abrir ? '✕ Fechar o PDF' : '📄 Ver cardápio em PDF';
-      if (abrir && !pdfDoc) await loadPDF(url);
+      if (abrir) {
+        section.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        if (!pdfDoc) await loadPDF(url);
+      }
     });
   }
 

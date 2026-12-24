@@ -1220,6 +1220,12 @@
   transition: transform 12s ease-out;
 }
 
+.hero-carousel__img--el {
+  display: block;
+  object-fit: cover;
+  object-position: center 15%;
+}
+
 .hero-carousel--fullscreen .hero-carousel__slide--active .hero-carousel__img {
   transform: scale(1);
 }

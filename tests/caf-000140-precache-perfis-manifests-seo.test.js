@@ -329,11 +329,16 @@ describe('CAF-000140: PDF sob demanda (RF05 / CA07)', () => {
 });
 
 describe('CAF-000140: LCP e fontes (RF06 / RF07)', () => {
-  it('CA09: o 1º slide é pré-carregado com prioridade alta, também no build', () => {
-    expect(ler('index.html')).toContain('<link rel="preload" as="image" href="assets/images/arte-thriller.webp" fetchpriority="high" />');
+  it('CA09: o 1º slide é <img> com fetchpriority="high" e preload, e os demais carregam sob demanda', () => {
+    const src = ler('index.html');
+    expect(src).toContain('<link rel="preload" as="image" href="assets/images/arte-thriller.webp" fetchpriority="high" />');
+    expect(src).toMatch(/<img src="assets\/images\/arte-thriller\.webp"[^>]*width="\d+" height="\d+"[^>]*fetchpriority="high"/);
+    expect(src.match(/data-bg="assets\/images\/arte-/g)).toHaveLength(7);
+    expect(src.match(/background-image:url\('assets\/images\/arte-/g)).toBeNull();
+
     const dist = ler('dist/index.html');
     const preload = dist.match(/<link rel="preload" as="image" href="([^"]+)"/)[1];
-    expect(dist).toContain(`background-image:url('${preload}')`);
+    expect(dist).toMatch(new RegExp(`<img[^>]*src="${preload.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*fetchpriority="high"`));
   });
 
   it('CA08: as páginas públicas pedem só os três estilos do design, com swap e preconnect', () => {
@@ -345,6 +350,52 @@ describe('CAF-000140: LCP e fontes (RF06 / RF07)', () => {
       ]);
       expect(html).toContain('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />');
     }
+    for (const pagina of ['index.html', 'cardapio.html']) {
+      expect(ler(pagina)).toContain('id="google-fonts-css" media="print"');
+    }
+  });
+
+  it('CA09: home-init e cardapio-init ativam as fontes sem bloquear a pintura inicial', async () => {
+    for (const [id, script] of [['google-fonts-css', 'js/home-init.js'], ['google-fonts-css', 'js/cardapio-init.js']]) {
+      document.head.innerHTML = `<link rel="stylesheet" id="${id}" media="print" href="https://fonts.googleapis.com/css2?family=Jost" />`;
+      await import(`${pathToFileURL(path.join(RAIZ, script)).href}?caf140font=${Date.now()}_${Math.random()}`);
+      expect(document.getElementById(id).media).toBe('all');
+    }
+  });
+
+  it('CA09: sw-register não recarrega a página na primeira visita quando clients.claim() dispara controllerchange', async () => {
+    const handlers = {};
+    const reload = vi.fn();
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, pathname: '/index.html', reload } });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        controller: null,
+        ready: Promise.resolve({ active: null }),
+        register: vi.fn().mockResolvedValue({ waiting: null, addEventListener: vi.fn() }),
+        addEventListener: (nome, fn) => { handlers[nome] = fn; }
+      }
+    });
+    const loadHandlers = [];
+    const addEvt = vi.spyOn(window, 'addEventListener').mockImplementation((nome, fn) => {
+      if (nome === 'load') loadHandlers.push(fn);
+    });
+    try {
+      await import(`${pathToFileURL(path.join(RAIZ, 'js/sw-register.js')).href}?caf140first=${Date.now()}`);
+      loadHandlers.forEach((fn) => fn());
+      handlers.controllerchange?.();
+      expect(reload).not.toHaveBeenCalled();
+    } finally {
+      addEvt.mockRestore();
+      delete navigator.serviceWorker;
+    }
+  });
+
+  it('CA09: cardapio.html evita flashes de layout (#cardapio-digital oculto e chips estáticos)', () => {
+    const html = ler('cardapio.html');
+    expect(html).toMatch(/<section id="cardapio-digital"[^>]*style="display:none"/);
+    expect(html).toContain('id="chips-filtro-restricoes"');
+    expect(html.match(/class="chip-filtro-restricao"/g)).toHaveLength(4);
   });
 });
 
@@ -440,6 +491,8 @@ describe('CAF-000140: orçamento no PR (RF10 / CA13)', () => {
     expect(regras['largest-contentful-paint']).toEqual(['error', expect.objectContaining({ maxNumericValue: 2500 })]);
     expect(regras['cumulative-layout-shift']).toEqual(['error', expect.objectContaining({ maxNumericValue: 0.1 })]);
     expect(regras['resource-summary:script:size']).toEqual(['error', expect.objectContaining({ maxNumericValue: 204800 })]);
+    expect(config.ci.collect.startServerCommand).toBe('node scripts/lhci-server.mjs');
+    expect(fs.existsSync(path.join(RAIZ, 'scripts/lhci-server.mjs'))).toBe(true);
     expect(ler('.github/workflows/deploy.yml')).toMatch(/if: github\.event_name == 'pull_request'[\s\S]*?@lhci\/cli@\d+\.\d+\.\d+ autorun/);
   });
 });

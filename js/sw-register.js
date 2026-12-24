@@ -205,7 +205,14 @@
         });
 
       let refreshing = false;
+      // CAF-000140: na 1ª visita (sem controller prévio), clients.claim() dispara controllerchange
+      // e não deve recarregar a página no meio do carregamento inicial.
+      let hadController = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController) {
+          hadController = true;
+          return;
+        }
         if (refreshing) return;
         // Se houver pedido ou fechamento em andamento, suspende recarga arbitrária (CA06)
         if (hasActiveCriticalOperation()) {
