@@ -180,6 +180,7 @@ Este documento é o inventário oficial de todas as Especificações e Demandas 
 | **CAF-000169** | [UI] Usabilidade do cardápio no celular: pedido pelo QR da mesa e retirada sem becos sem saída | Em revisão | — | `caf-000169-usabilidade-cardapio-cliente.test.js` | — |
 | **CAF-000170** | [UI] Usabilidade do painel de retirada: senhas prontas visíveis, fila inteira na TV e avisos de falha | Concluída | `migration_caf_000170_painel_retirada.sql` | `caf-000170-painel-retirada-banco.test.js`<br>`caf-000170-painel-retirada-tela.test.js` | — |
 | **CAF-000171** | [FIX] Pedido com adicional de id textual e botão "Pedir" nos combos | Concluída | `migration_caf_000171_pedido_adicional_id_textual.sql` | `caf-000171-combo-pedir.test.js`<br>`pedido_adicional_id_textual.test.sql` | — |
+| **CAF-000172** | [FEAT] Período de férias: loja fechada e aviso na sinaleira de horário | Em revisão | `migration_caf_000172_ferias.sql` | `caf-000172-ferias.test.js` | — |
 
 ---
 
