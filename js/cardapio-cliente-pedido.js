@@ -2709,7 +2709,8 @@
           cupom_codigo: cupomAplicado?.cupom_codigo || null,
           campanha_id: cupomAplicado?.campanha_id || null,
           desconto_cupom: cupomAplicado?.desconto_calculado || 0,
-          forma_pagamento: formaPagamentoOnline,
+          // 'balcao' não é forma de pagamento: fica nula até o recebimento, como no PDV
+          forma_pagamento: formaPagamentoOnline === 'balcao' ? null : formaPagamentoOnline,
           itens: itensPayload
         }, idempotencyKey);
 
