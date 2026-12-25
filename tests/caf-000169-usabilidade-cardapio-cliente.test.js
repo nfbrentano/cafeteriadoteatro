@@ -285,6 +285,21 @@ describe('CAF-000169: usabilidade do cardápio no celular', () => {
       expect(envio).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+      ['balcao', null],
+      ['pix', 'pix']
+    ])('pagamento "%s" escolhido no pedido online vai ao servidor como %s', async (escolha, esperado) => {
+      const envio = vi.fn(() => ({ data: { sucesso: false }, error: null }));
+      salvarCarrinho([item('esp', 'Espresso', 8)]);
+      await abrirCardapio({ rpc: { criar_pedido_online: envio } });
+      await abrirCarrinho();
+      document.querySelector(`input[name="forma-pagamento-online"][value="${escolha}"]`).checked = true;
+      await preencherEEnviar();
+
+      expect(envio).toHaveBeenCalledTimes(1);
+      expect(envio.mock.calls[0][0].p_payload.forma_pagamento).toBe(esperado);
+    });
+
     it('erro do servidor nunca mostra o identificador interno do produto', async () => {
       salvarCarrinho([item('esp', 'Espresso', 8)]);
       await abrirCardapio({
