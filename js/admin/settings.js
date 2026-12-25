@@ -116,6 +116,8 @@ import { initConfigDisplay } from "./settings-display.js";
     document.getElementById('h-sab-dom-abre').value = d.sab_dom_abre || '';
     document.getElementById('h-sab-dom-fecha').value = d.sab_dom_fecha || '';
     document.getElementById('h-aviso').value = d.aviso_especial || '';
+    document.getElementById('h-ferias-inicio').value = admin.appData.settings?.ferias_inicio || '';
+    document.getElementById('h-ferias-fim').value = admin.appData.settings?.ferias_fim || '';
   };
 
   async function saveHorarios(e) {
@@ -132,11 +134,20 @@ import { initConfigDisplay } from "./settings-display.js";
       aviso_especial: document.getElementById('h-aviso').value
     };
 
+    const feriasInicio = document.getElementById('h-ferias-inicio').value;
+    const feriasFim = document.getElementById('h-ferias-fim').value;
+    if (!!feriasInicio !== !!feriasFim || feriasFim < feriasInicio) {
+      admin.toast('Aviso', 'Informe o primeiro e o último dia das férias, nessa ordem.', 'warn');
+      return;
+    }
+
     const textoOriginal = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Salvando...';
     try {
       await window.cafeteriaDB.hours.update(data);
+      await window.cafeteriaDB.settings.update('ferias_inicio', feriasInicio);
+      await window.cafeteriaDB.settings.update('ferias_fim', feriasFim);
       admin.toast('Sucesso', 'Horários salvos.', 'success');
       await admin.loadData();
     } catch (err) {

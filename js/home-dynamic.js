@@ -8,6 +8,10 @@
   // CAF-000139: cada tabela da home recarrega só o bloco que a exibe
   const TABELAS_HOME = ['hero_home', 'business_hours', 'promotions', 'site_settings'];
 
+  // CAF-000172: horários e configurações chegam (e recarregam) separados
+  let feriasSettings = null;
+  let horariosAtuais = null;
+
   async function loadHomeData(tabelas = TABELAS_HOME) {
     if (!window.cafeteriaDB) return;
     const recarga = tabelas !== TABELAS_HOME;
@@ -63,6 +67,8 @@
 
   function renderSettings(s) {
     if (!s) return;
+    feriasSettings = s;
+    renderFerias();
     const sobreT = document.getElementById('dyn-sobre-titulo');
     const sobreX = document.getElementById('dyn-sobre-texto');
     const expS   = document.getElementById('dyn-exp-subtitulo');
@@ -153,16 +159,37 @@
     }
 
     // Atualizar status "Aberto Agora"
-    updateOpenStatus({
+    horariosAtuais = {
       seg_qui: { abre: segQuiAbre, fecha: segQuiFecha },
       sex: { abre: sexAbre, fecha: sexFecha },
       sab_dom: { abre: sabDomAbre, fecha: sabDomFecha, ativo: !!sabDomAtivo }
-    });
+    };
+    updateOpenStatus(horariosAtuais);
+  }
+
+  function renderFerias() {
+    const ferias = window.cafeteriaFerias;
+    const aviso = document.getElementById('txt-aviso-ferias');
+    if (!ferias) return;
+    const p = ferias.vigenteOuFutura(feriasSettings);
+    if (aviso) {
+      aviso.textContent = p
+        ? `🏖️ Férias: estaremos fechados de ${ferias.formatar(p.inicio)} a ${ferias.formatar(p.fim)}.`
+        : '';
+      aviso.classList.toggle('hidden', !p);
+    }
+    if (horariosAtuais) updateOpenStatus(horariosAtuais);
   }
 
   function updateOpenStatus(hoursConfig) {
     const statusContainer = document.getElementById('status-funcionamento');
     if (!statusContainer) return;
+
+    if (window.cafeteriaFerias?.emFerias(feriasSettings)) {
+      const fim = window.cafeteriaFerias.formatar(window.cafeteriaFerias.periodo(feriasSettings).fim);
+      statusContainer.innerHTML = `<span class="badge-status badge-status--closed">🔴 Fechado para férias até ${fim}</span>`;
+      return;
+    }
 
     const now = new Date();
     const day = now.getDay(); // 0=Dom, 1=Seg...

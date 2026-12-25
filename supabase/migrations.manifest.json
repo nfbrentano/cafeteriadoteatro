@@ -672,6 +672,12 @@
       "arquivo": "migration_caf_000148_vale_presente.sql",
       "checksum": "7c45ad4d53a5f1fb5b2646caa6de265268881689f920e3ba3be72a2a076fa5c9",
       "rollback": "rollback_caf_000148.sql"
+    },
+    {
+      "versao": "172",
+      "arquivo": "migration_caf_000172_ferias.sql",
+      "checksum": "186dae7ab9864a0e9bb59e6c6caa0c820cd730b9edeeb44570939ea187718a3b",
+      "rollback": "rollback_caf_000172.sql"
     }
   ]
 }

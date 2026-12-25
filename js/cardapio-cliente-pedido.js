@@ -247,6 +247,8 @@
       if (bhData) {
         onlineConfig.businessHours = bhData;
       }
+      // CAF-000172: período de férias fecha os dias correspondentes
+      onlineConfig.ferias = await window.cafeteriaDB?.settings?.all({ fresco: true });
     } catch (e) {
       console.warn('Erro ao carregar horário de funcionamento:', e);
     }
@@ -311,7 +313,10 @@
         document.getElementById('mesa-qr-banner')?.appendChild(aviso);
       }
       const proxima = descreverProximaAbertura(agora);
-      aviso.textContent = `🕒 A cafeteria está fechada no momento.${proxima ? ` Voltamos ${proxima}.` : ''}`;
+      const ferias = hoje.ferias ? window.cafeteriaFerias.periodo(onlineConfig.ferias) : null;
+      aviso.textContent = ferias
+        ? `🏖️ A cafeteria está de férias até ${window.cafeteriaFerias.formatar(ferias.fim)}.`
+        : `🕒 A cafeteria está fechada no momento.${proxima ? ` Voltamos ${proxima}.` : ''}`;
       document.querySelectorAll('.btn-pedir-item').forEach((b) => b.remove());
     } else {
       aviso?.remove();
@@ -1023,6 +1028,9 @@
   }
 
   function obterHorarioFuncionamentoDia(dateObj) {
+    if (window.cafeteriaFerias?.emFerias(onlineConfig.ferias, dateObj)) {
+      return { fechado: true, ferias: true };
+    }
     const bh = onlineConfig.businessHours;
     const day = window.datasSP ? window.datasSP.diaSemanaSP(dateObj) : dateObj.getDay(); // 0=Dom, 1..4=Seg-Qui, 5=Sex, 6=Sab
     if (!bh) {
@@ -1594,7 +1602,9 @@
     const hDia = obterHorarioFuncionamentoDia(dataRef);
 
     if (hDia.fechado) {
-      selectHora.innerHTML = '<option value="">Fechado neste dia da semana</option>';
+      selectHora.innerHTML = hDia.ferias
+        ? '<option value="">Fechado para férias nesta data</option>'
+        : '<option value="">Fechado neste dia da semana</option>';
       return;
     }
 
