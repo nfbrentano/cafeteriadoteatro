@@ -79,7 +79,7 @@ describe('CAF-000167 RF01 — abrir e fechar modais', () => {
 
   it('CA01/CA07: detalhes do pedido abrem e o cancelamento com motivo avisa e fecha', async () => {
     await abrirAdmin({ dados: {
-      pedidos: [{ id: 'p1', numero_pedido: 7, mesa_codigo: 'M01', status: 'pendente', total: 12, created_at: '2026-12-24T12:00:00Z', itens_pedido: [], pedido_itens: [] }]
+      pedidos: [{ id: 'p1', numero_pedido: 7, mesa_codigo: 'M01', status: 'pendente', total: 12, created_at: new Date().toISOString(), itens_pedido: [], pedido_itens: [] }]
     } });
     window.initAdminPedidos();
     await harness.aguardarRender(60);
