@@ -103,6 +103,7 @@ export default defineConfig({
         totem: resolve(import.meta.dirname, 'totem.html'),
         avaliar: resolve(import.meta.dirname, 'avaliar.html'),
         privacidade: resolve(import.meta.dirname, 'privacidade.html'),
+        vale: resolve(import.meta.dirname, 'vale.html'),
         minhaEscala: resolve(import.meta.dirname, 'minha-escala.html'),
         notfound: resolve(import.meta.dirname, '404.html')
       }

@@ -1,6 +1,6 @@
 {
   "origem": "producao_real",
-  "gerado_em": "2026-12-24T13:37:27.801Z",
+  "gerado_em": "2026-12-25T01:06:53.265Z",
   "extensions": {
     "pg_cron": {
       "schema": "pg_catalog",
@@ -1169,6 +1169,172 @@
     },
     "obter_minhas_gorjetas": {
       "parameters": []
+    },
+    "fn_config_texto": {
+      "parameters": [
+        "p_chave",
+        "p_padrao"
+      ]
+    },
+    "fn_capacidade_ativa": {
+      "parameters": []
+    },
+    "fn_modo_capacidade": {
+      "parameters": [
+        "p_data"
+      ]
+    },
+    "fn_janela_retirada": {
+      "parameters": [
+        "p_quando"
+      ]
+    },
+    "fn_carga_pedido": {
+      "parameters": [
+        "p_itens"
+      ]
+    },
+    "fn_carga_janela": {
+      "parameters": [
+        "p_inicio",
+        "p_fim"
+      ]
+    },
+    "fn_capacidade_janela": {
+      "parameters": [
+        "p_estacao",
+        "p_modo",
+        "p_inicio",
+        "p_fim"
+      ]
+    },
+    "fn_cabe_na_janela": {
+      "parameters": [
+        "p_quando",
+        "p_carga"
+      ]
+    },
+    "fn_proximas_janelas_livres": {
+      "parameters": [
+        "p_depois",
+        "p_carga",
+        "p_limite"
+      ]
+    },
+    "fn_reservar_capacidade": {
+      "parameters": [
+        "p_retirada",
+        "p_carga"
+      ]
+    },
+    "fn_tempo_estimado_retirada": {
+      "parameters": [
+        "p_carga",
+        "p_agora"
+      ]
+    },
+    "consultar_disponibilidade_janelas": {
+      "parameters": [
+        "p_data",
+        "p_itens"
+      ]
+    },
+    "consultar_ocupacao_intervalo": {
+      "parameters": [
+        "p_data"
+      ]
+    },
+    "pausar_reservas_capacidade": {
+      "parameters": [
+        "p_pausar"
+      ]
+    },
+    "fn_gasto_fidelidade": {
+      "parameters": [
+        "p_cliente_id",
+        "p_excluir_pedido"
+      ]
+    },
+    "fn_nivel_cliente": {
+      "parameters": [
+        "p_cliente_id",
+        "p_excluir_pedido"
+      ]
+    },
+    "salvar_fidelidade_niveis": {
+      "parameters": [
+        "p_niveis"
+      ]
+    },
+    "salvar_fidelidade_config": {
+      "parameters": [
+        "p_config"
+      ]
+    },
+    "consultar_fidelidade_cliente": {
+      "parameters": [
+        "p_cliente_id"
+      ]
+    },
+    "aplicar_beneficio_aniversario": {
+      "parameters": [
+        "p_pedido_id"
+      ]
+    },
+    "fn_liberar_beneficio_cancelado": {
+      "parameters": []
+    },
+    "painel_fidelidade": {
+      "parameters": [
+        "p_mes"
+      ]
+    },
+    "fn_normalizar_codigo_vale": {
+      "parameters": [
+        "p_codigo"
+      ]
+    },
+    "vender_vale_presente": {
+      "parameters": [
+        "p_valor",
+        "p_forma",
+        "p_comprador",
+        "p_destinatario",
+        "p_mensagem",
+        "p_idempotency_key"
+      ]
+    },
+    "fn_debitar_vale": {
+      "parameters": [
+        "p_codigo",
+        "p_valor",
+        "p_fechamento_id",
+        "p_pedido_id"
+      ]
+    },
+    "consultar_vale_pdv": {
+      "parameters": [
+        "p_codigo"
+      ]
+    },
+    "consultar_vale": {
+      "parameters": [
+        "p_codigo",
+        "p_dispositivo"
+      ]
+    },
+    "fn_estorno_vale_pedido_cancelado": {
+      "parameters": []
+    },
+    "painel_vales": {
+      "parameters": []
+    },
+    "cancelar_vale_presente": {
+      "parameters": [
+        "p_id",
+        "p_motivo",
+        "p_forma_reembolso"
+      ]
     }
   },
   "tables": {
@@ -1238,7 +1404,8 @@
         "criado_por",
         "criado_por_nome",
         "created_at",
-        "fechamento_mesa_id"
+        "fechamento_mesa_id",
+        "nivel_fidelidade"
       ]
     },
     "clientes": {
@@ -2532,6 +2699,86 @@
         "idempotency_key",
         "criado_por",
         "created_at"
+      ]
+    },
+    "capacidade_producao": {
+      "columns": [
+        "estacao",
+        "modo",
+        "minutos_por_janela",
+        "updated_at"
+      ]
+    },
+    "fidelidade_niveis": {
+      "columns": [
+        "id",
+        "nome",
+        "ordem",
+        "gasto_minimo",
+        "percentual"
+      ]
+    },
+    "fidelidade_clientes": {
+      "columns": [
+        "cliente_id",
+        "ordem",
+        "revisado_em"
+      ]
+    },
+    "fidelidade_beneficios": {
+      "columns": [
+        "id",
+        "cliente_id",
+        "ano",
+        "pedido_id",
+        "valor",
+        "aplicado_por",
+        "aplicado_em"
+      ]
+    },
+    "fidelidade_auditoria": {
+      "columns": [
+        "id",
+        "usuario_id",
+        "detalhe",
+        "criado_em"
+      ]
+    },
+    "vales_presente": {
+      "columns": [
+        "id",
+        "codigo",
+        "valor_inicial",
+        "saldo",
+        "validade",
+        "comprador_nome",
+        "destinatario_nome",
+        "mensagem",
+        "status",
+        "cancelado_motivo",
+        "idempotency_key",
+        "criado_por",
+        "criado_em"
+      ]
+    },
+    "vale_presente_movimentos": {
+      "columns": [
+        "id",
+        "vale_id",
+        "tipo",
+        "valor",
+        "forma_pagamento",
+        "fechamento_id",
+        "pedido_id",
+        "motivo",
+        "criado_por",
+        "criado_em"
+      ]
+    },
+    "vale_presente_consultas": {
+      "columns": [
+        "chave",
+        "criado_em"
       ]
     },
     "site_settings": {

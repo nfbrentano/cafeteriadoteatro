@@ -1,7 +1,7 @@
 # [FEAT] Fidelidade com níveis sobre o cashback
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Em revisão
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -54,18 +54,32 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado o admin, quando cria os níveis Plateia (R$ 0, 3%), Camarote (R$ 300, 5%) e Coxia (R$ 800, 8%), então eles ficam salvos em ordem.
-- [ ] **CA02:** Dado um cadastro de níveis sem nenhum com gasto mínimo 0 ou com faixas fora de ordem, quando salvo, então o sistema recusa e explica o motivo.
-- [ ] **CA03:** Dado a janela de 180 dias e um cliente que gastou R$ 350,00 nesse período, quando o nível é calculado, então ele está em Camarote.
-- [ ] **CA04:** Dado o mesmo cliente com um pedido de R$ 100,00 cancelado dentro da janela, quando o nível é calculado, então o pedido cancelado não conta.
-- [ ] **CA05:** Dado um cliente Camarote pagando R$ 40,00, quando o cashback é processado, então credita R$ 2,00 (5%) e o movimento registra o nível "Camarote"; se depois o admin mudar Camarote para 6%, esse crédito continua R$ 2,00.
-- [ ] **CA06:** Dado um cliente Camarote cujo gasto na janela caiu para R$ 250,00, quando ainda não houve a revisão mensal, então continua Camarote; depois da revisão, desce para Plateia.
-- [ ] **CA07:** Dado um cliente no mês do aniversário, quando o operador aplica o benefício, então a bebida configurada sai com 100% de desconto e o benefício fica marcado como usado no ano.
-- [ ] **CA08:** Dado um cliente que já usou o benefício de aniversário este ano, quando o operador tenta aplicar de novo, então é recusado (caso negativo).
+- [x] **CA01:** Dado o admin, quando cria os níveis Plateia (R$ 0, 3%), Camarote (R$ 300, 5%) e Coxia (R$ 800, 8%), então eles ficam salvos em ordem.
+- [x] **CA02:** Dado um cadastro de níveis sem nenhum com gasto mínimo 0 ou com faixas fora de ordem, quando salvo, então o sistema recusa e explica o motivo.
+- [x] **CA03:** Dado a janela de 180 dias e um cliente que gastou R$ 350,00 nesse período, quando o nível é calculado, então ele está em Camarote.
+- [x] **CA04:** Dado o mesmo cliente com um pedido de R$ 100,00 cancelado dentro da janela, quando o nível é calculado, então o pedido cancelado não conta.
+- [x] **CA05:** Dado um cliente Camarote pagando R$ 40,00, quando o cashback é processado, então credita R$ 2,00 (5%) e o movimento registra o nível "Camarote"; se depois o admin mudar Camarote para 6%, esse crédito continua R$ 2,00.
+- [x] **CA06:** Dado um cliente Camarote cujo gasto na janela caiu para R$ 250,00, quando ainda não houve a revisão mensal, então continua Camarote; depois da revisão, desce para Plateia.
+- [x] **CA07:** Dado um cliente no mês do aniversário, quando o operador aplica o benefício, então a bebida configurada sai com 100% de desconto e o benefício fica marcado como usado no ano.
+- [x] **CA08:** Dado um cliente que já usou o benefício de aniversário este ano, quando o operador tenta aplicar de novo, então é recusado (caso negativo).
 - [ ] **CA09:** Dado um cliente Camarote com R$ 650,00 na janela, quando o operador abre a ficha ou o comprovante é gerado, então aparece "Camarote · faltam R$ 150,00 para Coxia".
-- [ ] **CA10:** Dado o painel do programa, quando o dono escolhe o mês, então vê clientes por nível, cashback por nível e custo total sobre o faturamento.
-- [ ] **CA11:** Dado um cliente anonimizado, quando paga um pedido, então não recebe nível, cashback nem benefício.
-- [ ] **CA12:** Dado um barista sem `admin.fidelidade`, quando tenta alterar um nível pela API, então recebe erro de permissão e nada muda.
+- [x] **CA10:** Dado o painel do programa, quando o dono escolhe o mês, então vê clientes por nível, cashback por nível e custo total sobre o faturamento.
+- [x] **CA11:** Dado um cliente anonimizado, quando paga um pedido, então não recebe nível, cashback nem benefício.
+- [x] **CA12:** Dado um barista sem `admin.fidelidade`, quando tenta alterar um nível pela API, então recebe erro de permissão e nada muda.
+
+## Notas de implementação (2026-12-24)
+
+Entrega **desligada** (`fidelidade_niveis_ativo = false`): sem ligar, vale o percentual único de cashback. Nomes, faixas, percentuais, janela e limite do aniversário são configuráveis.
+
+- Banco: `supabase/migration_caf_000149_fidelidade_niveis.sql`; testes `supabase/tests/fidelidade_niveis.test.sql`, `tests/caf-000148-149-vale-fidelidade.test.js`.
+- Participa quem tem cadastro ativo, não anonimizado, com `aceita_contato`.
+- O nível aparece no fechamento da conta no PDV; a tela não foi conferida no navegador com um cliente real.
+
+**Pendente**
+- CA09 / RF07: falta o nível no comprovante digital e no display do cliente (hoje só no PDV).
+- RF09 (P2): consulta pelo cliente no cardápio.
+- RNF01: há índice, mas o tempo de cálculo não foi medido.
+- Migration ainda não aplicada em produção.
 
 ## O que a atividade não inclui
 
@@ -82,9 +96,9 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | Nomes, faixas e percentuais dos níveis; custo máximo aceitável do programa | PO | Sim | |
-| D02 | Janela móvel de dias ou temporada do teatro (datas)? | PO | Sim | |
-| D03 | Benefício de aniversário: qual item e limite de valor? | PO | Não | |
+| D01 | Nomes, faixas e percentuais dos níveis; custo máximo aceitável do programa | PO | Sim | **Pendente.** Definir nomes, faixas e percentuais antes de ligar. |
+| D02 | Janela móvel de dias ou temporada do teatro (datas)? | PO | Sim | Provisório: janela de 180 dias; datas de temporada são opcionais na configuração. |
+| D03 | Benefício de aniversário: qual item e limite de valor? | PO | Não | Provisório: bebida do bar de até R$ 15,00, configurável. |
 | D04 | Assinantes do clube (CAF-000156) entram direto num nível? | PO | Não | |
 
 ## Sugestões de casos de teste

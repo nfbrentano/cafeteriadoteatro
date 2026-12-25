@@ -1,7 +1,7 @@
 # [FEAT] Vale-presente digital sobre a carteira de créditos
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Em revisão
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -57,17 +57,36 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado o operador vendendo um vale de R$ 50,00 em dinheiro, quando confirma, então é criado um vale com saldo de R$ 50,00, um movimento de venda e um código único.
-- [ ] **CA02:** Dado essa venda, quando abro o caixa e o DRE do dia, então o caixa mostra R$ 50,00 em "venda de vale" e o DRE não soma esse valor à receita bruta.
-- [ ] **CA03:** Dado o vale vendido, quando imprimo ou compartilho, então o comprovante tem QR, código, valor, validade e as regras de uso.
-- [ ] **CA04:** Dado um vale com R$ 50,00 e uma conta de R$ 18,00, quando resgato, então a conta é quitada e o vale fica com R$ 32,00.
-- [ ] **CA05:** Dado um vale com R$ 10,00 e uma conta de R$ 25,00, quando resgato, então R$ 10,00 são abatidos e o PDV pede os R$ 15,00 restantes em outra forma.
-- [ ] **CA06:** Dado um vale vencido ou cancelado, quando tento resgatar, então a operação é recusada com o motivo e o saldo não muda.
+- [x] **CA01:** Dado o operador vendendo um vale de R$ 50,00 em dinheiro, quando confirma, então é criado um vale com saldo de R$ 50,00, um movimento de venda e um código único.
+- [x] **CA02:** Dado essa venda, quando abro o caixa e o DRE do dia, então o caixa mostra R$ 50,00 em "venda de vale" e o DRE não soma esse valor à receita bruta.
+- [x] **CA03:** Dado o vale vendido, quando imprimo ou compartilho, então o comprovante tem QR, código, valor, validade e as regras de uso.
+- [x] **CA04:** Dado um vale com R$ 50,00 e uma conta de R$ 18,00, quando resgato, então a conta é quitada e o vale fica com R$ 32,00.
+- [x] **CA05:** Dado um vale com R$ 10,00 e uma conta de R$ 25,00, quando resgato, então R$ 10,00 são abatidos e o PDV pede os R$ 15,00 restantes em outra forma.
+- [x] **CA06:** Dado um vale vencido ou cancelado, quando tento resgatar, então a operação é recusada com o motivo e o saldo não muda.
 - [ ] **CA07:** Dado um vale com R$ 20,00, quando dois caixas tentam resgatar R$ 15,00 ao mesmo tempo, então só um resgate é aceito.
-- [ ] **CA08:** Dado o link público do vale, quando consulto, então vejo apenas saldo e validade; com 11 consultas de códigos errados em 1 minuto, as próximas são bloqueadas.
-- [ ] **CA09:** Dado um pedido de R$ 18,00 pago com vale, quando é cancelado, então R$ 18,00 voltam ao mesmo vale com movimento de estorno.
-- [ ] **CA10:** Dado o admin, quando abre a tela de vales, então vê o total em aberto igual a vendido − resgatado − expirado; um barista sem `admin.vales` não consegue cancelar (caso negativo).
+- [x] **CA08:** Dado o link público do vale, quando consulto, então vejo apenas saldo e validade; com 11 consultas de códigos errados em 1 minuto, as próximas são bloqueadas.
+- [x] **CA09:** Dado um pedido de R$ 18,00 pago com vale, quando é cancelado, então R$ 18,00 voltam ao mesmo vale com movimento de estorno.
+- [x] **CA10:** Dado o admin, quando abre a tela de vales, então vê o total em aberto igual a vendido − resgatado − expirado; um barista sem `admin.vales` não consegue cancelar (caso negativo).
 - [ ] **CA11:** Dado um vale comprado online e não usado há 5 dias, quando o comprador pede arrependimento, então o vale é cancelado e o reembolso fica registrado; dado um vale já usado, então o pedido segue a regra informada na compra.
+
+## Notas de implementação (2026-12-24)
+
+Entrega **desligada** (`vale_presente_ativo = false`); liga em Configurações. Desligar bloqueia só a venda: vales já vendidos continuam valendo.
+
+- Banco: `supabase/migration_caf_000148_vale_presente.sql`; testes `supabase/tests/vale_presente.test.sql`, `tests/caf-000148-149-vale-fidelidade.test.js`, `e2e/vale-presente.spec.js`.
+- O resgate acontece dentro de `fechar_conta_mesa` e `registrar_pagamento_parcial_mesa` (`fn_debitar_vale`, com `FOR UPDATE`), e não numa RPC `resgatar_vale_presente` separada.
+- O vale paga consumo; não paga taxa de serviço nem gorjeta e não gera troco.
+- Validade padrão de 12 meses (configurável). Saldo vencido não é zerado: aparece como "expirado" no painel.
+- O código tem 12 caracteres; não há hash de verificação separado.
+
+**Pendente**
+- CA07: só testado em série; falta o teste com duas conexões em banco real.
+- RF04: resgate no totem.
+- RF10 / CA11: venda online com Pix e arrependimento.
+- RF11 (P2): venda junto com o ingresso.
+- D01 (fiscal): aguarda o contador. No XML o pagamento sai com o código 12 (vale-presente); confirmar antes de ligar.
+- D04: decidir se compra paga com vale gera cashback; hoje o cashback não distingue a forma de pagamento.
+- Migration ainda não aplicada em produção.
 
 ## O que a atividade não inclui
 
@@ -85,9 +104,9 @@
 
 | # | Dúvida | Responsável (PO/dev/design) | Bloqueante? | Resposta |
 |---|--------|-----------------------------|-------------|----------|
-| D01 | Tratamento fiscal: documento na venda ou no resgate? | contador | Sim | |
-| D02 | Validade padrão (sugestão 12 meses) e o que acontece com o saldo vencido | PO | Sim | |
-| D03 | Valores fixos (R$ 25/50/100) ou valor livre? | PO | Não | |
+| D01 | Tratamento fiscal: documento na venda ou no resgate? | contador | Sim | **Pendente.** Recurso entregue desligado. |
+| D02 | Validade padrão (sugestão 12 meses) e o que acontece com o saldo vencido | PO | Sim | Provisório: 12 meses, configurável; saldo vencido fica registrado, sem baixa automática. Confirmar. |
+| D03 | Valores fixos (R$ 25/50/100) ou valor livre? | PO | Não | Provisório: valor livre entre o mínimo e o máximo configurados. |
 | D04 | Cashback (CAF-000063) incide sobre compras pagas com vale? | PO | Não | |
 
 ## Sugestões de casos de teste

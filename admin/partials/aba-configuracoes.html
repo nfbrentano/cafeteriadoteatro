@@ -441,6 +441,152 @@
           <button type="button" class="btn btn--primary" id="btn-salvar-config-espetaculo">💾 Salvar Modo Espetáculo</button>
         </div>
 
+        <!-- Níveis de fidelidade (CAF-000149) -->
+        <div class="config-section" id="cfg-fidelidade-container">
+          <div class="config-section__title">⭐ Níveis de Fidelidade</div>
+          <p class="hint adm-s-096">De 2 a 6 níveis; o primeiro começa em R$ 0. Desligado, vale o percentual único de cashback.</p>
+          <label class="field__label"><input type="checkbox" id="fid-ativa" /> Usar níveis de fidelidade</label>
+          <fieldset data-nivel class="fid-nivel">
+            <legend>Nível 1</legend>
+            <input class="field__input" type="text" data-campo="nome" maxlength="40" placeholder="Nome" aria-label="Nome do nível 1" />
+            <input class="field__input" type="number" data-campo="gasto_minimo" min="0" step="0.01" placeholder="Gasto mínimo (R$)" aria-label="Gasto mínimo do nível 1" />
+            <input class="field__input" type="number" data-campo="percentual" min="0" max="50" step="0.01" placeholder="Cashback (%)" aria-label="Cashback do nível 1" />
+          </fieldset>
+          <fieldset data-nivel class="fid-nivel">
+            <legend>Nível 2</legend>
+            <input class="field__input" type="text" data-campo="nome" maxlength="40" placeholder="Nome" aria-label="Nome do nível 2" />
+            <input class="field__input" type="number" data-campo="gasto_minimo" min="0" step="0.01" placeholder="Gasto mínimo (R$)" aria-label="Gasto mínimo do nível 2" />
+            <input class="field__input" type="number" data-campo="percentual" min="0" max="50" step="0.01" placeholder="Cashback (%)" aria-label="Cashback do nível 2" />
+          </fieldset>
+          <fieldset data-nivel class="fid-nivel">
+            <legend>Nível 3</legend>
+            <input class="field__input" type="text" data-campo="nome" maxlength="40" placeholder="Nome" aria-label="Nome do nível 3" />
+            <input class="field__input" type="number" data-campo="gasto_minimo" min="0" step="0.01" placeholder="Gasto mínimo (R$)" aria-label="Gasto mínimo do nível 3" />
+            <input class="field__input" type="number" data-campo="percentual" min="0" max="50" step="0.01" placeholder="Cashback (%)" aria-label="Cashback do nível 3" />
+          </fieldset>
+          <fieldset data-nivel class="fid-nivel">
+            <legend>Nível 4</legend>
+            <input class="field__input" type="text" data-campo="nome" maxlength="40" placeholder="Nome" aria-label="Nome do nível 4" />
+            <input class="field__input" type="number" data-campo="gasto_minimo" min="0" step="0.01" placeholder="Gasto mínimo (R$)" aria-label="Gasto mínimo do nível 4" />
+            <input class="field__input" type="number" data-campo="percentual" min="0" max="50" step="0.01" placeholder="Cashback (%)" aria-label="Cashback do nível 4" />
+          </fieldset>
+          <fieldset data-nivel class="fid-nivel">
+            <legend>Nível 5</legend>
+            <input class="field__input" type="text" data-campo="nome" maxlength="40" placeholder="Nome" aria-label="Nome do nível 5" />
+            <input class="field__input" type="number" data-campo="gasto_minimo" min="0" step="0.01" placeholder="Gasto mínimo (R$)" aria-label="Gasto mínimo do nível 5" />
+            <input class="field__input" type="number" data-campo="percentual" min="0" max="50" step="0.01" placeholder="Cashback (%)" aria-label="Cashback do nível 5" />
+          </fieldset>
+          <fieldset data-nivel class="fid-nivel">
+            <legend>Nível 6</legend>
+            <input class="field__input" type="text" data-campo="nome" maxlength="40" placeholder="Nome" aria-label="Nome do nível 6" />
+            <input class="field__input" type="number" data-campo="gasto_minimo" min="0" step="0.01" placeholder="Gasto mínimo (R$)" aria-label="Gasto mínimo do nível 6" />
+            <input class="field__input" type="number" data-campo="percentual" min="0" max="50" step="0.01" placeholder="Cashback (%)" aria-label="Cashback do nível 6" />
+          </fieldset>
+          <div class="field adm-s-098">
+            <label class="field__label" for="fid-janela-dias">Janela de qualificação (dias)</label>
+            <input class="field__input" type="number" id="fid-janela-dias" />
+          </div>
+          <div class="field adm-s-098">
+            <label class="field__label" for="fid-temporada-inicio">Temporada: início (opcional)</label>
+            <input class="field__input" type="date" id="fid-temporada-inicio" />
+          </div>
+          <div class="field adm-s-098">
+            <label class="field__label" for="fid-temporada-fim">Temporada: fim (opcional)</label>
+            <input class="field__input" type="date" id="fid-temporada-fim" />
+          </div>
+          <div class="field adm-s-098">
+            <label class="field__label" for="fid-aniversario-max">Bebida de aniversário até (R$)</label>
+            <input class="field__input" type="number" id="fid-aniversario-max" />
+          </div>
+          <button type="button" class="btn btn--primary" id="btn-salvar-fidelidade">💾 Salvar Fidelidade</button>
+          <ul id="fid-painel"></ul>
+        </div>
+
+        <!-- Vale-presente (CAF-000148) -->
+        <div class="config-section" id="cfg-vales-container">
+          <div class="config-section__title">🎁 Vale-presente</div>
+          <p class="hint adm-s-096">Antes de ligar, confirme com o contador o documento fiscal e a validade.</p>
+          <label class="field__label"><input type="checkbox" id="vales-ativo" /> Permitir a venda no PDV</label>
+          <div class="field adm-s-098">
+            <label class="field__label" for="vales-validade">Validade (meses)</label>
+            <input class="field__input" type="number" id="vales-validade" />
+          </div>
+          <div class="field adm-s-098">
+            <label class="field__label" for="vales-min">Valor mínimo (R$)</label>
+            <input class="field__input" type="number" id="vales-min" />
+          </div>
+          <div class="field adm-s-098">
+            <label class="field__label" for="vales-max">Valor máximo (R$)</label>
+            <input class="field__input" type="number" id="vales-max" />
+          </div>
+          <button type="button" class="btn btn--primary" id="btn-salvar-vales">💾 Salvar Vale-presente</button>
+          <p class="hint" id="vales-resumo" role="status"></p>
+          <div class="field adm-s-098">
+            <label class="field__label" for="vales-motivo">Motivo (para cancelar um vale)</label>
+            <input class="field__input" type="text" id="vales-motivo" maxlength="200" />
+          </div>
+          <div class="field adm-s-098">
+            <label class="field__label" for="vales-reembolso">Reembolso ao cancelar</label>
+            <select class="field__input" id="vales-reembolso">
+              <option value="">Sem reembolso</option>
+              <option value="pix">PIX</option>
+              <option value="dinheiro">Dinheiro</option>
+              <option value="cartao_debito">Cartão de Débito</option>
+              <option value="cartao_credito">Cartão de Crédito</option>
+              <option value="outros">Outros</option>
+            </select>
+          </div>
+          <ul id="vales-lista"></ul>
+        </div>
+
+        <!-- Capacidade por janela e tempo estimado (CAF-000146) -->
+        <div class="config-section" id="cfg-capacidade-container">
+          <div class="config-section__title">⏱️ Capacidade por Janela de Retirada</div>
+          <p class="hint adm-s-096">Limita as reservas pelos minutos de preparo que cada estação consegue entregar por janela. Campo vazio deixa a estação sem limite.</p>
+          <label class="field__label"><input type="checkbox" id="cap-ativa" /> Usar capacidade por tempo de preparo</label>
+          <div>
+            <div class="field adm-s-098">
+              <label class="field__label" for="cap-bar-espetaculo">Bar: minutos por janela em dia de espetáculo</label>
+              <input class="field__input" type="number" id="cap-bar-espetaculo" min="1" max="600" inputmode="numeric" placeholder="Sem limite" />
+            </div>
+            <div class="field adm-s-098">
+              <label class="field__label" for="cap-bar-normal">Bar: minutos por janela em dia normal</label>
+              <input class="field__input" type="number" id="cap-bar-normal" min="1" max="600" inputmode="numeric" placeholder="Sem limite" />
+            </div>
+            <div class="field adm-s-098">
+              <label class="field__label" for="cap-cozinha-espetaculo">Cozinha: minutos por janela em dia de espetáculo</label>
+              <input class="field__input" type="number" id="cap-cozinha-espetaculo" min="1" max="600" inputmode="numeric" placeholder="Sem limite" />
+            </div>
+            <div class="field adm-s-098">
+              <label class="field__label" for="cap-cozinha-normal">Cozinha: minutos por janela em dia normal</label>
+              <input class="field__input" type="number" id="cap-cozinha-normal" min="1" max="600" inputmode="numeric" placeholder="Sem limite" />
+            </div>
+            <div class="field adm-s-098">
+              <label class="field__label" for="cap-janela-intervalo">Duração da janela no intervalo (min)</label>
+              <input class="field__input" type="number" id="cap-janela-intervalo" min="1" max="30" inputmode="numeric" />
+            </div>
+            <div class="field adm-s-098">
+              <label class="field__label" for="cap-janela-normal">Duração da janela fora do intervalo (min)</label>
+              <input class="field__input" type="number" id="cap-janela-normal" min="5" max="60" inputmode="numeric" />
+            </div>
+            <div class="field adm-s-098">
+              <label class="field__label" for="cap-duracao-intervalo">Duração do intervalo (min)</label>
+              <input class="field__input" type="number" id="cap-duracao-intervalo" min="5" max="120" inputmode="numeric" />
+            </div>
+            <div class="field adm-s-098">
+              <label class="field__label" for="cap-tempo-minimo">Menor tempo estimado prometido (min)</label>
+              <input class="field__input" type="number" id="cap-tempo-minimo" min="5" max="120" inputmode="numeric" />
+            </div>
+          </div>
+          <button type="button" class="btn btn--primary" id="btn-salvar-capacidade">💾 Salvar Capacidade</button>
+
+          <div class="config-section__title">Ocupação das janelas do intervalo de hoje</div>
+          <p class="hint" id="cap-ocupacao-status" role="status"></p>
+          <ul id="cap-ocupacao"></ul>
+          <button type="button" class="btn btn--secondary" id="btn-pausar-reservas">Pausar novas reservas</button>
+          <button type="button" class="btn btn--secondary" id="btn-atualizar-ocupacao">Atualizar ocupação</button>
+        </div>
+
         <!-- Fidelidade & Cashback Automático (CAF-000063) -->
         <div class="config-section" id="cfg-cashback-container">
           <div class="config-section__title">🪙 Fidelidade & Cashback Automático (Carteira do Cliente)</div>

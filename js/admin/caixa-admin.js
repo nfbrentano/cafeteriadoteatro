@@ -162,6 +162,7 @@ export function normalizarTotaisResponse(data, caixaFallback) {
     sangrias,
     dinheiroEsperado,
     totalGorjetas,
+    totalVendaVales: Number(data?.total_venda_vales || 0),
     gorjetasDinheiro,
     mapaVendas,
     mapaTaxas,
@@ -377,6 +378,16 @@ window.initAdminCaixa = async function () {
           <td>${fmt(parsed.mapaVendas.conta_cliente)}</td>
         `;
         tbodyResumo.appendChild(trConta);
+      }
+
+      // CAF-000148 (CA02): venda de vale já está nas formas acima; aqui aparece separada
+      if (parsed.totalVendaVales) {
+        const trVale = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.textContent = `🎁 Venda de vale (incluída acima, fora da receita): ${fmt(parsed.totalVendaVales)}`;
+        trVale.appendChild(td);
+        tbodyResumo.appendChild(trVale);
       }
 
       const trTotal = document.createElement('tr');

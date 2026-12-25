@@ -654,6 +654,24 @@
       "arquivo": "migration_caf_000144_gorjetas_rateio_folha.sql",
       "checksum": "15bce13559be3c4dcc5bbe4d1710dfe63a19995cd4e03229492422d830752545",
       "rollback": "rollback_caf_000144.sql"
+    },
+    {
+      "versao": "146",
+      "arquivo": "migration_caf_000146_capacidade_por_janela.sql",
+      "checksum": "b20c72275f9db66014e6edde7cc8d72125131335b6ae19efb436f9210710f2f9",
+      "rollback": "rollback_caf_000146.sql"
+    },
+    {
+      "versao": "149",
+      "arquivo": "migration_caf_000149_fidelidade_niveis.sql",
+      "checksum": "69016bd71ddae6bb4e45f8159c9fac23cd83207ed8f22a85e12a1539d9a1ca85",
+      "rollback": "rollback_caf_000149.sql"
+    },
+    {
+      "versao": "148",
+      "arquivo": "migration_caf_000148_vale_presente.sql",
+      "checksum": "7c45ad4d53a5f1fb5b2646caa6de265268881689f920e3ba3be72a2a076fa5c9",
+      "rollback": "rollback_caf_000148.sql"
     }
   ]
 }

@@ -2124,6 +2124,20 @@
         }
       },
 
+      // CAF-000146: só "cabe / não cabe" por janela, para o carrinho atual
+      async consultarDisponibilidadeJanelas(dataIso, itens) {
+        if (!window.cafeteriaSupabase) return null;
+        try {
+          const { data, error } = await window.cafeteriaSupabase
+            .rpc('consultar_disponibilidade_janelas', { p_data: dataIso, p_itens: itens });
+          if (error) throw error;
+          return data;
+        } catch (err) {
+          db.logger.error('clientePedido.consultarDisponibilidadeJanelas', err);
+          return null;
+        }
+      },
+
       async marcarNaoRetirado(pedidoId, motivo = 'Não retirado pelo cliente') {
         if (!window.cafeteriaSupabase) throw new Error('Supabase indisponível');
         try {

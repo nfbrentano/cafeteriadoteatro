@@ -1216,6 +1216,11 @@
             <strong id="reserva-intervalo-texto"></strong>
             <button type="button" id="btn-cancelar-reserva-intervalo" class="carrinho-reserva__cancelar">Cancelar reserva</button>
           </div>
+          <div id="box-janela-intervalo" class="hidden">
+            <label class="campo-rotulo" for="select-janela-intervalo">Janela de retirada no intervalo</label>
+            <select id="select-janela-intervalo" class="form-control campo-checkout"></select>
+          </div>
+          <div id="box-janelas-sugeridas" class="hidden" role="group" aria-label="Próximos horários livres"></div>
 
           <div style="margin-top:16px; padding-top:16px; border-top:1px solid #cbd5e1;">
             <label class="campo-rotulo" for="input-cliente-nome">Seu Nome (para identificação) *</label>
@@ -1248,7 +1253,7 @@
                       <input type="date" id="input-retirada-data" class="form-control campo-checkout" />
                     </div>
                     <div style="flex:1; min-width:135px;">
-                      <label class="campo-rotulo" for="select-retirada-hora">Janela (15 min)</label>
+                      <label class="campo-rotulo" for="select-retirada-hora">Janela de retirada</label>
                       <select id="select-retirada-hora" class="form-control campo-checkout">
                         <option value="">Selecione a data...</option>
                       </select>
@@ -1593,6 +1598,15 @@
       return;
     }
 
+    // CAF-000146: com capacidade ligada o servidor define as janelas e diz se o carrinho cabe
+    const disponibilidade = await consultarDisponibilidade(dataIso);
+    if (disponibilidade?.ativo) {
+      const minimo = Date.now() + Math.max(15 * 60 * 1000, getMaxAntecedenciaCarrinhoHoras().maxHoras * 3600 * 1000);
+      preencherJanelas(selectHora, disponibilidade.janelas.filter((j) =>
+        new Date(`${dataIso}T${j.inicio}:00-03:00`).getTime() >= minimo));
+      return;
+    }
+
     // Consulta ocupação de janelas no banco
     let ocupacao = {};
     let limite = onlineConfig.limiteJanela || 5;
@@ -1635,6 +1649,86 @@
     selectHora.innerHTML = opcoes.map((o) =>
       `<option value="${o.slotStr}" ${o.lotado ? 'disabled' : ''}>${o.slotStr} ${o.lotado ? '(Horário lotado)' : ''}</option>`
     ).join('');
+  }
+
+  async function consultarDisponibilidade(dataIso) {
+    const consultar = window.cafeteriaDB?.clientePedido?.consultarDisponibilidadeJanelas;
+    if (!consultar) return null;
+    const itens = carrinho.map((it) => ({ produto_id: it.produto_id, quantidade: it.quantidade }));
+    return window.cafeteriaDB.clientePedido.consultarDisponibilidadeJanelas(dataIso, itens);
+  }
+
+  function preencherJanelas(select, janelas) {
+    const anterior = select.value;
+    if (janelas.length === 0) {
+      select.innerHTML = '<option value="">Sem horários disponíveis nesta data (escolha outro dia)</option>';
+      return;
+    }
+    select.innerHTML = janelas.map((j) =>
+      `<option value="${escapeHtml(j.inicio)}" ${j.disponivel ? '' : 'disabled'}>${escapeHtml(j.inicio)} ${j.disponivel ? '' : '(Horário lotado)'}</option>`
+    ).join('');
+    if (janelas.some((j) => j.disponivel && j.inicio === anterior)) select.value = anterior;
+    else select.value = janelas.find((j) => j.disponivel)?.inicio || '';
+  }
+
+  // Tempo prometido e, na reserva do intervalo, a escolha da janela curta
+  async function atualizarCapacidade() {
+    if (!isModoOnline) return;
+    const hoje = window.datasSP?.hojeSP ? window.datasSP.hojeSP() : new Date().toISOString().slice(0, 10);
+    const disponibilidade = await consultarDisponibilidade(hoje);
+    const caixa = document.getElementById('box-janela-intervalo');
+    const select = document.getElementById('select-janela-intervalo');
+    const rotulo = document.querySelector('#lbl-modo-imediato span');
+    if (rotulo && disponibilidade?.tempo_estimado_min) {
+      rotulo.textContent = `⚡ O quanto antes (~${disponibilidade.tempo_estimado_min} min)`;
+    }
+    if (!caixa || !select) return;
+    const mostrar = Boolean(disponibilidade?.ativo && reservandoParaIntervalo);
+    caixa.classList.toggle('hidden', !mostrar);
+    if (!mostrar) {
+      select.innerHTML = '';
+      return;
+    }
+    const inicio = horarioIntervalo();
+    const limite = Date.now() + 11 * 60 * 1000;
+    preencherJanelas(select, disponibilidade.janelas.filter((j) =>
+      j.inicio >= inicio && j.inicio < somarMinutos(inicio, 20)
+      && new Date(`${hoje}T${j.inicio}:00-03:00`).getTime() > limite));
+  }
+
+  function somarMinutos(hora, minutos) {
+    const [h, m] = hora.split(':').map(Number);
+    const total = h * 60 + m + minutos;
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  }
+
+  // RF09: janela lotada no envio; o carrinho fica e o cliente escolhe uma das próximas livres
+  function oferecerJanelas(err) {
+    const box = document.getElementById('box-janelas-sugeridas');
+    if (!box) return;
+    let livres = [];
+    if (err?.hint === 'CAPACIDADE_JANELA') {
+      try { livres = JSON.parse(err.details); } catch (_) { livres = []; }
+    }
+    box.replaceChildren(...livres.map((hora) => {
+      const botao = document.createElement('button');
+      botao.type = 'button';
+      botao.className = 'campo-opcao';
+      botao.textContent = `Retirar às ${hora}`;
+      botao.addEventListener('click', () => {
+        const select = document.getElementById(reservandoParaIntervalo ? 'select-janela-intervalo' : 'select-retirada-hora');
+        if (!select) return;
+        let opcao = Array.from(select.options).find((o) => o.value === hora);
+        if (!opcao) select.add(opcao = new Option(hora, hora));
+        opcao.disabled = false;
+        select.value = hora;
+        box.replaceChildren();
+        anunciarCardapioA11y(`Horário trocado para ${hora}.`);
+        atualizarBotaoEnviar();
+      });
+      return botao;
+    }));
+    box.classList.toggle('hidden', livres.length === 0);
   }
 
   function injetarBotoes() {
@@ -2118,7 +2212,8 @@
 
   // O servidor só grava o horário do intervalo em pedido agendado (mínimo de 10 minutos à frente)
   function retiradaDoIntervalo() {
-    const [h, m] = horarioIntervalo().split(':');
+    const escolhida = document.getElementById('select-janela-intervalo')?.value;
+    const [h, m] = (escolhida || horarioIntervalo()).split(':');
     const dia = window.datasSP?.hojeSP ? window.datasSP.hojeSP() : new Date().toISOString().slice(0, 10);
     const quando = new Date(`${dia}T${String(h).padStart(2, '0')}:${m}:00-03:00`);
     if (Number.isNaN(quando.getTime()) || quando.getTime() - Date.now() < 11 * 60 * 1000) return null;
@@ -2126,6 +2221,7 @@
   }
 
   function renderizarReserva() {
+    atualizarCapacidade();
     const box = document.getElementById('box-reserva-intervalo');
     if (!box) return;
     box.classList.toggle('hidden', !reservandoParaIntervalo);
@@ -2613,7 +2709,8 @@
           cupom_codigo: cupomAplicado?.cupom_codigo || null,
           campanha_id: cupomAplicado?.campanha_id || null,
           desconto_cupom: cupomAplicado?.desconto_calculado || 0,
-          forma_pagamento: formaPagamentoOnline,
+          // 'balcao' não é forma de pagamento: fica nula até o recebimento, como no PDV
+          forma_pagamento: formaPagamentoOnline === 'balcao' ? null : formaPagamentoOnline,
           itens: itensPayload
         }, idempotencyKey);
 
@@ -2738,6 +2835,7 @@
 
   async function tratarFalhaEnvio(err) {
     console.error('Erro ao enviar pedido:', err);
+    oferecerJanelas(err);
     const falha = 'Não foi possível enviar seu pedido: ' + mensagemAmigavel(err, 'Verifique os dados informados.');
     cardapioShowToast(falha, 'error');
     anunciarCardapioA11y(falha, true);

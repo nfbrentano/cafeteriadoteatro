@@ -286,6 +286,7 @@ document.addEventListener('DOMContentLoaded', () => {
     cartao_debito: 'Cartão de Débito',
     debito: 'Cartão de Débito',
     conta_cliente: 'Conta do Cliente',
+    vale_presente: 'Vale-presente',
     outros: 'Outros'
   };
 

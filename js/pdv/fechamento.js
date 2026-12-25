@@ -262,6 +262,7 @@ export function registrarFechamentoPDV() {
       dinheiro: 'Dinheiro',
       cartao_debito: 'Cartão de Débito',
       cartao_credito: 'Cartão de Crédito',
+      vale_presente: 'Vale-presente',
       outros: 'Outros'
     };
 
@@ -593,6 +594,7 @@ export function registrarFechamentoPDV() {
       currentFechamento._mesaCodigoIdempotente = mesaCodigo;
     }
     currentFechamento._contaClienteDebitada = false;
+    estadoPDV.fn.atualizarFidelidadeFechamento?.(pedidosMesa.find((p) => p.cliente_id)?.cliente_id || null);
     currentFechamento._supervisorDesconto = null;
     currentFechamento._cupomCampanhaId = null;
     currentFechamento._cupomCodigo = null;
@@ -1072,7 +1074,7 @@ export function registrarFechamentoPDV() {
   }
 
   if (btnAddPagamento) {
-    btnAddPagamento.addEventListener('click', () => {
+    btnAddPagamento.addEventListener('click', async () => {
       if (!estadoPDV.parteAtivaId) return;
       const pt = estadoPDV.currentPartes.find(x => x.id === estadoPDV.parteAtivaId);
       if (!pt) return;
@@ -1093,11 +1095,11 @@ export function registrarFechamentoPDV() {
         }
       }
 
-      pt.pagamentos.push({
-        id: Date.now(),
-        forma: forma,
-        valor: valor
-      });
+      const pagamento = forma === 'vale_presente'
+        ? await estadoPDV.fn.prepararPagamentoVale?.(valor)
+        : { id: Date.now(), forma, valor };
+      if (!pagamento) return;
+      pt.pagamentos.push(pagamento);
 
       fecharContaValor.value = '';
       renderPartes();
@@ -1112,7 +1114,7 @@ export function registrarFechamentoPDV() {
       const todosPagamentos = [];
       currentPartes.forEach(pt => {
         pt.pagamentos.forEach(pag => {
-          todosPagamentos.push({ forma: pag.forma, valor: pag.valor, parteNome: pt.nome });
+          todosPagamentos.push({ forma: pag.forma, valor: pag.valor, codigo: pag.codigo, parteNome: pt.nome });
         });
       });
 
@@ -1172,10 +1174,7 @@ export function registrarFechamentoPDV() {
           }
           const idempotencyKey = currentFechamento._idempotencyKey;
 
-          const pagamentosPayload = todosPagamentos.map(p => ({
-            forma: p.forma,
-            valor: p.valor
-          }));
+          const pagamentosPayload = todosPagamentos.map(({ forma, valor, codigo }) => ({ forma, valor, codigo }));
 
           const { data, error } = await window.cafeteriaSupabase.rpc('registrar_pagamento_parcial_mesa', {
             p_mesa_codigo: currentFechamento.mesaCodigo,
@@ -1283,10 +1282,7 @@ export function registrarFechamentoPDV() {
         // CAF-000129: window.cafeteriaDB.clientes.lancarMovimento foi removido do front;
         // o débito e validação de limite ocorrem atomicamente no servidor via fechar_conta_mesa.
         // RF03 / CA05: Débito de fiado é atômico no servidor dentro da RPC fechar_conta_mesa
-        const pagamentosPayload = todosPagamentos.map(p => ({
-          forma: p.forma,
-          valor: p.valor
-        }));
+        const pagamentosPayload = todosPagamentos.map(({ forma, valor, codigo }) => ({ forma, valor, codigo }));
 
         const gorjetaEsp = Number(currentFechamento.gorjetaEspontanea || 0);
         const rpcParams = {

@@ -76,6 +76,9 @@
           <span id="conn-pulse-dot" class="pulse-dot" style="width: 8px; height: 8px; background-color: #4CAF50; border-radius: 50%; display: inline-block;"></span>
           <span id="conn-status-text" class="status-text" style="color: #fff;">Conectado</span>
         </div>
+        <button id="btn-vender-vale" class="btn-sound-toggle" type="button" title="Vender vale-presente" aria-haspopup="dialog">
+          🎁 <span class="sound-toggle-label">Vale</span>
+        </button>
         <a href="minha-escala.html" class="btn-sound-toggle" id="link-minha-escala" title="Minha escala" aria-label="Minha escala">
           🗓️ <span class="sound-toggle-label">Minha escala</span>
         </a>
@@ -375,6 +378,44 @@
   </div>
 
   <!-- MODAL: MONTAGEM DO PRODUTO (ADICIONAIS) -->
+  <div id="modal-vender-vale" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="titulo-vender-vale">
+    <div class="modal-vale">
+      <h3 id="titulo-vender-vale">Vender vale-presente</h3>
+      <form id="form-vender-vale">
+        <label for="vale-valor">Valor (R$)</label>
+        <input type="number" id="vale-valor" class="input-padrao" inputmode="decimal" step="0.01" min="1" required>
+        <label for="vale-forma">Forma de pagamento</label>
+        <select id="vale-forma" class="input-padrao">
+          <option value="pix">PIX</option>
+          <option value="dinheiro">Dinheiro</option>
+          <option value="cartao_debito">Cartão de Débito</option>
+          <option value="cartao_credito">Cartão de Crédito</option>
+          <option value="outros">Outros</option>
+        </select>
+        <label for="vale-comprador">Quem presenteia (opcional)</label>
+        <input type="text" id="vale-comprador" class="input-padrao" maxlength="80">
+        <label for="vale-destinatario">Para quem (opcional)</label>
+        <input type="text" id="vale-destinatario" class="input-padrao" maxlength="80">
+        <label for="vale-mensagem">Mensagem (opcional)</label>
+        <input type="text" id="vale-mensagem" class="input-padrao" maxlength="200">
+        <p>Uso parcial dentro da validade; não é trocado por dinheiro nem paga taxa de serviço.</p>
+        <button type="submit" id="btn-confirmar-venda-vale" class="btn btn--primary btn--md">Recebi o pagamento, gerar vale</button>
+      </form>
+      <div id="vale-comprovante" class="hidden">
+        <p><strong>Cafeteria do Teatro — Vale-presente</strong></p>
+        <p id="vale-comprovante-valor"></p>
+        <div id="vale-comprovante-qr"></div>
+        <p id="vale-comprovante-codigo"></p>
+        <p id="vale-comprovante-validade"></p>
+        <p id="vale-comprovante-link"></p>
+        <p>Uso parcial dentro da validade; não é trocado por dinheiro nem paga taxa de serviço.</p>
+        <button type="button" id="btn-imprimir-vale" class="btn btn--secondary btn--md">🖨️ Imprimir</button>
+        <button type="button" id="btn-compartilhar-vale" class="btn btn--secondary btn--md">Compartilhar</button>
+      </div>
+      <button type="button" id="btn-fechar-modal-vale" class="btn btn--ghost btn--md">Fechar</button>
+    </div>
+  </div>
+
   <div id="modal-montagem" class="modal-overlay hidden">
     <div class="modal-card">
       <div class="modal-header">
@@ -705,6 +746,11 @@
         <!-- ETAPA 3: PAGAMENTO -->
         <div id="step-fechar-pagamento" class="fechar-conta-step-pane">
           
+          <div id="fechar-conta-fidelidade" class="fechar-conta-card hidden" role="status">
+            <strong id="fechar-conta-fidelidade-texto"></strong>
+            <button type="button" id="btn-beneficio-aniversario" class="btn btn--secondary btn--md hidden">🎂 Aplicar bebida de aniversário</button>
+          </div>
+
           <!-- Lista de Partes (se houver divisão) -->
           <div class="fechar-conta-card">
             <h5 class="fechar-conta-card__title">Divisões / Pessoas</h5>
@@ -729,8 +775,10 @@
                 <option value="cartao_debito">💳 Cartão de Débito</option>
                 <option value="cartao_credito">💳 Cartão de Crédito</option>
                 <option value="conta_cliente">👤 Conta do Cliente</option>
+                <option value="vale_presente">🎁 Vale-presente</option>
                 <option value="outros">Outros</option>
               </select>
+              <input type="text" id="fechar-conta-vale-codigo" class="input-padrao hidden" autocomplete="off" maxlength="20" placeholder="Código do vale" aria-label="Código do vale-presente">
               <input type="number" id="fechar-conta-valor" class="input-padrao" inputmode="decimal" step="0.01" min="0" placeholder="Valor R$" style="flex: 1; min-width: 90px;">
               <button type="button" id="btn-add-pagamento" class="btn btn--primary btn--md">+ Lançar</button>
             </div>
