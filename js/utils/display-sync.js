@@ -16,6 +16,7 @@ export const ROTULOS_FORMA = Object.freeze({
   cartao_debito: 'Cartão de débito',
   cartao_credito: 'Cartão de crédito',
   conta_cliente: 'Conta do cliente',
+  vale_presente: 'Vale-presente',
   outros: 'Outros'
 });
 

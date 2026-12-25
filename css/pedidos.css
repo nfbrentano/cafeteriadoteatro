@@ -3962,3 +3962,18 @@ body {
 
 /* CAF-000154: atalho "Minha escala" na barra superior */
 a.btn-sound-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 4px; text-decoration: none; }
+
+/* CAF-000148: vale-presente */
+.modal-vale { background: #fff; color: #1e293b; border-radius: 12px; padding: 20px; width: min(420px, 92vw); max-height: 90vh; overflow-y: auto; }
+.modal-vale form { display: grid; gap: 6px; }
+.modal-vale .hidden { display: none; }
+#vale-comprovante { text-align: center; overflow-wrap: anywhere; }
+#vale-comprovante-codigo { font-size: 22px; font-weight: 800; letter-spacing: 2px; }
+@media print {
+  body.imprimindo-vale * { visibility: hidden; }
+  body.imprimindo-vale #vale-comprovante, body.imprimindo-vale #vale-comprovante * { visibility: visible; }
+  body.imprimindo-vale #vale-comprovante button { display: none; }
+  body.imprimindo-vale #vale-comprovante { position: fixed; inset: 0; }
+}
+#vale-comprovante:not(.hidden) { display: grid; gap: 6px; justify-items: center; }
+#vale-comprovante p { margin: 0; }

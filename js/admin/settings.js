@@ -4,6 +4,9 @@
 
 import { initConfigPagamentos } from "./settings-pagamentos.js";
 import { initConfigOperacao } from "./settings-operacao.js";
+import { initCapacidadeAdmin } from "./capacidade-admin.js";
+import { initFidelidadeAdmin } from "./fidelidade-admin.js";
+import { initValesAdmin } from "./vales-admin.js";
 import { initConfigTotem } from "./settings-totem.js";
 import { initConfigDisplay } from "./settings-display.js";
 (function () {
@@ -547,6 +550,9 @@ import { initConfigDisplay } from "./settings-display.js";
 
       initConfigPagamentos(admin);
       initConfigOperacao(admin);
+      initCapacidadeAdmin(admin);
+      initFidelidadeAdmin(admin);
+      initValesAdmin(admin);
       initConfigTotem(admin);
       initConfigDisplay(admin);
     }

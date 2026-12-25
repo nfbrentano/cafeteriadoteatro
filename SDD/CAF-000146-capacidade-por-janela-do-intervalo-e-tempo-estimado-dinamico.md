@@ -1,7 +1,7 @@
 # [FEAT] Capacidade por janela do intervalo e tempo estimado de retirada dinâmico
 
-> **Status:** Rascunho
-> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-11-20
+> **Status:** Em revisão
+> **Autor:** Claude Code · **Revisor:** Natanael · **Criada em:** 2026-11-20 · **Atualizada em:** 2026-12-24
 
 ## Detalhes da Atividade
 
@@ -56,17 +56,17 @@
 
 ## Critérios de Aceitação / Entregas
 
-- [ ] **CA01:** Dado o admin, quando configura o bar com 20 minutos de preparo por janela de 5 min em dia de espetáculo, então o valor fica salvo e é usado só nesse modo.
-- [ ] **CA02:** Dado um pedido com 2 cappuccinos (5 min) e 1 frappé (7 min), quando a carga é calculada, então resulta em 17 minutos para o bar.
-- [ ] **CA03:** Dado a janela 21:05–21:10 com 15 de 20 minutos ocupados, quando chega um pedido com carga 7, então é recusado com sugestão de janelas; com carga 5, é aceito.
+- [x] **CA01:** Dado o admin, quando configura o bar com 20 minutos de preparo por janela de 5 min em dia de espetáculo, então o valor fica salvo e é usado só nesse modo.
+- [x] **CA02:** Dado um pedido com 2 cappuccinos (5 min) e 1 frappé (7 min), quando a carga é calculada, então resulta em 17 minutos para o bar.
+- [x] **CA03:** Dado a janela 21:05–21:10 com 15 de 20 minutos ocupados, quando chega um pedido com carga 7, então é recusado com sugestão de janelas; com carga 5, é aceito.
 - [ ] **CA04:** Dado 50 chamadas simultâneas para a mesma janela, quando todas terminam, então a carga aceita não passa de 20 minutos.
-- [ ] **CA05:** Dado modo dia de espetáculo com intervalo às 21:00, quando o cliente abre a seleção, então vê janelas de 5 min (21:00, 21:05, 21:10…) e, fora do intervalo, janelas de 15 min.
-- [ ] **CA06:** Dado um usuário anônimo, quando consulta a disponibilidade, então recebe só a lista de janelas com "disponível: sim/não", sem quantidades nem pedidos.
-- [ ] **CA07:** Dado 30 minutos de carga pendente no bar e capacidade de 4 min/min, quando um cliente pede "o quanto antes" um latte (5 min), então o tempo prometido é de 15 minutos (7,5 + 5 = 12,5, arredondado para 15).
-- [ ] **CA08:** Dado 10 bebidas lançadas no totem às 21:02, quando um pedido online tenta a janela 21:00–21:05, então essa carga já conta como ocupada.
-- [ ] **CA09:** Dado o gerente pausando as reservas no painel, quando um cliente tenta reservar, então nenhuma janela aparece disponível e os pedidos já aceitos continuam.
+- [x] **CA05:** Dado modo dia de espetáculo com intervalo às 21:00, quando o cliente abre a seleção, então vê janelas de 5 min (21:00, 21:05, 21:10…) e, fora do intervalo, janelas de 15 min.
+- [x] **CA06:** Dado um usuário anônimo, quando consulta a disponibilidade, então recebe só a lista de janelas com "disponível: sim/não", sem quantidades nem pedidos.
+- [x] **CA07:** Dado 30 minutos de carga pendente no bar e capacidade de 4 min/min, quando um cliente pede "o quanto antes" um latte (5 min), então o tempo prometido é de 15 minutos (7,5 + 5 = 12,5, arredondado para 15).
+- [x] **CA08:** Dado 10 bebidas lançadas no totem às 21:02, quando um pedido online tenta a janela 21:00–21:05, então essa carga já conta como ocupada.
+- [x] **CA09:** Dado o gerente pausando as reservas no painel, quando um cliente tenta reservar, então nenhuma janela aparece disponível e os pedidos já aceitos continuam.
 - [ ] **CA10:** Dado a janela escolhida lotada, quando o cliente envia, então vê as duas próximas janelas livres para escolher, sem perder o carrinho.
-- [ ] **CA11:** Dado a capacidade dinâmica desligada, quando pedidos online chegam, então vale o limite fixo de `pedido_online_limite_janela` (caso negativo: nenhuma regra nova é aplicada).
+- [x] **CA11:** Dado a capacidade dinâmica desligada, quando pedidos online chegam, então vale o limite fixo de `pedido_online_limite_janela` (caso negativo: nenhuma regra nova é aplicada).
 
 ## O que a atividade não inclui
 
@@ -86,6 +86,15 @@
 | D01 | Duração real do intervalo e se há mais de um intervalo por espetáculo | PO | Não | |
 | D02 | Capacidade inicial por estação (minutos de preparo por janela) | PO | Sim (para ligar em produção) | |
 | D03 | Mostrar ao cliente o tempo estimado como faixa ("15–20 min") ou valor único? | design | Não | |
+
+## Notas da implementação (2026-12-24)
+
+- Migration `migration_caf_000146_capacidade_por_janela.sql` (ainda não aplicada em produção). A capacidade nasce desligada e sem limites; ligar depende de D02.
+- **CA04:** testado em série (o PGlite tem uma única conexão). As 50 chamadas simultâneas faltam num PostgreSQL real; a garantia é o `pg_advisory_xact_lock` por janela.
+- **CA10:** as duas janelas sugeridas vêm do servidor e aparecem como botões no carrinho; falta conferir no navegador.
+- Totem: o pré-pedido do intervalo também reserva capacidade, mas a tela do totem mostra só a mensagem de recusa, sem sugestões.
+- Painel de ocupação ficou no Admin (não no KDS). D01: duração do intervalo configurável (padrão 20 min). D03: valor único.
+- RF10 (P2) não implementado.
 
 ## Sugestões de casos de teste
 

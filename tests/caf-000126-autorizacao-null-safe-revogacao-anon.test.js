@@ -19,6 +19,8 @@ const PUBLIC_ALLOWLIST = [
   'chamar_atendente_mesa',
   'criar_pedido_online',
   'consultar_janelas_ocupadas_online',
+  'consultar_disponibilidade_janelas',
+  'consultar_vale',
   'parear_totem',
   'validar_sessao_totem',
   'criar_pedido_totem',

@@ -3268,3 +3268,7 @@ tbody tr:hover { background: var(--admin-hover); }
 .display-codigo-destaque { font-size: 1.3rem; letter-spacing: 2px; }
 .display-destaques-bloco { margin-top: 16px; }
 
+
+/* CAF-000149: editor dos níveis de fidelidade */
+.fid-nivel { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; max-width: 640px; border: 0; padding: 0; margin: 0 0 8px; }
+.fid-nivel legend { margin-bottom: 4px; }

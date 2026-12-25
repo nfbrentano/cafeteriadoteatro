@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0 https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://nyretgvzbnbtiyeioeju.supabase.co https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://nyretgvzbnbtiyeioeju.supabase.co wss://nyretgvzbnbtiyeioeju.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://cdn.jsdelivr.net; media-src 'self' data: blob:; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' blob: https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Vale-presente — Cafeteria do Teatro</title>
+  <link rel="icon" type="image/png" href="assets/img/logo-cafeteria-do-teatro.webp">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/vale.css">
+</head>
+<body>
+  <main class="vale-page">
+    <h1>Vale-presente</h1>
+    <form id="form-vale">
+      <label for="vale-codigo">Código do vale</label>
+      <input type="text" id="vale-codigo" autocomplete="off" autocapitalize="characters" maxlength="20" required>
+      <button type="submit" id="btn-consultar-vale">Consultar saldo</button>
+    </form>
+    <p id="vale-resultado" role="status"></p>
+    <h2>Regras de uso</h2>
+    <ul>
+      <li>Vale para consumo na Cafeteria do Teatro, no balcão ou na mesa.</li>
+      <li>Pode ser usado aos poucos até acabar o saldo, dentro da validade.</li>
+      <li>Não é trocado por dinheiro e não paga taxa de serviço nem gorjeta.</li>
+      <li>Quem tem o código pode usar o vale: guarde com cuidado.</li>
+    </ul>
+    <p><a href="/">Voltar ao site</a></p>
+  </main>
+  <script crossorigin="anonymous" integrity="sha384-gnyZit14c5lnGcarmA166QQjjJXpucw25ogZXuwH3HxxY904zHkBqmxVpelsPorb" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/vale.js"></script>
+</body>
+</html>
